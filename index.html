@@ -2881,7 +2881,7 @@ body { overscroll-behavior-y: none !important; }
       try {
         const records = Array.isArray(expenseRecords) ? expenseRecords.filter(Boolean) : [];
         const now = new Date();
-        const monthKey = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
+        const monthKey = ftMonthKeyInTimezone(now);
         const isThisMonth = (r) => {
           const raw = r.date || r.transactionDate || r.createdAt || '';
           const d = String(raw).slice(0, 7);
@@ -3484,7 +3484,7 @@ body { overscroll-behavior-y: none !important; }
 
     function shiftDailyFeedMonth(offset) {
       const input=document.getElementById('dailyFeedMonthSelector');
-      const base=input?.value || new Date().toISOString().slice(0,7);
+      const base=input?.value || ftMonthKeyInTimezone();
       const [y,m]=base.split('-').map(Number), d=new Date(y,m-1+offset,1);
       if(input) input.value=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
       onDailyFeedMonthChanged();
@@ -3493,7 +3493,7 @@ body { overscroll-behavior-y: none !important; }
     function renderDailyFeedMonthStrip() {
       const input=document.getElementById('dailyFeedMonthSelector'), strip=document.getElementById('dailyFeedMonthStrip');
       if(!input||!strip)return;
-      if(!input.value)input.value=new Date().toISOString().slice(0,7);
+      if(!input.value)input.value=ftMonthKeyInTimezone();
       const [y,m]=input.value.split('-').map(Number), selected=new Date(y,m-1,1);
       const monthName=d=>d.toLocaleDateString('en-IN',{month:'short'});
       const months=[-2,-1,0,1,2].map(offset=>new Date(selected.getFullYear(),selected.getMonth()+offset,1));
@@ -3596,8 +3596,8 @@ body { overscroll-behavior-y: none !important; }
       const search = document.getElementById('expenseLogSearch').value.toLowerCase();
       const filterType = currentSpendFeedFilter;
       const monthInput=document.getElementById('dailyFeedMonthSelector');
-      if(monthInput&&!monthInput.value)monthInput.value=new Date().toISOString().slice(0,7);
-      const selectedMonth = monthInput?.value || new Date().toISOString().slice(0,7);
+      if(monthInput&&!monthInput.value)monthInput.value=ftMonthKeyInTimezone();
+      const selectedMonth = monthInput?.value || ftMonthKeyInTimezone();
       feedTimeRange = 'CURRENT_MONTH';
       renderDailyFeedMonthStrip();
 
@@ -4844,7 +4844,7 @@ body { overscroll-behavior-y: none !important; }
 }
 
     function deleteBudgetItem(category) {
-      const monthKey = document.getElementById('plannerMonthSelector')?.value || new Date().toISOString().slice(0,7);
+      const monthKey = document.getElementById('plannerMonthSelector')?.value || ftMonthKeyInTimezone();
       if (!confirm(`Delete the ${category} budget for ${monthKey}? Existing transactions will not be deleted.`)) return;
       const list = getOrInitializeMonthBudget(monthKey);
       const index = list.findIndex(item => normalizeCategoryKey(item.category) === normalizeCategoryKey(category));
@@ -4859,7 +4859,7 @@ body { overscroll-behavior-y: none !important; }
     let budgetEditorState = { kind: 'target', category: '', spanType: '', isNew: false };
 
     function openNewBudgetEditor() {
-      const monthKey = document.getElementById('plannerMonthSelector')?.value || new Date().toISOString().slice(0,7);
+      const monthKey = document.getElementById('plannerMonthSelector')?.value || ftMonthKeyInTimezone();
       budgetEditorState = { kind: 'target', category: '', spanType: '', isNew: true };
       const deleteButton = document.getElementById('budgetEditorDeleteButton');
       if (deleteButton) deleteButton.classList.add('hidden');
@@ -4917,7 +4917,7 @@ body { overscroll-behavior-y: none !important; }
         notify(`${category} ${spanType} plan deleted. Transactions were kept.`);
         return;
       }
-      const monthKey = document.getElementById('plannerMonthSelector')?.value || new Date().toISOString().slice(0,7);
+      const monthKey = document.getElementById('plannerMonthSelector')?.value || ftMonthKeyInTimezone();
       if (!confirm(`Delete the ${category} budget for ${monthKey}? Existing transactions will not be deleted.`)) return;
       const list = getOrInitializeMonthBudget(monthKey);
       const index = list.findIndex(item => normalizeCategoryKey(item.category) === normalizeCategoryKey(category));
@@ -4942,7 +4942,7 @@ body { overscroll-behavior-y: none !important; }
       if (isNew) {
         category = String(document.getElementById('budgetEditorNewCategory')?.value || '').trim();
         if (!category) return notify('Enter a category name.');
-        const monthKey = document.getElementById('plannerMonthSelector').value || new Date().toISOString().slice(0,7);
+        const monthKey = document.getElementById('plannerMonthSelector').value || ftMonthKeyInTimezone();
         const list = getOrInitializeMonthBudget(monthKey);
         if (list.some(b => normalizeCategoryKey(b.category) === normalizeCategoryKey(category))) return notify('This category already has a budget for the selected month.');
         list.push({ category, requiredAmount: req, plannedAmount: plan, nature, _userEdited:true });
@@ -6591,7 +6591,10 @@ function ftFormatDateInTimezone(date=new Date(),options={}){
 }
 function ftSetDefaultTimezone(value){
  if(!FT_TIMEZONE_OPTIONS.some(x=>x[0]===value))return;
+ const oldMonth=ftMonthKeyInTimezone(new Date(),ftGetDefaultTimezone());
  localStorage.setItem(FT_TIMEZONE_KEY,value);
+ const newMonth=ftMonthKeyInTimezone();
+ ['dailyFeedMonthSelector','dailyDashMonthSelector','plannerMonthSelector','plannerDashMonthSelector'].forEach(id=>{const el=document.getElementById(id);if(el&&(!el.value||el.value===oldMonth))el.value=newMonth;});
  const label=FT_TIMEZONE_OPTIONS.find(x=>x[0]===value)?.[1]||value;
  notify(`Default timezone set to ${label}.`);
  renderProfilePage();
@@ -6658,18 +6661,22 @@ function ftEmailReportSaveLocal(cfg){
 }
 
 function ftEmailReportBuildSnapshot(){
- const now=new Date(),pad=n=>String(n).padStart(2,'0'),key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),monthKey=key(now).slice(0,7);
- const records=(Array.isArray(expenseRecords)?expenseRecords:[]).filter(Boolean),type=r=>String(r.type||r.transactionType||'').trim().toLowerCase(),isExpense=r=>['expense','spent','outflow'].includes(type(r)),isIncome=r=>['income','inflow'].includes(type(r)),amount=r=>Math.max(0,Number(r.amount)||0),date=r=>String(r.date||r.transactionDate||'').slice(0,10),sum=arr=>arr.reduce((n,r)=>n+amount(r),0),todayKey=key(now);
- const dayOffset=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return key(x);},yesterdayKey=dayOffset(now,-1),dayBeforeKey=dayOffset(now,-2);
- const monday=new Date(now);monday.setHours(0,0,0,0);monday.setDate(monday.getDate()-((monday.getDay()+6)%7));const weekStartKey=key(monday);
- const prevWeekStart=dayOffset(monday,-7),prevWeekEnd=dayOffset(monday,-1);
- const monthStartKey=monthKey+'-01',prevMonthDate=new Date(now.getFullYear(),now.getMonth()-1,1),prevMonthKey=key(prevMonthDate).slice(0,7),prevMonthStart=prevMonthKey+'-01';
+ const now=new Date(),pad=n=>String(n).padStart(2,'0'),reportTimezone=ftGetDefaultTimezone(),todayKey=ftDateKeyInTimezone(now,reportTimezone),monthKey=todayKey.slice(0,7),dayOfMonth=Number(todayKey.slice(8,10));
+ const key=d=>ftDateKeyInTimezone(d,reportTimezone);
+ const dayOffset=(dateKey,n)=>{const p=String(dateKey).split('-').map(Number),d=new Date(Date.UTC(p[0],p[1]-1,p[2]+12));d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};
+ const monthOffset=(dateKey,n)=>{const p=String(dateKey).split('-').map(Number),d=new Date(Date.UTC(p[0],p[1]-1+n,1,12));return d.toISOString().slice(0,7);};
+ const records=(Array.isArray(expenseRecords)?expenseRecords:[]).filter(Boolean),type=r=>String(r.type||r.transactionType||'').trim().toLowerCase(),isExpense=r=>['expense','spent','outflow'].includes(type(r)),isIncome=r=>['income','inflow'].includes(type(r)),amount=r=>Math.max(0,Number(r.amount)||0),date=r=>String(r.date||r.transactionDate||'').slice(0,10),sum=arr=>arr.reduce((n,r)=>n+amount(r),0);
+ const yesterdayKey=dayOffset(todayKey,-1),dayBeforeKey=dayOffset(todayKey,-2);
+ const todayParts=todayKey.split('-').map(Number),todayUtc=new Date(Date.UTC(todayParts[0],todayParts[1]-1,todayParts[2]+12)),weekDay=todayUtc.getUTCDay(),mondayKey=dayOffset(todayKey,-((weekDay+6)%7));
+ const prevWeekStart=dayOffset(mondayKey,-7),prevWeekEnd=dayOffset(mondayKey,-1);
+ const monthStartKey=monthKey+'-01',prevMonthKey=monthOffset(todayKey,-1),prevMonthStart=prevMonthKey+'-01';
  const inRange=(r,a,b)=>date(r)>=a&&date(r)<=b,expenses=records.filter(isExpense),incomes=records.filter(isIncome);
  const yesterdayExpense=sum(expenses.filter(r=>date(r)===yesterdayKey)),dayBeforeExpense=sum(expenses.filter(r=>date(r)===dayBeforeKey));
  const weekExpense=sum(expenses.filter(r=>inRange(r,weekStartKey,todayKey))),previousWeekExpense=sum(expenses.filter(r=>inRange(r,prevWeekStart,prevWeekEnd)));
  const monthExpenses=expenses.filter(r=>inRange(r,monthStartKey,todayKey)),monthIncomes=incomes.filter(r=>inRange(r,monthStartKey,todayKey));
  const monthExpense=sum(monthExpenses),monthIncome=sum(monthIncomes),monthNetFlow=monthIncome-monthExpense;
- const prevMonthElapsedEnd=prevMonthKey+'-'+pad(now.getDate());
+ const prevMonthLastDay=new Date(Date.UTC(Number(prevMonthKey.slice(0,4)),Number(prevMonthKey.slice(5,7)),0,12)).getUTCDate();
+ const prevMonthElapsedEnd=prevMonthKey+'-'+pad(Math.min(dayOfMonth,prevMonthLastDay));
  const prevMonthComparable=sum(expenses.filter(r=>inRange(r,prevMonthStart,prevMonthElapsedEnd)));
  const previousMonthExpense=sum(expenses.filter(r=>date(r).startsWith(prevMonthKey)));
  const currency=appConfig?.mainCurrency||'INR';
@@ -6709,7 +6716,7 @@ function ftEmailReportBuildSnapshot(){
  // Recurring schedules use their own due date and paid-occurrence register.
  let recurring=[];try{const v=JSON.parse(localStorage.getItem('fintrack_recurring_v1')||'[]');if(Array.isArray(v))recurring=v;}catch(_){}
  const recurringReview=recurring.filter(r=>String(r.type||'expense').toLowerCase()!=='income'&&Number(r.amount)>0&&/^\d{4}-\d{2}-\d{2}$/.test(String(r.nextDate||''))).filter(r=>{
-  const due=String(r.nextDate),paid=Array.isArray(r.paidOccurrences)&&r.paidOccurrences.includes(due),occ=String(r.id||'')+'@'+due,recorded=records.some(t=>String(t.recurringOccurrenceId||'')===occ);return !paid&&!recorded&&due<=dayOffset(now,7);
+  const due=String(r.nextDate),paid=Array.isArray(r.paidOccurrences)&&r.paidOccurrences.includes(due),occ=String(r.id||'')+'@'+due,recorded=records.some(t=>String(t.recurringOccurrenceId||'')===occ);return !paid&&!recorded&&due<=dayOffset(todayKey,7);
  }).slice(0,8).map(r=>({name:String(r.name||'Recurring expense'),amount:Number(r.amount)||0,due:String(r.nextDate),status:r.nextDate<todayKey?'Overdue — check':'Due soon — check',category:String(r.category||'')}));
  const topCats=Object.entries(categoryActual).sort((a,b)=>b[1]-a[1]),topCategory=topCats[0]?{name:topCats[0][0],amount:topCats[0][1],share:monthExpense?topCats[0][1]/monthExpense*100:0}:null;
  const largest=[...monthExpenses].sort((a,b)=>amount(b)-amount(a))[0];
@@ -6730,15 +6737,15 @@ function ftEmailReportBuildSnapshot(){
  
  // Compact, read-only history for weekly / mid-month / monthly intelligence.
  // Transfers are deliberately excluded so period reports reconcile with FinTrack.
- const historyStart=dayOffset(now,-365);
+ const historyStart=dayOffset(todayKey,-365);
  const allHistory=records.filter(r=>(isExpense(r)||isIncome(r))&&date(r)>=historyStart&&date(r)<=todayKey)
-  .map(r=>({date:date(r),kind:isExpense(r)?'expense':'income',amount:amount(r),category:String(r.category||'Uncategorised').trim()||'Uncategorised',subcategory:String(r.subcategory||'').trim(),note:String(r.note||'').trim()}))
+  .map(r=>({date:date(r),kind:isExpense(r)?'expense':'income',amount:amount(r),category:String(r.category||'Uncategorised').trim()||'Uncategorised',subcategory:String(r.subcategory??r.subCategory??r.sub_category??r.expenseSubcategory??r.expense_subcategory??r.subcategoryName??'').trim(),note:String(r.note??r.description??r.notes??r.comment??r.comments??'').trim()}))
   .sort((a,b)=>a.date.localeCompare(b.date));
  const historyTruncated=allHistory.length>2500;
  const historyRecords=allHistory.slice(-2500);
  const budgetHistory=[];
  for(let offset=12;offset>=0;offset--){
-  const d=new Date(now.getFullYear(),now.getMonth()-offset,1),k=key(d).slice(0,7);
+  const k=monthOffset(monthKey+'-01',-offset);
   const list=Array.isArray(monthlyBudgets?.[k])?monthlyBudgets[k]:[];
   budgetHistory.push({month:k,categories:list.map(b=>({
    category:String(b.category||'Uncategorised'),
@@ -6751,7 +6758,7 @@ function ftEmailReportBuildSnapshot(){
   name:String(d.metric||d.category||'Loan'),
   balance:Number(d.balance)||0,emi:Number(d.emi)||0,rate:Number(d.rate)||0
  }));
-return {reportSnapshotVersion:2,generatedAt:now.toISOString(),accountBalancesAsOf:todayKey,month:monthKey,currency,totalCash:Object.values(accountBalances).reduce((n,v)=>n+(Number(v)||0),0),monthIncome,monthExpense,monthNetFlow,accounts,yesterdayExpense,weekExpense,previousWeekExpense,monthExpenses:monthExpense,previousMonthComparable:prevMonthComparable,previousMonthExpense,categories,debtReview,recurringReview,insights:insights.slice(0,5),cautions:cautions.slice(0,8),historyRecords,budgetHistory,debtPosition,historyTruncated,source:'FinTrack latest saved snapshot'};
+return {reportSnapshotVersion:3,generatedAt:now.toISOString(),reportTimezone,accountBalancesAsOf:todayKey,month:monthKey,currency,totalCash:Object.values(accountBalances).reduce((n,v)=>n+(Number(v)||0),0),monthIncome,monthExpense,monthNetFlow,accounts,yesterdayExpense,weekExpense,previousWeekExpense,monthExpenses:monthExpense,previousMonthComparable:prevMonthComparable,previousMonthExpense,categories,debtReview,recurringReview,insights:insights.slice(0,5),cautions:cautions.slice(0,8),historyRecords,budgetHistory,debtPosition,historyTruncated,source:'FinTrack latest saved snapshot'};
 }
 async function ftEmailReportPublishSnapshot(){
  const cfg=ftEmailReportLoad();
@@ -7078,7 +7085,7 @@ function ft42RenderGoals(){
  <button onclick="ft42ExportCSV()" class="w-full rounded-xl bg-indigo-600 p-3 font-bold text-sm">Export transactions CSV</button>`;
  ft42SetEmergencyMonths(Number(localStorage.getItem('ft42_emergency_months'))||6);
 }
-function ft42SetEmergencyMonths(months){localStorage.setItem('ft42_emergency_months',String(months));const b=ft42Balances(),total=Object.values(b).reduce((a,v)=>a+(Number(v)||0),0),m=new Date().toISOString().slice(0,7),bs=typeof getOrInitializeMonthBudget==='function'?getOrInitializeMonthBudget(m):[],essential=bs.reduce((a,x)=>a+(Number(x.requiredAmount??x.plannedAmount)||0),0),cover=essential>0?total/essential:0;const a=document.getElementById('ftEmergencyCoverage'),t=document.getElementById('ftEmergencyTarget');if(a)a.textContent=essential>0?cover.toFixed(1)+' months covered':'Add required budget targets to estimate coverage';if(t)t.textContent=essential>0?`Target: ${months} months · ${ft42Money(essential*months)} · gap ${ft42Money(Math.max(0,essential*months-total))}`:'Coverage is unavailable without monthly required budgets.';}
+function ft42SetEmergencyMonths(months){localStorage.setItem('ft42_emergency_months',String(months));const b=ft42Balances(),total=Object.values(b).reduce((a,v)=>a+(Number(v)||0),0),m=ftMonthKeyInTimezone(),bs=typeof getOrInitializeMonthBudget==='function'?getOrInitializeMonthBudget(m):[],essential=bs.reduce((a,x)=>a+(Number(x.requiredAmount??x.plannedAmount)||0),0),cover=essential>0?total/essential:0;const a=document.getElementById('ftEmergencyCoverage'),t=document.getElementById('ftEmergencyTarget');if(a)a.textContent=essential>0?cover.toFixed(1)+' months covered':'Add required budget targets to estimate coverage';if(t)t.textContent=essential>0?`Target: ${months} months · ${ft42Money(essential*months)} · gap ${ft42Money(Math.max(0,essential*months-total))}`:'Coverage is unavailable without monthly required budgets.';}
 function ft42CheckPurchase(){const amount=Math.max(0,Number(document.getElementById('ftPurchaseAmount')?.value)||0),date=document.getElementById('ftPurchaseDate')?.value||'',b=ft42Balances(),total=Object.values(b).reduce((a,v)=>a+(Number(v)||0),0),rec=ft42Load(FT42_KEY.recurring),futureBills=rec.filter(r=>String(r.type).toLowerCase()==='expense').reduce((s,r)=>s+(Number(r.amount)||0),0),result=document.getElementById('ftPurchaseResult');if(!result)return;const after=total-amount-futureBills;result.innerHTML=`<div class="rounded-xl ${after<0?'bg-rose-500/10 text-rose-200':'bg-emerald-500/10 text-emerald-200'} p-3"><strong>${after<0?'Potentially unaffordable':'Appears affordable on this simplified balance check'}</strong><p class="mt-1">Current combined balance ${ft42Money(total)} − purchase ${ft42Money(amount)} − listed recurring expenses ${ft42Money(futureBills)} = ${ft42Money(after)} estimated before other future spending.${date?' Purchase date: '+escapeHTML(date)+'.':''}</p><p class="text-[10px] mt-1">This is not a full account-by-account cash forecast; preserve emergency funds and verify payment timing.</p></div>`;}
 function ft42ToggleGoalPause(i){const a=ft42Load(FT42_KEY.goals);if(!a[i])return;a[i].paused=!a[i].paused;ft42Save(FT42_KEY.goals,a);ft42RenderGoals();}
 function ft42EditGoal(i){const a=ft42Load(FT42_KEY.goals),g=a[i];if(!g)return;const target=prompt('Update target amount (₹)',String(g.target));if(target===null)return;const date=prompt('Update target date (YYYY-MM-DD)',String(g.targetDate||''));if(date===null)return;const contribution=prompt('Planned monthly contribution (₹)',String(g.monthlyContribution||0));if(contribution===null)return;const t=Number(target),c=Number(contribution);if(!Number.isFinite(t)||t<=0||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(c)||c<0){alert('Please enter a valid target, date and contribution.');return;}a[i]={...g,target:t,targetDate:date,monthlyContribution:c};ft42Save(FT42_KEY.goals,a);ft42RenderGoals();}
