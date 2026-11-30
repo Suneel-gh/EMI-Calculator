@@ -6759,6 +6759,9 @@ async function ftEmailReportPublishSnapshot(){
  try{
   const snapshot=ftEmailReportBuildSnapshot();
   const {historyRecords,budgetHistory,debtPosition,historyTruncated,...dailySnapshot}=snapshot;
+  // Keep daily Script Properties safely below the 8.5 KB limit while carrying readable transaction detail.
+  dailySnapshot.transactionDetails=(historyRecords||[]).slice(-18).map(r=>({date:r.date,kind:r.kind,amount:r.amount,category:r.category,subcategory:r.subcategory||'',note:String(r.note||'').slice(0,100)}));
+  while(JSON.stringify(dailySnapshot).length>7800 && dailySnapshot.transactionDetails.length) dailySnapshot.transactionDetails.shift();
   const dailyPayload={action:'publish',secret:cfg.secret,enabled:!!cfg.enabled,
    recipients:Array.isArray(cfg.recipients)?cfg.recipients:[],time:cfg.time||'08:00',
    snapshot:cfg.enabled?dailySnapshot:null};
