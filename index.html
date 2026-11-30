@@ -6776,6 +6776,15 @@ async function ftEmailReportPublishSnapshot(){
  if(!cfg.endpoint||!cfg.secret)return false;
  try{
   const snapshot=ftEmailReportBuildSnapshot();
+   console.log('FINTRACK SNAPSHOT VERSION CHECK:', {
+ generatedAt: snapshot.generatedAt,
+ totalRecords: snapshot.historyRecords?.length,
+ firstRecord: snapshot.historyRecords?.[0],
+ firstRecordKeys: Object.keys(snapshot.historyRecords?.[0] || {}),
+ subcategorySamples: (snapshot.historyRecords || [])
+  .filter(r => r.subcategory)
+  .slice(0, 5)
+});
   const {historyRecords,budgetHistory,debtPosition,historyTruncated,...dailySnapshot}=snapshot;
   const dailyPayload={action:'publish',secret:cfg.secret,enabled:!!cfg.enabled,
    recipients:Array.isArray(cfg.recipients)?cfg.recipients:[],time:cfg.time||'08:00',
