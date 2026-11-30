@@ -6732,7 +6732,9 @@ function ftEmailReportBuildSnapshot(){
  // Transfers are deliberately excluded so period reports reconcile with FinTrack.
  const historyStart=dayOffset(now,-365);
  const allHistory=records.filter(r=>(isExpense(r)||isIncome(r))&&date(r)>=historyStart&&date(r)<=todayKey)
-  .map(r=>({date:date(r),kind:isExpense(r)?'expense':'income',amount:amount(r),category:String(r.category||'Uncategorised').trim()||'Uncategorised'}))
+  .map(r=>({id: r.id, date:date(r),kind:isExpense(r)?'expense':'income',amount:amount(r),category:String(r.category||'Uncategorised'),subcategory: r.subcategory || '',
+  note: r.note || '',
+  account: r.account || ''}
   .sort((a,b)=>a.date.localeCompare(b.date));
  const historyTruncated=allHistory.length>2500;
  const historyRecords=allHistory.slice(-2500);
