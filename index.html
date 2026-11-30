@@ -6667,7 +6667,7 @@ function ftEmailReportBuildSnapshot(){
  const monthOffset=(dateKey,n)=>{const p=String(dateKey).split('-').map(Number),d=new Date(Date.UTC(p[0],p[1]-1+n,1,12));return d.toISOString().slice(0,7);};
  const records=(Array.isArray(expenseRecords)?expenseRecords:[]).filter(Boolean),type=r=>String(r.type||r.transactionType||'').trim().toLowerCase(),isExpense=r=>['expense','spent','outflow'].includes(type(r)),isIncome=r=>['income','inflow'].includes(type(r)),amount=r=>Math.max(0,Number(r.amount)||0),date=r=>String(r.date||r.transactionDate||'').slice(0,10),sum=arr=>arr.reduce((n,r)=>n+amount(r),0);
  const yesterdayKey=dayOffset(todayKey,-1),dayBeforeKey=dayOffset(todayKey,-2);
- const todayParts=todayKey.split('-').map(Number),todayUtc=new Date(Date.UTC(todayParts[0],todayParts[1]-1,todayParts[2]+12)),weekDay=todayUtc.getUTCDay(),mondayKey=dayOffset(todayKey,-((weekDay+6)%7));
+ const todayParts=todayKey.split('-').map(Number),todayUtc=new Date(Date.UTC(todayParts[0],todayParts[1]-1,todayParts[2]+12)),weekDay=todayUtc.getUTCDay(),mondayKey=dayOffset(todayKey,-((weekDay+6)%7)),weekStartKey=mondayKey;
  const prevWeekStart=dayOffset(mondayKey,-7),prevWeekEnd=dayOffset(mondayKey,-1);
  const monthStartKey=monthKey+'-01',prevMonthKey=monthOffset(todayKey,-1),prevMonthStart=prevMonthKey+'-01';
  const inRange=(r,a,b)=>date(r)>=a&&date(r)<=b,expenses=records.filter(isExpense),incomes=records.filter(isIncome);
