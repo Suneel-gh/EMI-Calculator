@@ -6811,7 +6811,10 @@ async function ftEmailReportPublishSnapshot(){
   // A completed no-cors fetch only confirms transport. Require the Apps Script's
   // request-specific acknowledgement before treating the daily snapshot as stored.
   await fetch(cfg.endpoint,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(dailyPayload)});
-  await ftEmailReportAwaitServerAck(cfg.endpoint,dailyRequestId,30000);
+  const dailyReceipt=await ftEmailReportAwaitServerAck(cfg.endpoint,dailyRequestId,30000);
+  if(dailyReceipt.action!=='publish')throw new Error('Apps Script acknowledged the wrong action for the daily snapshot.');
+  if(cfg.enabled&&(dailyReceipt.generatedAt!==snapshot.generatedAt||Number(dailyReceipt.transactionCount)!==dailySnapshot.transactionDetails.length))
+   throw new Error('Daily snapshot receipt did not match the submitted timestamp or transaction-detail count. No successful daily receipt was recorded.');
   const multiSchedules={};
   ['weekly','biweekly','monthly'].forEach(k=>{
    const x=cfg.schedules?.[k]||{};
@@ -6820,7 +6823,10 @@ async function ftEmailReportPublishSnapshot(){
   const multiRequestId=ftEmailReportMakeRequestId();
   const multiPayload={action:'publishMulti',requestId:multiRequestId,secret:cfg.secret,schedules:multiSchedules,snapshot};
   await fetch(cfg.endpoint,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(multiPayload)});
-  await ftEmailReportAwaitServerAck(cfg.endpoint,multiRequestId,30000);
+  const multiReceipt=await ftEmailReportAwaitServerAck(cfg.endpoint,multiRequestId,30000);
+  if(multiReceipt.action!=='publishMulti')throw new Error('Apps Script acknowledged the wrong action for the historical snapshot.');
+  if(multiReceipt.generatedAt!==snapshot.generatedAt||Number(multiReceipt.transactionCount)!==(historyRecords||[]).length)
+   throw new Error('Historical snapshot receipt did not match the submitted timestamp or transaction count. The historical snapshot may be incomplete.');
   cfg.lastPublished=snapshot.generatedAt;
   ftEmailReportSaveLocal(cfg);
   console.info('FinTrack report snapshots server-confirmed:',{generatedAt:snapshot.generatedAt,reportTimezone:snapshot.reportTimezone,dailyTransactionDetails:dailySnapshot.transactionDetails.length,historicalTransactions:(historyRecords||[]).length,dailyReceipt:'confirmed',historicalReceipt:'confirmed'});
