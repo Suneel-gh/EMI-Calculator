@@ -31,7 +31,7 @@ const FT_MULTI_CHUNK_BYTES = 7000;
 
 function normalizeSetupKey_(value) {
   return String(value || '').trim()
-    .replace(/^FINTRACK_PRIVATE_KEY\\s*=\\s*/i, '')
+    .replace(/^FINTRACK_PRIVATE_KEY\s*=\s*/i, '')
     .replace(/^["']|["']$/g, '')
     .trim();
 }
