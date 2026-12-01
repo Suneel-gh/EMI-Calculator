@@ -81,6 +81,13 @@ function doPost(e) {
       if (!data.snapshot || typeof data.snapshot !== 'object') {
         return json_({ ok: false, error: 'Snapshot missing; submit the latest FinTrack snapshot again.' });
       }
+      const incomingGeneratedAt = Date.parse(data.snapshot.generatedAt || '') || 0;
+      const existingDaily = JSON.parse(props.getProperty(FT_PROP_SNAPSHOT) || '{}');
+      const existingGeneratedAt = Date.parse(existingDaily.generatedAt || '') || 0;
+      if (incomingGeneratedAt && existingGeneratedAt && incomingGeneratedAt < existingGeneratedAt) {
+        Logger.log('Rejected stale daily snapshot. Incoming=' + new Date(incomingGeneratedAt).toISOString() + '; stored=' + new Date(existingGeneratedAt).toISOString());
+        return json_({ ok:false, error:'Stale snapshot rejected; a newer daily snapshot is already stored.', storedGeneratedAt:existingDaily.generatedAt });
+      }
       const snapshotText = JSON.stringify(data.snapshot);
       if (snapshotText.length > 8500) return json_({ ok: false, error: 'Snapshot too large for Script Properties.' });
       props.setProperty(FT_PROP_SNAPSHOT, snapshotText);
@@ -564,6 +571,13 @@ function buildExecutiveAlert_(o) {
 }
 
 function publishMultiSchedules_(data, props) {
+  const incomingGeneratedAt = Date.parse(data.snapshot && data.snapshot.generatedAt || '') || 0;
+  const existingMeta = JSON.parse(props.getProperty(FT_PROP_MULTI_META) || '{}');
+  const existingGeneratedAt = Date.parse(existingMeta.generatedAt || '') || 0;
+  if (incomingGeneratedAt && existingGeneratedAt && incomingGeneratedAt < existingGeneratedAt) {
+    Logger.log('Rejected stale multi snapshot. Incoming=' + new Date(incomingGeneratedAt).toISOString() + '; stored=' + new Date(existingGeneratedAt).toISOString());
+    return json_({ ok:false, error:'Stale snapshot rejected; a newer report snapshot is already stored.', storedGeneratedAt:existingMeta.generatedAt });
+  }
   const allowed = ['weekly', 'biweekly', 'monthly'];
   const input = data.schedules && typeof data.schedules === 'object' ? data.schedules : {};
   const schedules = {};
@@ -882,26 +896,36 @@ function getPreviousReportRange_(period, current) {
 }
 
 function renderTopCategoryDeepDive_(current, previous, money, esc) {
-  const top = Object.entries((current && current.categories) || {}).filter(x=>Number(x[1])>0).sort((a,b)=>b[1]-a[1]).slice(0,3);
+  const top = Object.entries((current && current.categories) || {})
+    .filter(x => Number(x[1]) > 0).sort((a,b) => b[1]-a[1]).slice(0,3);
   if (!top.length) return '<div class="panel"><div class="section">🔎 Deep dive · top spending categories</div><div class="empty">No expense transactions are available for this reporting period.</div></div>';
-  const palette=['#2563eb','#ea580c','#7c3aed'];
-  const cards=top.map((entry,index)=>{
-    const category=entry[0], amount=Number(entry[1])||0, key=String(category).trim().toLowerCase();
-    const subs=Object.entries(((current||{}).subcategories||{})[key]||{}).sort((a,b)=>b[1]-a[1]).slice(0,3);
-    const priorAmount=Number((((previous||{}).categories)||{})[category])||0;
-    const delta=priorAmount>0?((amount-priorAmount)/priorAmount*100):null;
-    const subRows=subs.length?subs.map((sub,i)=>{
-      const share=amount>0?sub[1]/amount*100:0;
-      const subPrior=Number((((previous||{}).subcategories||{})[key]||{})[sub[0]])||0;
-      const trend=subPrior>0?' · '+(sub[1]>=subPrior?'↑ ':'↓ ')+Math.abs((sub[1]-subPrior)/subPrior*100).toFixed(0)+'% vs prior': '';
-      return '<tr><td style="padding:6px 4px;border-bottom:1px solid #edf2f7;font-size:11px;color:#334155">'+esc(sub[0])+'</td><td align="right" style="padding:6px 4px;border-bottom:1px solid #edf2f7;font-size:11px;font-weight:700;color:#172033;white-space:nowrap">'+esc(money(sub[1]))+'</td><td align="right" style="padding:6px 4px;border-bottom:1px solid #edf2f7;font-size:10px;color:#64748b;white-space:nowrap">'+share.toFixed(0)+'%</td></tr>';
-    }).join(''):'<tr><td colspan="3" style="padding:8px 4px;font-size:10px;color:#64748b">Subcategory detail is not included in the published transaction records.</td></tr>';
-    const comment=subs.length?'Top recorded driver: '+esc(subs[0][0])+' accounts for '+(amount>0?(subs[0][1]/amount*100).toFixed(0):'0')+'% of this category.': 'Add subcategory values to transaction exports to identify the specific drivers.';
-    const trend=delta===null?'':(delta>0?' ↑ '+delta.toFixed(0)+'% vs prior':' ↓ '+Math.abs(delta).toFixed(0)+'% vs prior');
-    return '<td width="33.33%" valign="top" style="padding:4px;width:33.33%"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid #e2e8f0;border-radius:10px;background:#fff"><tr><td style="padding:9px"><div style="font-size:12px;font-weight:800;color:'+palette[index]+'">'+esc(category)+'</div><div style="font-size:15px;font-weight:800;color:#172033;margin-top:4px">'+esc(money(amount))+'</div><div style="font-size:9px;color:#64748b;margin:3px 0 7px">'+(current.expense>0?(amount/current.expense*100).toFixed(0)+'% of period spend':'')+esc(trend)+'</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><th align="left" style="font-size:9px;color:#64748b;font-weight:700;padding:4px">Subcategory</th><th align="right" style="font-size:9px;color:#64748b;font-weight:700;padding:4px">Amount</th><th align="right" style="font-size:9px;color:#64748b;font-weight:700;padding:4px">Share</th></tr>'+subRows+'</table><div style="font-size:10px;line-height:1.4;color:#475569;margin-top:7px">💡 '+comment+'</div></td></tr></table></td>';
+  const cards = top.map(entry => {
+    const category = entry[0], amount = Number(entry[1]) || 0, key = String(category).trim().toLowerCase();
+    const subs = Object.entries(((current || {}).subcategories || {})[key] || {}).sort((a,b) => b[1]-a[1]);
+    const priorAmount = Number((((previous || {}).categories) || {})[category]) || 0;
+    const delta = priorAmount > 0 ? ((amount-priorAmount)/priorAmount*100) : null;
+    const subRows = subs.map(sub => {
+      const subName = sub[0], subAmount = Number(sub[1]) || 0, share = amount > 0 ? subAmount/amount*100 : 0;
+      const priorSub = Number(((((previous || {}).subcategories || {})[key] || {})[subName])) || 0;
+      const trend = priorSub > 0 ? ' · ' + (subAmount >= priorSub ? '↑ ' : '↓ ') + Math.abs((subAmount-priorSub)/priorSub*100).toFixed(0) + '% vs prior' : '';
+      const detailMap = ((((current || {}).subcategoryCommentDetails || {})[key] || {})[subName]) || {};
+      const notes = Object.entries(detailMap).sort((a,b) => (Number(b[1] && b[1].amount)||0)-(Number(a[1] && a[1].amount)||0));
+      const noteHtml = notes.length
+        ? '<div style="margin:4px 0 7px 10px;padding-left:7px;border-left:2px solid #cbd5e1">' + notes.map(note => {
+            const detail = note[1] || {};
+            return '<div style="font-size:9px;line-height:1.4;color:#64748b;margin:3px 0">“' + esc(note[0]) + '” · ' + esc(money(detail.amount)) + ' · ' + Number(detail.count || 0) + ' transaction(s)</div>';
+          }).join('') + '</div>'
+        : '';
+      return '<tr><td colspan="3" style="padding:7px 4px 2px;border-top:1px solid #edf2f7"><div style="display:flex;justify-content:space-between;gap:6px;align-items:flex-start"><b style="font-size:10px;color:#334155">' + esc(subName) + '</b><span style="font-size:10px;font-weight:700;color:#172033;white-space:nowrap">' + esc(money(subAmount)) + '</span></div><div style="font-size:9px;color:#64748b;margin-top:2px">' + share.toFixed(1) + '% of category' + esc(trend) + '</div>' + noteHtml + '</td></tr>';
+    }).join('');
+    const trend = delta === null ? '' : (delta > 0 ? ' ↑ ' + delta.toFixed(0) + '% vs prior' : ' ↓ ' + Math.abs(delta).toFixed(0) + '% vs prior');
+    const table = subs.length
+      ? '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><th align="left" style="font-size:9px;color:#64748b;padding:4px">Every recorded subcategory</th><th align="right" style="font-size:9px;color:#64748b;padding:4px">Spend</th><th align="right" style="font-size:9px;color:#64748b;padding:4px">Share</th></tr>' + subRows + '</table>'
+      : '<div style="font-size:10px;color:#64748b;padding:8px 2px">No subcategory or note detail was recorded for this category in the selected period.</div>';
+    return '<td width="33.33%" valign="top" style="padding:4px;width:33.33%"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid #e2e8f0;border-radius:10px;background:#fff"><tr><td style="padding:9px"><div style="font-size:12px;font-weight:800;color:#2563eb">' + esc(category) + '</div><div style="font-size:15px;font-weight:800;color:#172033;margin-top:4px">' + esc(money(amount)) + '</div><div style="font-size:9px;color:#64748b;margin:3px 0 7px">' + (current.expense > 0 ? (amount/current.expense*100).toFixed(1) + '% of period spend' : '') + esc(trend) + '</div>' + table + '</td></tr></table></td>';
   }).join('');
-  const emptyCells=top.length<3?Array(3-top.length).fill('<td width="33.33%" style="padding:4px"></td>').join(''):'';
-  return '<div class="panel" style="background:#f5f3ff;border-color:#ddd6fe"><div class="section">🔎 Deep dive · top 3 spending categories</div><div class="muted">Largest categories in this period, with the top recorded subcategories, spend share and period comparison where available.</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;table-layout:fixed;border-collapse:collapse;margin-top:7px"><tr>'+cards+emptyCells+'</tr></table></div>';
+  const emptyCells = top.length < 3 ? Array(3-top.length).fill('<td width="33.33%" style="padding:4px"></td>').join('') : '';
+  return '<div class="panel" style="background:#f5f3ff;border-color:#ddd6fe"><div class="section">🔎 Deep dive · top 3 spending categories</div><div class="muted">All recorded subcategories are shown for each leading category, including their spend share, comparison where available, and transaction comments/notes.</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;table-layout:fixed;border-collapse:collapse;margin-top:7px"><tr>' + cards + emptyCells + '</tr></table></div>';
 }
 
 function dashboardImagesHtml_(images) {
@@ -1452,15 +1476,13 @@ function summarizePeriod_(snapshot, start, end) {
     r && r.subcategoryName, r && r.subCategoryName,
     r && r.sub_category_name, r && r.subCategoryLabel
   );
-  // Daily publishes keep a compact transactionDetails list alongside the
-  // full multi-frequency history. Enrich matching history rows from that
-  // compact list when the history row has no subcategory. Do not double-count.
+  const commentOf_ = r => firstNonEmpty_(r && r.comment, r && r.comments, r && r.notes, r && r.note, r && r.description, r && r.memo);
   const matchKey_ = r => [
     recordDateKey_(r),
     String(r && (r.kind || r.type || r.transactionType) || '').trim().toLowerCase(),
     finiteAmount_(r && r.amount),
     String(r && r.category || '').trim().toLowerCase(),
-    String(r && (r.note || r.description || r.notes || r.comment || '')).trim().toLowerCase()
+    String(r && (r.note || r.comment || r.comments || r.notes || r.description || '')).trim().toLowerCase()
   ].join('|');
   const detailQueues_ = new Map();
   detailRows.forEach(detail => {
@@ -1470,98 +1492,61 @@ function summarizePeriod_(snapshot, start, end) {
     detailQueues_.get(key).push(detail);
   });
   const allRows = historyRows.map(row => {
-    if (!row || subcategoryOf_(row)) return row;
+    if (!row || typeof row !== 'object') return row;
     const queue = detailQueues_.get(matchKey_(row));
     const detail = queue && queue.length ? queue.shift() : null;
-    const subcategory = subcategoryOf_(detail || {});
-    if (!subcategory) return row;
+    if (!detail) return row;
+    const subcategory = subcategoryOf_(row) || subcategoryOf_(detail);
+    const comment = commentOf_(row) || commentOf_(detail);
+    if (!subcategory && !comment) return row;
     return Object.assign({}, row, {
-      subcategory,
-      note: firstNonEmpty_(row.note, row.description, row.notes, row.comment, detail.note, detail.description, detail.notes, detail.comment)
+      subcategory: subcategory,
+      comment: comment,
+      note: firstNonEmpty_(row.note, row.notes, row.comment, row.comments, row.description, detail.note, detail.notes, detail.comment, detail.comments, detail.description)
     });
   });
-  // TEMPORARY: Diagnose subcategory data reaching the email scheduler.
-// Logs field presence and counts only; does not log transaction amounts or comments.
-
-const subcategoryFields = [
-  'subcategory',
-  'subCategory',
-  'sub_category',
-  'subCategoryName',
-  'sub_category_name',
-  'subcategoryName',
-  'subCategoryName',
-  'subCategoryLabel',
-  'expenseSubcategory',
-  'expense_subcategory'
-];
-
-const commentFields = ['comment', 'note', 'notes', 'description', 'memo', 'comments'];
-
-const countField = (records, field) =>
-  records.filter(r =>
-    r && String(r[field] == null ? '' : r[field]).trim() !== ''
-  ).length;
-
-const kindOf = r =>
-  String(r.kind || r.type || r.transactionType || '')
-    .trim()
-    .toLowerCase();
-
-const diagnostic = {
-  totalHistoryRecords: allRows.length,
-  historyFieldNames: allRows.length
-    ? Object.keys(allRows[0])
-    : [],
-  transactionTypes: {},
-  subcategoryFieldCounts: {},
-  commentFieldCounts: {}
-};
-
-allRows.forEach(r => {
-  const kind = kindOf(r) || '(missing)';
-  diagnostic.transactionTypes[kind] =
-    (diagnostic.transactionTypes[kind] || 0) + 1;
-});
-
-subcategoryFields.forEach(field => {
-  diagnostic.subcategoryFieldCounts[field] =
-    countField(allRows, field);
-});
-
-commentFields.forEach(field => {
-  diagnostic.commentFieldCounts[field] =
-    countField(allRows, field);
-});
-
-Logger.log(
-  'FINTRACK SUBCATEGORY DIAGNOSTICS: ' +
-  JSON.stringify(diagnostic)
-);
   const normalizedRows = allRows.map(r => ({ record:r, dateKey:recordDateKey_(r) })).filter(x => x.dateKey);
   const rows = normalizedRows.filter(x => x.dateKey >= start && x.dateKey <= end).map(x => x.record);
-  const out = { income:0, expense:0, net:0, count:rows.length, categories:{}, categoryIncome:{}, subcategories:{}, subcategoryComments:{}, historyDiagnostics:{total:allRows.length, dated:normalizedRows.length, matched:rows.length, latest:normalizedRows.reduce((m,x)=>x.dateKey>m?x.dateKey:m,'')} }; 
+  const out = {
+    income:0, expense:0, net:0, count:rows.length, categories:{}, categoryIncome:{},
+    subcategories:{}, subcategoryComments:{}, subcategoryCommentDetails:{},
+    historyDiagnostics:{
+      total:allRows.length, dated:normalizedRows.length, matched:rows.length,
+      latest:normalizedRows.reduce((m,x)=>x.dateKey>m?x.dateKey:m,'')
+    }
+  };
   rows.forEach(r => {
-    const amount = Math.max(0, finiteAmount_(r.amount)), cat = String(r.category || 'Uncategorised');
+    const amount = Math.max(0, finiteAmount_(r.amount));
+    const cat = String(r.category || 'Uncategorised').trim() || 'Uncategorised';
     const kind = String(r.kind || r.type || r.transactionType || '').trim().toLowerCase();
-    if (kind === 'income') { out.income += amount; out.categoryIncome[cat] = (out.categoryIncome[cat] || 0) + amount; }
-    else if (kind === 'expense') {
-      out.expense += amount; out.categories[cat] = (out.categories[cat] || 0) + amount;
-      const sub = String(r.subcategory || r.subCategory || r.sub_category || r.expenseSubcategory || r.expense_subcategory || r.subcategoryName || r.subCategoryName || r.sub_category_name || r.subCategoryLabel || '').trim();
-      if (sub) {
-        const key = cat.trim().toLowerCase();
-        if (!out.subcategories[key]) out.subcategories[key] = {};
-        out.subcategories[key][sub] = (out.subcategories[key][sub] || 0) + amount;
-        const cmt = String(r.comment || r.note || r.notes || r.description || r.memo || r.comments || '').trim();
-        if (cmt) {
-          if (!out.subcategoryComments[key]) out.subcategoryComments[key] = {};
-          if (!out.subcategoryComments[key][sub]) out.subcategoryComments[key][sub] = {};
-          out.subcategoryComments[key][sub][cmt] = (out.subcategoryComments[key][sub][cmt] || 0) + amount;
-        }
+    if (kind === 'income') {
+      out.income += amount;
+      out.categoryIncome[cat] = (out.categoryIncome[cat] || 0) + amount;
+    } else if (kind === 'expense') {
+      out.expense += amount;
+      out.categories[cat] = (out.categories[cat] || 0) + amount;
+      const sub = subcategoryOf_(r) || '(No subcategory recorded)';
+      const key = cat.toLowerCase();
+      if (!out.subcategories[key]) out.subcategories[key] = {};
+      out.subcategories[key][sub] = (out.subcategories[key][sub] || 0) + amount;
+      const comment = commentOf_(r);
+      if (comment) {
+        if (!out.subcategoryComments[key]) out.subcategoryComments[key] = {};
+        if (!out.subcategoryComments[key][sub]) out.subcategoryComments[key][sub] = {};
+        out.subcategoryComments[key][sub][comment] = (out.subcategoryComments[key][sub][comment] || 0) + amount;
+        if (!out.subcategoryCommentDetails[key]) out.subcategoryCommentDetails[key] = {};
+        if (!out.subcategoryCommentDetails[key][sub]) out.subcategoryCommentDetails[key][sub] = {};
+        if (!out.subcategoryCommentDetails[key][sub][comment]) out.subcategoryCommentDetails[key][sub][comment] = {amount:0,count:0};
+        out.subcategoryCommentDetails[key][sub][comment].amount += amount;
+        out.subcategoryCommentDetails[key][sub][comment].count += 1;
       }
     }
   });
   out.net = out.income - out.expense;
+  Logger.log('FinTrack report aggregation: history=' + out.historyDiagnostics.total +
+    '; dated=' + out.historyDiagnostics.dated + '; matched=' + out.historyDiagnostics.matched +
+    '; latest=' + out.historyDiagnostics.latest + '; categories=' + Object.keys(out.categories).length +
+    '; subcategoryGroups=' + Object.values(out.subcategories).reduce((n,x)=>n+Object.keys(x).length,0));
   return out;
 }
 
