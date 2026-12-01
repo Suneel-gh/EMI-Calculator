@@ -23,6 +23,7 @@ const FT_PROP_MULTI_CONFIG = 'FT_REPORT_MULTI_CONFIG';
 const FT_PROP_MULTI_META = 'FT_REPORT_MULTI_SNAPSHOT_META';
 const FT_PROP_MULTI_PART_PREFIX = 'FT_REPORT_MULTI_SNAPSHOT_PART_';
 const FT_PROP_PUBLISH_ACK = 'FT_REPORT_PUBLISH_ACK';
+const FT_PROP_PUBLISH_ACK_PREFIX = 'FT_REPORT_PUBLISH_ACK_';
 
 
 const FT_MULTI_MAX_BYTES = 450000;
@@ -48,15 +49,18 @@ function doGet(e) {
     if(!requestId || !/^[A-Za-z_$][0-9A-Za-z_$]*$/.test(callback)) {
       return ContentService.createTextOutput('/* invalid acknowledgement request */').setMimeType(ContentService.MimeType.JAVASCRIPT);
     }
-    const ack=JSON.parse(PropertiesService.getScriptProperties().getProperty(FT_PROP_PUBLISH_ACK)||'{}');
-    const result=ack.requestId===requestId?ack:{ok:false,requestId,error:'No successful server receipt exists for this request. The POST may have been rejected or the deployed script is outdated.'};
+    const props=PropertiesService.getScriptProperties();
+    const keyed=props.getProperty(FT_PROP_PUBLISH_ACK_PREFIX+requestId);
+    const legacy=keyed?null:JSON.parse(props.getProperty(FT_PROP_PUBLISH_ACK)||'{}');
+    const ack=keyed?JSON.parse(keyed):legacy;
+    const result=ack&&ack.requestId===requestId?ack:{ok:false,requestId,error:'No successful server receipt exists for this request. Confirm that this exact Web App deployment includes the latest FinTrack scheduler code.'};
     return ContentService.createTextOutput(callback+'('+JSON.stringify(result)+');').setMimeType(ContentService.MimeType.JAVASCRIPT);
   }
   return ContentService.createTextOutput(JSON.stringify({
     service:'FinTrack Financial Intelligence Email Scheduler',
     status:'ready',
-    version:'125.9',
-    templateId:'FINTRACK_IMAGE_DASHBOARD_V125_9',
+    version:'126.0',
+    templateId:'FINTRACK_IMAGE_DASHBOARD_V126_0',
     renderer:'inline-png-dashboard-with-publish-ack'
   })).setMimeType(ContentService.MimeType.JSON);
 }
@@ -72,6 +76,7 @@ function doPost(e) {
       if(data.requestId) recordPublishAck_(props,data,'',false,'Unauthorized: the setup key does not match this Apps Script deployment.');
       return json_({ok:false,error:'Unauthorized'});
     }
+    if(data.action==='saveSchedules') return saveSchedulePreferences_(data,props);
     if(data.action==='publishMulti') return publishMultiSchedules_(data,props);
     if(data.action!=='publish') return json_({ok:false,error:'Unsupported action'});
     const recipients=Array.isArray(data.recipients)?[...new Set(data.recipients.map(x=>String(x).trim().toLowerCase()).filter(validEmail_))]:[];
@@ -118,6 +123,28 @@ function doPost(e) {
   }
 }
 
+function saveSchedulePreferences_(data,props) {
+  const input=data.schedules&&typeof data.schedules==='object'?data.schedules:{};
+  const allowed=['daily','weekly','biweekly','monthly'];
+  const schedules={};
+  allowed.forEach(key=>{
+    const x=input[key]||{};
+    const recipients=Array.isArray(x.recipients)?[...new Set(x.recipients.map(v=>String(v).trim().toLowerCase()).filter(validEmail_))]:[];
+    const enabled=x.enabled===true;
+    if(enabled&&!recipients.length)throw new Error('No valid recipients configured for '+key+'.');
+    const time=/^\d{2}:\d{2}$/.test(String(x.time||''))?String(x.time):'08:00';
+    schedules[key]={enabled,recipients,time};
+  });
+  const daily=schedules.daily;
+  props.setProperty(FT_PROP_CONFIG,JSON.stringify({enabled:daily.enabled,recipients:daily.recipients,time:daily.time,updatedAt:new Date().toISOString()}));
+  const multi={weekly:schedules.weekly,biweekly:schedules.biweekly,monthly:schedules.monthly};
+  props.setProperty(FT_PROP_MULTI_CONFIG,JSON.stringify({schedules:multi,updatedAt:new Date().toISOString()}));
+  if(daily.enabled)recreateDailyTrigger_(daily.time);else deleteDailyTriggers_();
+  recreateMultiTriggers_(multi);
+  recordPublishAck_(props,data,'saveSchedules',true,'Schedule preferences saved and triggers updated.',{});
+  return json_({ok:true,action:'saveSchedules',schedules:Object.keys(schedules).filter(k=>schedules[k].enabled)});
+}
+
 function recordPublishAck_(props,data,action,ok,message,snapshot,storedBytes) {
   const snap=snapshot||{};
   const ack={
@@ -125,7 +152,16 @@ function recordPublishAck_(props,data,action,ok,message,snapshot,storedBytes) {
     generatedAt:String(snap.generatedAt||''),transactionCount:Array.isArray(snap.historyRecords)?snap.historyRecords.length:(Array.isArray(snap.transactionDetails)?snap.transactionDetails.length:0),
     storedBytes:Number(storedBytes)||0,updatedAt:new Date().toISOString(),error:ok?'':String(message||'')
   };
-  if(ack.requestId) props.setProperty(FT_PROP_PUBLISH_ACK,JSON.stringify(ack));
+  if(ack.requestId) {
+    const requestKey=FT_PROP_PUBLISH_ACK_PREFIX+ack.requestId;
+    props.setProperty(requestKey,JSON.stringify(ack));
+    props.setProperty(FT_PROP_PUBLISH_ACK,JSON.stringify(ack));
+    const all=props.getProperties(),cutoff=Date.now()-48*60*60*1000;
+    Object.keys(all).forEach(key=>{
+      if(key.indexOf(FT_PROP_PUBLISH_ACK_PREFIX)!==0||key===requestKey)return;
+      try{const old=JSON.parse(all[key]);if(!old.updatedAt||Date.parse(old.updatedAt)<cutoff)props.deleteProperty(key);}catch(_){props.deleteProperty(key);}
+    });
+  }
   return ack;
 }
 
@@ -1695,7 +1731,7 @@ function installFinTrackV125Triggers() {
   const multi = JSON.parse(props.getProperty(FT_PROP_MULTI_CONFIG) || '{}');
   if (daily.enabled && Array.isArray(daily.recipients) && daily.recipients.length) recreateDailyTrigger_(daily.time || '08:00');
   if (multi.schedules) recreateMultiTriggers_(multi.schedules);
-  Logger.log('FINTRACK_IMAGE_DASHBOARD_V125_8 installed. Daily=' + !!daily.enabled + '; weekly=' + !!(multi.schedules && multi.schedules.weekly && multi.schedules.weekly.enabled) + '; biweekly=' + !!(multi.schedules && multi.schedules.biweekly && multi.schedules.biweekly.enabled) + '; monthly=' + !!(multi.schedules && multi.schedules.monthly && multi.schedules.monthly.enabled));
+  Logger.log('FINTRACK_IMAGE_DASHBOARD_V126_0 installed. Daily=' + !!daily.enabled + '; weekly=' + !!(multi.schedules && multi.schedules.weekly && multi.schedules.weekly.enabled) + '; biweekly=' + !!(multi.schedules && multi.schedules.biweekly && multi.schedules.biweekly.enabled) + '; monthly=' + !!(multi.schedules && multi.schedules.monthly && multi.schedules.monthly.enabled));
   return 'FinTrack V125.7 report triggers rebuilt from existing saved settings.';
 }
 
