@@ -1,6 +1,6 @@
 /**
  * FinTrack Multi-Frequency Financial Intelligence Email Scheduler
- * v125.8 — inline PNG dashboard and normalized transaction dates; one alert-first structure for daily, weekly, biweekly and monthly reports.
+ * v125.9 — compressed historical snapshots, server-confirmed publishing, stale-history rejection and complete recent daily details; alert-first reports.
  *
  * Compatibility contract:
  * - Daily, weekly, biweekly and monthly reports share one evidence-led executive alert engine.
@@ -22,9 +22,10 @@ const FT_DASHBOARD_TEMPLATE_ID = '1LUVg9U08nHpCW0CAI3aHk-3a7SpCac7fn1hrylGiPYY';
 const FT_PROP_MULTI_CONFIG = 'FT_REPORT_MULTI_CONFIG';
 const FT_PROP_MULTI_META = 'FT_REPORT_MULTI_SNAPSHOT_META';
 const FT_PROP_MULTI_PART_PREFIX = 'FT_REPORT_MULTI_SNAPSHOT_PART_';
+const FT_PROP_PUBLISH_ACK = 'FT_REPORT_PUBLISH_ACK';
 
 
-const FT_MULTI_MAX_BYTES = 380000;
+const FT_MULTI_MAX_BYTES = 450000;
 const FT_MULTI_CHUNK_BYTES = 7000;
 
 function setupFinTrackEmailScheduler() {
@@ -39,67 +40,93 @@ function setupFinTrackEmailScheduler() {
   return 'Setup key generated. Existing key retained if already present. Deploy/update the Web App as a new version.';
 }
 
-function doGet() {
+function doGet(e) {
+  const params=e&&e.parameter?e.parameter:{};
+  if(params.action==='ack') {
+    const requestId=String(params.requestId||'');
+    const callback=String(params.callback||'');
+    if(!requestId || !/^[A-Za-z_$][0-9A-Za-z_$]*$/.test(callback)) {
+      return ContentService.createTextOutput('/* invalid acknowledgement request */').setMimeType(ContentService.MimeType.JAVASCRIPT);
+    }
+    const ack=JSON.parse(PropertiesService.getScriptProperties().getProperty(FT_PROP_PUBLISH_ACK)||'{}');
+    const result=ack.requestId===requestId?ack:{ok:false,requestId,error:'No successful server receipt exists for this request. The POST may have been rejected or the deployed script is outdated.'};
+    return ContentService.createTextOutput(callback+'('+JSON.stringify(result)+');').setMimeType(ContentService.MimeType.JAVASCRIPT);
+  }
   return ContentService.createTextOutput(JSON.stringify({
-    service: 'FinTrack Financial Intelligence Email Scheduler',
-    status: 'ready',
-    version: '125.7',
-    templateId: 'FINTRACK_IMAGE_DASHBOARD_V125_8',
-    renderer: 'inline-png-dashboard'
+    service:'FinTrack Financial Intelligence Email Scheduler',
+    status:'ready',
+    version:'125.9',
+    templateId:'FINTRACK_IMAGE_DASHBOARD_V125_9',
+    renderer:'inline-png-dashboard-with-publish-ack'
   })).setMimeType(ContentService.MimeType.JSON);
 }
 
 function doPost(e) {
+  let data={};
   try {
-    const raw = e && e.postData && e.postData.contents ? e.postData.contents : '';
-    const data = JSON.parse(raw || '{}');
-    const props = PropertiesService.getScriptProperties();
-    const expected = props.getProperty(FT_PROP_SECRET);
-    if (!expected || !data.secret || data.secret !== expected) {
-      return json_({ ok: false, error: 'Unauthorized' });
+    const raw=e&&e.postData&&e.postData.contents?e.postData.contents:'';
+    data=JSON.parse(raw||'{}');
+    const props=PropertiesService.getScriptProperties();
+    const expected=props.getProperty(FT_PROP_SECRET);
+    if(!expected||!data.secret||data.secret!==expected) {
+      if(data.requestId) recordPublishAck_(props,data,'',false,'Unauthorized: the setup key does not match this Apps Script deployment.');
+      return json_({ok:false,error:'Unauthorized'});
     }
-
-    // New independent weekly / mid-month / monthly schedule action.
-    // It does not touch the legacy daily config, snapshot or trigger.
-    if (data.action === 'publishMulti') {
-      return publishMultiSchedules_(data, props);
+    if(data.action==='publishMulti') return publishMultiSchedules_(data,props);
+    if(data.action!=='publish') return json_({ok:false,error:'Unsupported action'});
+    const recipients=Array.isArray(data.recipients)?[...new Set(data.recipients.map(x=>String(x).trim().toLowerCase()).filter(validEmail_))]:[];
+    const enabled=data.enabled===true;
+    if(enabled&&recipients.length===0) {
+      recordPublishAck_(props,data,'publish',false,'No valid daily recipients are configured.');
+      return json_({ok:false,error:'No valid recipients'});
     }
-
-    // v118 daily publish path — intentionally retained.
-    if (data.action !== 'publish') return json_({ ok: false, error: 'Unsupported action' });
-    const recipients = Array.isArray(data.recipients)
-      ? [...new Set(data.recipients.map(x => String(x).trim().toLowerCase()).filter(validEmail_))]
-      : [];
-    const enabled = data.enabled === true;
-    if (enabled && recipients.length === 0) return json_({ ok: false, error: 'No valid recipients' });
-
-    const time = /^\d{2}:\d{2}$/.test(String(data.time || '')) ? String(data.time) : '08:00';
-    const config = { enabled, recipients, time, updatedAt: new Date().toISOString() };
-    props.setProperty(FT_PROP_CONFIG, JSON.stringify(config));
-
-    if (enabled) {
-      if (!data.snapshot || typeof data.snapshot !== 'object') {
-        return json_({ ok: false, error: 'Snapshot missing; submit the latest FinTrack snapshot again.' });
+    const time=/^\d{2}:\d{2}$/.test(String(data.time||''))?String(data.time):'08:00';
+    const config={enabled,recipients,time,updatedAt:new Date().toISOString()};
+    props.setProperty(FT_PROP_CONFIG,JSON.stringify(config));
+    if(enabled) {
+      if(!data.snapshot||typeof data.snapshot!=='object') {
+        recordPublishAck_(props,data,'publish',false,'Daily snapshot is missing.');
+        return json_({ok:false,error:'Snapshot missing; submit the latest FinTrack snapshot again.'});
       }
-      const incomingGeneratedAt = Date.parse(data.snapshot.generatedAt || '') || 0;
-      const existingDaily = JSON.parse(props.getProperty(FT_PROP_SNAPSHOT) || '{}');
-      const existingGeneratedAt = Date.parse(existingDaily.generatedAt || '') || 0;
-      if (incomingGeneratedAt && existingGeneratedAt && incomingGeneratedAt < existingGeneratedAt) {
-        Logger.log('Rejected stale daily snapshot. Incoming=' + new Date(incomingGeneratedAt).toISOString() + '; stored=' + new Date(existingGeneratedAt).toISOString());
-        return json_({ ok:false, error:'Stale snapshot rejected; a newer daily snapshot is already stored.', storedGeneratedAt:existingDaily.generatedAt });
+      const incomingGeneratedAt=Date.parse(data.snapshot.generatedAt||'')||0;
+      const existingDaily=JSON.parse(props.getProperty(FT_PROP_SNAPSHOT)||'{}');
+      const existingGeneratedAt=Date.parse(existingDaily.generatedAt||'')||0;
+      if(incomingGeneratedAt&&existingGeneratedAt&&incomingGeneratedAt<existingGeneratedAt) {
+        const error='Stale daily snapshot rejected; a newer daily snapshot is already stored.';
+        recordPublishAck_(props,data,'publish',false,error,data.snapshot);
+        return json_({ok:false,error,storedGeneratedAt:existingDaily.generatedAt});
       }
-      const snapshotText = JSON.stringify(data.snapshot);
-      if (snapshotText.length > 8500) return json_({ ok: false, error: 'Snapshot too large for Script Properties.' });
-      props.setProperty(FT_PROP_SNAPSHOT, snapshotText);
+      const snapshotText=JSON.stringify(data.snapshot);
+      if(Utilities.newBlob(snapshotText,'application/json').getBytes().length>8500) {
+        const error='Daily snapshot exceeds the 8.5 KB Script Properties limit.';
+        recordPublishAck_(props,data,'publish',false,error,data.snapshot);
+        return json_({ok:false,error});
+      }
+      props.setProperty(FT_PROP_SNAPSHOT,snapshotText);
       recreateDailyTrigger_(time);
     } else {
       deleteDailyTriggers_();
     }
-    return json_({ ok: true, enabled, recipients: recipients.length, time });
-  } catch (err) {
+    recordPublishAck_(props,data,'publish',true,'Daily snapshot and schedule configuration stored.',data.snapshot||{});
+    return json_({ok:true,enabled,recipients:recipients.length,time});
+  } catch(err) {
+    if(data&&data.requestId) {
+      try{recordPublishAck_(PropertiesService.getScriptProperties(),data,String(data.action||''),false,String(err&&err.message||err),data.snapshot||{});}catch(_){}
+    }
     console.error(err);
-    return json_({ ok: false, error: String(err && err.message || err) });
+    return json_({ok:false,error:String(err&&err.message||err)});
   }
+}
+
+function recordPublishAck_(props,data,action,ok,message,snapshot,storedBytes) {
+  const snap=snapshot||{};
+  const ack={
+    ok:!!ok,requestId:String(data&&data.requestId||''),action:String(action||data&&data.action||''),
+    generatedAt:String(snap.generatedAt||''),transactionCount:Array.isArray(snap.historyRecords)?snap.historyRecords.length:(Array.isArray(snap.transactionDetails)?snap.transactionDetails.length:0),
+    storedBytes:Number(storedBytes)||0,updatedAt:new Date().toISOString(),error:ok?'':String(message||'')
+  };
+  if(ack.requestId) props.setProperty(FT_PROP_PUBLISH_ACK,JSON.stringify(ack));
+  return ack;
 }
 
 /**
@@ -232,13 +259,19 @@ function sendDailyFinTrackEmail() {
     if (Array.isArray(multiSnapshot.historyRecords) && multiSnapshot.historyRecords.length) {
       const legacyTime=Date.parse(legacySnapshot.generatedAt||'')||0;
       const historyTime=Date.parse(multiSnapshot.generatedAt||'')||0;
-      const conservativeTime=legacyTime&&historyTime?Math.min(legacyTime,historyTime):(legacyTime||historyTime);
-      snapshot = Object.assign({}, multiSnapshot, legacySnapshot, {
-        historyRecords: multiSnapshot.historyRecords,
-        historyTruncated: !!multiSnapshot.historyTruncated,
-        generatedAt: conservativeTime ? new Date(conservativeTime).toISOString() : (legacySnapshot.generatedAt||multiSnapshot.generatedAt||'')
-      });
-      Logger.log('Daily report: merged ' + multiSnapshot.historyRecords.length + ' history records from the multi-frequency snapshot.');
+      // Both POSTs are built from the same in-memory snapshot. A timestamp mismatch
+      // means the historical publish failed or an older multi snapshot is still stored.
+      if (legacyTime && historyTime && Math.abs(legacyTime-historyTime) <= 120000) {
+        snapshot = Object.assign({}, multiSnapshot, legacySnapshot, {
+          historyRecords: multiSnapshot.historyRecords,
+          historyTruncated: !!multiSnapshot.historyTruncated,
+          generatedAt: legacySnapshot.generatedAt
+        });
+        Logger.log('Daily report: merged ' + multiSnapshot.historyRecords.length + ' history records from the matching published snapshot.');
+      } else {
+        snapshot = Object.assign({}, legacySnapshot, { historyRecords: [] });
+        Logger.log('Daily report: historical snapshot is stale or from a different publish (' + multiSnapshot.generatedAt + ' vs ' + legacySnapshot.generatedAt + '). Using current daily transaction details only; refusing to merge stale history.');
+      }
     }
   } catch (historyLoadErr) {
     Logger.log('Daily report: multi-frequency history unavailable; using the legacy snapshot only. ' + String(historyLoadErr && historyLoadErr.message || historyLoadErr));
@@ -575,8 +608,10 @@ function publishMultiSchedules_(data, props) {
   const existingMeta = JSON.parse(props.getProperty(FT_PROP_MULTI_META) || '{}');
   const existingGeneratedAt = Date.parse(existingMeta.generatedAt || '') || 0;
   if (incomingGeneratedAt && existingGeneratedAt && incomingGeneratedAt < existingGeneratedAt) {
+    const error='Stale snapshot rejected; a newer report snapshot is already stored.';
     Logger.log('Rejected stale multi snapshot. Incoming=' + new Date(incomingGeneratedAt).toISOString() + '; stored=' + new Date(existingGeneratedAt).toISOString());
-    return json_({ ok:false, error:'Stale snapshot rejected; a newer report snapshot is already stored.', storedGeneratedAt:existingMeta.generatedAt });
+    recordPublishAck_(props,data,'publishMulti',false,error,data.snapshot||{});
+    return json_({ ok:false, error, storedGeneratedAt:existingMeta.generatedAt });
   }
   const allowed = ['weekly', 'biweekly', 'monthly'];
   const input = data.schedules && typeof data.schedules === 'object' ? data.schedules : {};
@@ -594,12 +629,15 @@ function publishMultiSchedules_(data, props) {
 
   if (!data.snapshot || typeof data.snapshot !== 'object') throw new Error('Historical snapshot is missing.');
   const snapshotText = JSON.stringify(data.snapshot);
-  const bytes = Utilities.newBlob(snapshotText, 'application/json').getBytes().length;
-  if (bytes > FT_MULTI_MAX_BYTES) throw new Error('Historical snapshot is too large (' + bytes + ' bytes). Reduce transaction history before publishing.');
+  // Compress before splitting. Script Properties have a 500 KB project-wide quota;
+  // storing the uncompressed JSON caused large but otherwise valid portfolios to be rejected.
+  const gzipBlob = Utilities.gzip(Utilities.newBlob(snapshotText, 'application/json', 'fintrack-history.json'));
+  const compressedBase64 = Utilities.base64Encode(gzipBlob.getBytes());
+  const bytes = Utilities.newBlob(compressedBase64, 'text/plain').getBytes().length;
+  if (bytes > FT_MULTI_MAX_BYTES) throw new Error('Compressed historical snapshot is too large (' + bytes + ' bytes); storage was not changed.');
 
-  // Store the large history snapshot in byte-safe chunks. The daily v118 snapshot
-  // remains in its original single Script Property and is not overwritten.
-  const chunks = splitUtf8Chunks_(snapshotText, FT_MULTI_CHUNK_BYTES);
+  // Store compressed history in byte-safe Script Property chunks.
+  const chunks = splitUtf8Chunks_(compressedBase64, FT_MULTI_CHUNK_BYTES);
   const allProps = props.getProperties();
   Object.keys(allProps).forEach(k => {
     if (k.indexOf(FT_PROP_MULTI_PART_PREFIX) === 0) props.deleteProperty(k);
@@ -608,17 +646,20 @@ function publishMultiSchedules_(data, props) {
   chunks.forEach((chunk, i) => { partProps[FT_PROP_MULTI_PART_PREFIX + i] = chunk; });
   props.setProperties(partProps, false);
   props.setProperty(FT_PROP_MULTI_META, JSON.stringify({
-    parts: chunks.length, bytes, generatedAt: data.snapshot.generatedAt || '',
+    parts: chunks.length, bytes, originalBytes: Utilities.newBlob(snapshotText, 'application/json').getBytes().length,
+    encoding: 'gzip-base64', generatedAt: data.snapshot.generatedAt || '',
     updatedAt: new Date().toISOString(), historyTruncated: !!data.snapshot.historyTruncated
   }));
   props.setProperty(FT_PROP_MULTI_CONFIG, JSON.stringify({
     schedules, updatedAt: new Date().toISOString()
   }));
   recreateMultiTriggers_(schedules);
+  recordPublishAck_(props,data,'publishMulti',true,'Historical snapshot stored successfully.',data.snapshot,bytes);
   return json_({
     ok: true, action: 'publishMulti',
     enabled: allowed.filter(k => schedules[k].enabled),
-    snapshotBytes: bytes, snapshotParts: chunks.length
+    snapshotBytes: bytes, snapshotParts: chunks.length,
+    transactionCount: (data.snapshot.historyRecords || []).length
   });
 }
 
@@ -651,6 +692,10 @@ function loadMultiSnapshot_() {
     const part = props.getProperty(FT_PROP_MULTI_PART_PREFIX + i);
     if (part == null) throw new Error('Historical snapshot is incomplete. Publish a fresh snapshot from FinTrack.');
     text += part;
+  }
+  if (meta.encoding === 'gzip-base64') {
+    const compressedBytes = Utilities.base64Decode(text);
+    text = Utilities.ungzip(Utilities.newBlob(compressedBytes, 'application/gzip')).getDataAsString('UTF-8');
   }
   return { snapshot: JSON.parse(text), meta };
 }
@@ -1498,7 +1543,8 @@ function summarizePeriod_(snapshot, start, end) {
     if (!detailQueues_.has(key)) detailQueues_.set(key, []);
     detailQueues_.get(key).push(detail);
   });
-  const allRows = historyRows.map(row => {
+  const baseRows = historyRows.length ? historyRows : detailRows;
+  const allRows = baseRows.map(row => {
     if (!row || typeof row !== 'object') return row;
     const queue = detailQueues_.get(matchKey_(row));
     const detail = queue && queue.length ? queue.shift() : null;
