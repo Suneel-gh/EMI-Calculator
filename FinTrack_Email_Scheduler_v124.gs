@@ -29,6 +29,13 @@ const FT_PROP_PUBLISH_ACK_PREFIX = 'FT_REPORT_PUBLISH_ACK_';
 const FT_MULTI_MAX_BYTES = 450000;
 const FT_MULTI_CHUNK_BYTES = 7000;
 
+function normalizeSetupKey_(value) {
+  return String(value || '').trim()
+    .replace(/^FINTRACK_PRIVATE_KEY\\s*=\\s*/i, '')
+    .replace(/^["']|["']$/g, '')
+    .trim();
+}
+
 function setupFinTrackEmailScheduler() {
   const props = PropertiesService.getScriptProperties();
   let secret = props.getProperty(FT_PROP_SECRET);
@@ -73,8 +80,9 @@ function doPost(e) {
     const raw=e&&e.postData&&e.postData.contents?e.postData.contents:'';
     data=JSON.parse(raw||'{}');
     const props=PropertiesService.getScriptProperties();
-    const expected=props.getProperty(FT_PROP_SECRET);
-    if(!expected||!data.secret||data.secret!==expected) {
+    const expected=normalizeSetupKey_(props.getProperty(FT_PROP_SECRET));
+    const supplied=normalizeSetupKey_(data.secret);
+    if(!expected||!supplied||supplied!==expected) {
       if(data.requestId) recordPublishAck_(props,data,'',false,'Unauthorized: the setup key does not match this Apps Script deployment.');
       return json_({ok:false,error:'Unauthorized'});
     }
