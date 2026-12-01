@@ -3458,7 +3458,7 @@ body { overscroll-behavior-y: none !important; }
         };
         await firestoreDB.collection('users').doc(targetUid).collection('portfolio').doc('main').set(payload, { merge: true });
         // Optional email bridge: publish only after the existing cloud save succeeds.
-        try { const emailCfg=ftEmailReportLoad(); if (emailCfg.enabled || Object.values(emailCfg.schedules||{}).some(x=>x&&x.enabled)) ftEmailReportPublishSnapshot(); } catch (emailBridgeError) { console.warn('Financial email snapshot publish skipped:', emailBridgeError); }
+        try { const emailCfg=ftEmailReportLoad(); if (emailCfg.enabled || Object.values(emailCfg.schedules||{}).some(x=>x&&x.enabled)) { const published=await ftEmailReportPublishSnapshot(); if(!published) console.warn('FinTrack cloud data saved, but the financial report snapshot was not accepted by the publication request.'); } } catch (emailBridgeError) { console.warn('Financial email snapshot publish skipped:', emailBridgeError); }
         if (updateStatus) updateCloudStatusUI(true, firebaseUser?.email || '', 'Connected');
         return true;
       } catch (err) {
@@ -6666,7 +6666,7 @@ function ftEmailReportBuildSnapshot(){
  const dayOffset=(dateKey,n)=>{const p=String(dateKey).split('-').map(Number),d=new Date(Date.UTC(p[0],p[1]-1,p[2]+12));d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};
  const monthOffset=(dateKey,n)=>{const p=String(dateKey).split('-').map(Number),d=new Date(Date.UTC(p[0],p[1]-1+n,1,12));return d.toISOString().slice(0,7);};
  const firstNonEmpty=(...values)=>{for(const value of values){if(value==null)continue;const text=String(value).trim();if(text)return text;}return '';};
- const records=(Array.isArray(expenseRecords)?expenseRecords:[]).filter(Boolean),type=r=>String(r.type||r.transactionType||'').trim().toLowerCase(),isExpense=r=>['expense','spent','outflow'].includes(type(r)),isIncome=r=>['income','inflow'].includes(type(r)),amount=r=>Math.max(0,Number(r.amount)||0),date=r=>String(r.date||r.transactionDate||'').slice(0,10),sum=arr=>arr.reduce((n,r)=>n+amount(r),0);
+ const records=(Array.isArray(expenseRecords)?expenseRecords:[]).filter(Boolean),type=r=>String(r.type||r.kind||r.transactionType||'').trim().toLowerCase(),isExpense=r=>['expense','spent','outflow'].includes(type(r)),isIncome=r=>['income','inflow'].includes(type(r)),amount=r=>Math.max(0,Number(r.amount)||0),date=r=>{const raw=r.date??r.transactionDate??r.dateTime??r.timestamp??r.createdAt??'';if(raw instanceof Date&&!isNaN(raw.getTime()))return ftDateKeyInTimezone(raw,reportTimezone);const value=String(raw||'').trim();if(/^\d{4}-\d{2}-\d{2}/.test(value))return value.slice(0,10);if(/^\d{10,13}$/.test(value)){const n=Number(value),d=new Date(n<100000000000?n*1000:n);return isNaN(d.getTime())?'':ftDateKeyInTimezone(d,reportTimezone);}const parsed=new Date(value);return value&& !isNaN(parsed.getTime())?ftDateKeyInTimezone(parsed,reportTimezone):'';},sum=arr=>arr.reduce((n,r)=>n+amount(r),0);
  const yesterdayKey=dayOffset(todayKey,-1),dayBeforeKey=dayOffset(todayKey,-2);
  const todayParts=todayKey.split('-').map(Number),todayUtc=new Date(Date.UTC(todayParts[0],todayParts[1]-1,todayParts[2]+12)),weekDay=todayUtc.getUTCDay(),mondayKey=dayOffset(todayKey,-((weekDay+6)%7)),weekStartKey=mondayKey;
  const prevWeekStart=dayOffset(mondayKey,-7),prevWeekEnd=dayOffset(mondayKey,-1);
@@ -6740,7 +6740,7 @@ function ftEmailReportBuildSnapshot(){
  // Transfers are deliberately excluded so period reports reconcile with FinTrack.
  const historyStart=dayOffset(todayKey,-365);
  const allHistory=records.filter(r=>(isExpense(r)||isIncome(r))&&date(r)>=historyStart&&date(r)<=todayKey)
-  .map(r=>({date:date(r),kind:isExpense(r)?'expense':'income',amount:amount(r),category:firstNonEmpty(r.category,'Uncategorised'),subcategory:firstNonEmpty(r.subcategory,r.subCategory,r.sub_category,r.expenseSubcategory,r.expense_subcategory,r.subcategoryName,r.subCategoryName,r.sub_category_name,r.subCategoryLabel),note:firstNonEmpty(r.note,r.description,r.notes,r.comment,r.comments,r.memo)}))
+  .map(r=>({date:date(r),kind:isExpense(r)?'expense':'income',amount:amount(r),category:firstNonEmpty(r.category,'Uncategorised'),subcategory:firstNonEmpty(r.subcategory,r.subCategory,r.sub_category,r.expenseSubcategory,r.expense_subcategory,r.subcategoryName,r.subCategoryName,r.sub_category_name,r.subCategoryLabel),comment:firstNonEmpty(r.comment,r.comments,r.notes,r.note,r.description,r.memo),note:firstNonEmpty(r.note,r.notes,r.comment,r.comments,r.description,r.memo)}))
   .sort((a,b)=>a.date.localeCompare(b.date));
  const historyTruncated=allHistory.length>2500;
  const historyRecords=allHistory.slice(-2500);
@@ -6768,7 +6768,7 @@ async function ftEmailReportPublishSnapshot(){
   const snapshot=ftEmailReportBuildSnapshot();
   const {historyRecords,budgetHistory,debtPosition,historyTruncated,...dailySnapshot}=snapshot;
   // Keep daily Script Properties safely below the 8.5 KB limit while carrying readable transaction detail.
-  dailySnapshot.transactionDetails=(historyRecords||[]).slice(-18).map(r=>({date:r.date,kind:r.kind,amount:r.amount,category:r.category,subcategory:r.subcategory||'',note:String(r.note||'').slice(0,100)}));
+  dailySnapshot.transactionDetails=(historyRecords||[]).slice(-18).map(r=>({date:r.date,kind:r.kind,amount:r.amount,category:r.category,subcategory:r.subcategory||'',comment:String(r.comment||'').slice(0,180),note:String(r.note||'').slice(0,180)}));
   while(JSON.stringify(dailySnapshot).length>7800 && dailySnapshot.transactionDetails.length) dailySnapshot.transactionDetails.shift();
   const dailyPayload={action:'publish',secret:cfg.secret,enabled:!!cfg.enabled,
    recipients:Array.isArray(cfg.recipients)?cfg.recipients:[],time:cfg.time||'08:00',
@@ -6780,7 +6780,9 @@ async function ftEmailReportPublishSnapshot(){
    multiSchedules[k]={enabled:!!x.enabled,recipients:ftEmailParseRecipients(x.recipients),time:x.time||'08:00'};
   });
   const multiPayload={action:'publishMulti',secret:cfg.secret,schedules:multiSchedules,snapshot};
-  await fetch(cfg.endpoint,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(multiPayload),keepalive:true});
+  // The full historical payload can exceed the browser's 64 KiB keepalive quota.
+  // This request is awaited while the app is active, so keepalive is unnecessary and unsafe here.
+  await fetch(cfg.endpoint,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(multiPayload)});
   cfg.lastPublished=snapshot.generatedAt;ftEmailReportSaveLocal(cfg);return true;
  }catch(err){console.warn('FinTrack email snapshot publish failed:',err);return false;}
 }
