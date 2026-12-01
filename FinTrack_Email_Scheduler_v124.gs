@@ -1445,10 +1445,12 @@ const subcategoryFields = [
   'subCategory',
   'sub_category',
   'subCategoryName',
-  'sub_category_name'
+  'sub_category_name',
+  'subcategoryName',
+  'subCategoryLabel'
 ];
 
-const commentFields = ['comment', 'note', 'notes', 'description'];
+const commentFields = ['comment', 'note', 'notes', 'description', 'memo'];
 
 const countField = (records, field) =>
   records.filter(r =>
@@ -1499,12 +1501,12 @@ Logger.log(
     if (kind === 'income') { out.income += amount; out.categoryIncome[cat] = (out.categoryIncome[cat] || 0) + amount; }
     else if (kind === 'expense') {
       out.expense += amount; out.categories[cat] = (out.categories[cat] || 0) + amount;
-      const sub = String(r.subcategory || r.subCategory || r.sub_category || '').trim();
+      const sub = String(r.subcategory || r.subCategory || r.sub_category || r.subcategoryName || r.subCategoryName || r.sub_category_name || r.subCategoryLabel || '').trim();
       if (sub) {
         const key = cat.trim().toLowerCase();
         if (!out.subcategories[key]) out.subcategories[key] = {};
         out.subcategories[key][sub] = (out.subcategories[key][sub] || 0) + amount;
-        const cmt = String(r.comment || r.note || r.notes || '').trim();
+        const cmt = String(r.comment || r.note || r.notes || r.description || r.memo || '').trim();
         if (cmt) {
           if (!out.subcategoryComments[key]) out.subcategoryComments[key] = {};
           if (!out.subcategoryComments[key][sub]) out.subcategoryComments[key][sub] = {};
