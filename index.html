@@ -6810,32 +6810,22 @@ async function ftEmailReportPublishSnapshot(){
   const byteLength=value=>new TextEncoder().encode(JSON.stringify(value)).length;
   while(byteLength(dailySnapshot)>8000&&dailySnapshot.transactionDetails.length)dailySnapshot.transactionDetails.shift();
   if(byteLength(dailySnapshot)>8500)throw new Error('Daily snapshot core data exceeds the Apps Script storage limit; no data was submitted.');
-  const dailyRequestId=ftEmailReportMakeRequestId();
-  const dailyPayload={action:'publish',requestId:dailyRequestId,secret:cfg.secret,enabled:!!cfg.enabled,
+  const dailyPayload={action:'publish',secret:cfg.secret,enabled:!!cfg.enabled,
    recipients:Array.isArray(cfg.recipients)?cfg.recipients:[],time:cfg.time||'08:00',
    snapshot:cfg.enabled?dailySnapshot:null};
-  // A completed no-cors fetch only confirms transport. Require the Apps Script's
-  // request-specific acknowledgement before treating the daily snapshot as stored.
+  // Preserve the original compatible POST flow. no-cors responses are opaque by design;
+  // awaiting fetch confirms transport completion without requiring a newly deployed ack endpoint.
   await fetch(cfg.endpoint,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(dailyPayload)});
-  const dailyReceipt=await ftEmailReportAwaitServerAck(cfg.endpoint,dailyRequestId,30000);
-  if(dailyReceipt.action!=='publish')throw new Error('Apps Script acknowledged the wrong action for the daily snapshot.');
-  if(cfg.enabled&&(dailyReceipt.generatedAt!==snapshot.generatedAt||Number(dailyReceipt.transactionCount)!==dailySnapshot.transactionDetails.length))
-   throw new Error('Daily snapshot receipt did not match the submitted timestamp or transaction-detail count. No successful daily receipt was recorded.');
   const multiSchedules={};
   ['weekly','biweekly','monthly'].forEach(k=>{
    const x=cfg.schedules?.[k]||{};
    multiSchedules[k]={enabled:!!x.enabled,recipients:ftEmailParseRecipients(x.recipients),time:x.time||'08:00'};
   });
-  const multiRequestId=ftEmailReportMakeRequestId();
-  const multiPayload={action:'publishMulti',requestId:multiRequestId,secret:cfg.secret,schedules:multiSchedules,snapshot};
+  const multiPayload={action:'publishMulti',secret:cfg.secret,schedules:multiSchedules,snapshot};
   await fetch(cfg.endpoint,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(multiPayload)});
-  const multiReceipt=await ftEmailReportAwaitServerAck(cfg.endpoint,multiRequestId,30000);
-  if(multiReceipt.action!=='publishMulti')throw new Error('Apps Script acknowledged the wrong action for the historical snapshot.');
-  if(multiReceipt.generatedAt!==snapshot.generatedAt||Number(multiReceipt.transactionCount)!==(historyRecords||[]).length)
-   throw new Error('Historical snapshot receipt did not match the submitted timestamp or transaction count. The historical snapshot may be incomplete.');
   cfg.lastPublished=snapshot.generatedAt;
   ftEmailReportSaveLocal(cfg);
-  console.info('FinTrack report snapshots server-confirmed:',{generatedAt:snapshot.generatedAt,reportTimezone:snapshot.reportTimezone,dailyTransactionDetails:dailySnapshot.transactionDetails.length,historicalTransactions:(historyRecords||[]).length,dailyReceipt:'confirmed',historicalReceipt:'confirmed'});
+  console.info('FinTrack report snapshot POSTs completed:',{generatedAt:snapshot.generatedAt,dailyTransactionDetails:dailySnapshot.transactionDetails.length,historicalTransactions:(historyRecords||[]).length});
   return true;
  }catch(err){
   const message=String(err&&err.message||err||'Unknown publication error');
