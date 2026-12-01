@@ -59,6 +59,8 @@ function doGet(e) {
   return ContentService.createTextOutput(JSON.stringify({
     service:'FinTrack Financial Intelligence Email Scheduler',
     status:'ready',
+    projectTimezone:Session.getScriptTimeZone(),
+    reportTimezone:'Asia/Kolkata',
     version:'126.0',
     templateId:'FINTRACK_IMAGE_DASHBOARD_V126_0',
     renderer:'inline-png-dashboard-with-publish-ack'
@@ -276,6 +278,17 @@ function periodBreakdown_(snapshot, start, end, period, money) {
   return rows;
 }
 
+function assertFinTrackTimezone_(snapshot) {
+  const projectTimezone = Session.getScriptTimeZone();
+  if (projectTimezone !== 'Asia/Kolkata') {
+    throw new Error('Email not sent: Apps Script project timezone is ' + projectTimezone + '. Set Project Settings > Time zone to Asia/Kolkata (GMT+05:30) so report periods and timestamps match FinTrack IST.');
+  }
+  const snapshotTimezone = String(snapshot && snapshot.reportTimezone || '');
+  if (snapshotTimezone && snapshotTimezone !== 'Asia/Kolkata') {
+    throw new Error('Email not sent: this snapshot uses ' + snapshotTimezone + ' but the report scheduler is configured for Asia/Kolkata. Select IST in FinTrack and publish a fresh snapshot.');
+  }
+}
+
 function sendDailyFinTrackEmail() {
   const props = PropertiesService.getScriptProperties();
   const config = JSON.parse(props.getProperty(FT_PROP_CONFIG) || '{}');
@@ -312,6 +325,7 @@ function sendDailyFinTrackEmail() {
   } catch (historyLoadErr) {
     Logger.log('Daily report: multi-frequency history unavailable; using the legacy snapshot only. ' + String(historyLoadErr && historyLoadErr.message || historyLoadErr));
   }
+  assertFinTrackTimezone_(snapshot);
   const recipients = [...new Set(config.recipients.map(x => String(x).trim().toLowerCase()).filter(validEmail_))];
   if (!recipients.length) throw new Error('No valid recipients configured.');
   const remaining = MailApp.getRemainingDailyQuota();
@@ -323,7 +337,7 @@ function sendDailyFinTrackEmail() {
   const currency = currencySymbol_(snapshot.currency);
   const money = n => currency + ' ' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
   const dateText = generated.getTime()
-    ? Utilities.formatDate(generated, Session.getScriptTimeZone(), 'dd MMM yyyy, hh:mm a')
+    ? Utilities.formatDate(generated, 'Asia/Kolkata', 'dd MMM yyyy, hh:mm a')
     : 'Unknown';
   const esc = html_;
   const pill = (label, tone) => '<span style="display:inline-block;padding:4px 8px;border-radius:20px;background:' + tone.bg + ';color:' + tone.fg + ';font-size:11px;font-weight:700;line-height:1.3">' + esc(label) + '</span>';
@@ -352,7 +366,7 @@ function sendDailyFinTrackEmail() {
   const cautions = (snapshot.cautions || []).map(x => '<li style="margin:0 0 7px;line-height:1.5;color:#7c2d12;font-size:12px">' + esc(x) + '</li>').join('');
   const freshness = stale
     ? '<div style="padding:11px 12px;border-radius:10px;background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;font-size:11px;line-height:1.5"><b>Snapshot may be stale.</b> Last refreshed ' + esc(dateText) + '. Open FinTrack and refresh report data before relying on these figures.</div>'
-    : '<div style="font-size:10px;color:#64748b;margin-top:8px">Figures last refreshed ' + esc(dateText) + ' · timezone ' + esc(Session.getScriptTimeZone()) + '</div>';
+    : '<div style="font-size:10px;color:#64748b;margin-top:8px">Figures last refreshed ' + esc(dateText) + ' · timezone ' + esc('Asia/Kolkata') + '</div>';
   const intelligence = buildDailyIntelligence_(snapshot, ageHours, money, esc, card);
   const dailyBudgetHtml = renderBudgetCards_((snapshot.categories || []).map(c => ({
     category:c.category, actual:Number(c.actual)||0, target:Number(c.planned)||Number(c.required)||0,
@@ -380,7 +394,7 @@ function sendDailyFinTrackEmail() {
   const dailyCautionsHtml = (snapshot.cautions||[]).slice(0,6).map(x=>'<li>'+esc(x)+'</li>').join('');
   const dailyFreshness = stale
     ? '<div class="notice"><b>DATA WARNING:</b> Snapshot is '+(Number.isFinite(ageHours)?ageHours.toFixed(1)+' hours old':'missing a valid timestamp')+'. Refresh FinTrack before relying on these figures.</div>'
-    : '<div class="small fresh">Data refreshed '+esc(dateText)+' · '+esc(Session.getScriptTimeZone())+'</div>';
+    : '<div class="small fresh">Data refreshed '+esc(dateText)+' · '+esc('Asia/Kolkata')+'</div>';
   const html = '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta charset="utf-8"><style>'+
     'body{margin:0;background:#eef2f7;color:#172033;font-family:Arial,Helvetica,sans-serif}.wrap{max-width:620px;margin:auto;padding:10px}.hero{background:#111827;color:#fff;border-radius:16px;padding:18px;margin-bottom:10px}.eyebrow{font-size:10px;letter-spacing:1.4px;color:#c4b5fd;font-weight:800}.title{font-size:17px;font-weight:800;margin-top:6px}.sub{font-size:10px;color:#cbd5e1;margin-top:5px}.panel{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:13px;margin-bottom:10px}.section{font-size:13px;font-weight:800;margin:0 0 7px}.muted,.small{font-size:10px;color:#64748b;line-height:1.5}.fresh{margin:0 2px 9px}.notice{padding:10px;background:#fff7ed;border:1px solid #fed7aa;border-radius:9px;color:#9a3412;font-size:11px;margin-bottom:9px}.metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.metric{min-width:0;padding:11px;border:1px solid #e2e8f0;border-radius:11px;background:#f8fafc}.metric-label{font-size:10px;color:#64748b}.metric-value{font-size:15px;font-weight:800;margin-top:5px;overflow-wrap:anywhere}.line-row{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid #edf0f4;font-size:12px}.line-row:last-child{border:0}.line-name{min-width:0;overflow-wrap:anywhere}.line-row b{white-space:nowrap;font-size:12px}.small{font-size:10px}.account-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:9px}.account-card{min-width:0;border:1px solid #e2e8f0;border-radius:10px;padding:9px;background:#fbfdff}.account-top{display:flex;align-items:center;gap:6px;min-width:0}.account-icon,.category-icon{display:inline-flex;align-items:center;justify-content:center;width:25px;height:25px;border-radius:8px;font-size:14px;flex:0 0 25px}.account-name{font-size:10px;font-weight:700;color:#334155;overflow-wrap:anywhere}.account-value{font-size:12px;font-weight:800;color:#172033;margin-top:8px;overflow-wrap:anywhere}.account-total{display:flex;justify-content:space-between;gap:8px;border-top:1px solid #cbd5e1;margin-top:8px;padding-top:9px;font-size:11px;font-weight:800}.budget-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:9px}.budget-card{min-width:0;border:1px solid #e2e8f0;border-radius:10px;padding:10px;background:#fff}.budget-card-head{display:flex;align-items:center;gap:6px;min-width:0}.budget-category{font-size:11px;font-weight:700;color:#334155;flex:1;min-width:0;overflow-wrap:anywhere}.budget-percent{font-size:12px;white-space:nowrap}.budget-amounts{display:flex;align-items:baseline;gap:4px;flex-wrap:wrap;margin-top:8px;font-size:11px}.budget-amounts span{font-size:9px;color:#64748b}.budget-status{font-size:9px;font-weight:700;margin-top:6px}.slate{color:#64748b}.bar{height:5px;background:#e9edf3;border-radius:20px;overflow:hidden;margin-top:7px}.bar span{display:block;height:100%;border-radius:20px}.bar-green{background:#10b981}.bar-amber{background:#f59e0b}.bar-red{background:#ef4444}.bullets{padding-left:17px;margin:7px 0 0}.bullets li{font-size:11px;line-height:1.5;margin:0 0 6px}@media(max-width:420px){.account-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.budget-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:320px){.account-grid,.budget-grid,.metrics{grid-template-columns:1fr}.wrap{padding:7px}.panel{padding:11px}.metric-value{font-size:14px}}</style></head><body><div class="wrap">'+
     '<div class="hero"><div class="eyebrow">FINTRACK · FINANCIAL BRIEF</div><div class="title">Daily financial brief</div><div class="sub">'+esc(dailyRangeLabel)+'</div><div class="sub">Alert first. Numbers and next steps.</div></div>'+
@@ -406,7 +420,7 @@ function sendDailyFinTrackEmail() {
   const dailyRows = periodBreakdown_(snapshot,dailyStart,dailyAsOf,'daily',money);
   const dailyTakeaways = dailyKeyTakeaways_(dailyPeriodSummary,dailyBudgetModel);
   const dailyImages = buildDashboardImages_({title:'Daily Financial Brief',rangeLabel:dailyRangeLabel,summary:dailyPeriodSummary,previous:dailyPrevSummary,rows:dailyRows,accounts:snapshot.accounts||[],budgets:dailyBudgetModel,deepDive:dailyPeriodSummary,takeaways:dailyTakeaways,money:money,currency:currencySymbol_(snapshot.currency)});
-  const subject = 'FinTrack Daily Financial Review — ' + (snapshot.month || Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM'));
+  const subject = 'FinTrack Daily Financial Review — ' + (snapshot.month || Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyyy-MM'));
   Logger.log('Validated ' + recipients.length + ' recipients. Snapshot age hours=' + ageHours.toFixed(1));
   recipients.forEach(recipient => {
     Logger.log('Submitting daily report to ' + recipient);
@@ -784,6 +798,7 @@ function sendFinTrackPeriodEmail_(period) {
 
   const loaded = loadMultiSnapshot_();
   const snapshot = loaded.snapshot;
+  assertFinTrackTimezone_(snapshot);
   const generated = new Date(snapshot.generatedAt || 0);
   const ageHours = generated.getTime() ? (Date.now() - generated.getTime()) / 3600000 : Infinity;
   const staleHours = period === 'weekly' ? 72 : 96;
@@ -801,7 +816,7 @@ function sendFinTrackPeriodEmail_(period) {
   const stale = ageHours > staleHours;
   const freshness = stale
     ? '<div class="notice"><b>Data may be out of date.</b> The latest FinTrack snapshot is ' + esc(ageHours.toFixed(1)) + ' hours old. Refresh FinTrack and save again for the latest figures.</div>'
-    : '<div class="fresh">Snapshot updated ' + esc(Utilities.formatDate(generated, Session.getScriptTimeZone(), 'dd MMM yyyy, hh:mm a')) + ' · ' + esc(Session.getScriptTimeZone()) + '</div>';
+    : '<div class="fresh">Snapshot updated ' + esc(Utilities.formatDate(generated, 'Asia/Kolkata', 'dd MMM yyyy, hh:mm a')) + ' · ' + esc('Asia/Kolkata') + '</div>';
 
   // Category completion is measured against the saved monthly target, using actual
   // transactions from the first of that month through the report period end.
@@ -897,7 +912,7 @@ function sendFinTrackPeriodEmail_(period) {
 
   const bulletList = arr => '<ul class="bullets">' + arr.slice(0,2).map(x=>'<li>' + esc(x) + '</li>').join('') + '</ul>';
   const periodAlert = buildExecutiveAlert_({ period:period, rangeLabel:rangeText, income:current.income, expense:current.expense, net:current.net, previousExpense:previous.expense, categories:categoryRows.map(c=>({category:c.category,actual:c.actual,target:c.target,positive:c.positive})), stale:stale, ageHours:ageHours, money:money, esc:esc });
-  const freshnessDate = snapshot.accountBalancesAsOf || (snapshot.generatedAt ? Utilities.formatDate(generated, Session.getScriptTimeZone(), 'dd MMM yyyy') : 'unknown date');
+  const freshnessDate = snapshot.accountBalancesAsOf || (snapshot.generatedAt ? Utilities.formatDate(generated, 'Asia/Kolkata', 'dd MMM yyyy') : 'unknown date');
   const monthlySummaryStartDate = parseDateKey_(range.end);
   monthlySummaryStartDate.setMonth(monthlySummaryStartDate.getMonth()-2,1);
   const monthlySummaryStart = dateKey_(new Date(monthlySummaryStartDate.getFullYear(),monthlySummaryStartDate.getMonth(),1));
@@ -1709,7 +1724,7 @@ function renderDebtContext_(snapshot, money) {
 }
 
 function dateKey_(d) {
-  return Utilities.formatDate(d, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  return Utilities.formatDate(d, 'Asia/Kolkata', 'yyyy-MM-dd');
 }
 function parseDateKey_(key) {
   const p = String(key).split('-').map(Number);
