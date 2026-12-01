@@ -1,9 +1,10 @@
 /**
  * FinTrack Multi-Frequency Financial Intelligence Email Scheduler
- * v124 — explicit transaction subcategory diagnostics and timezone-correct month boundaries.
+ * v125.8 — inline PNG dashboard and normalized transaction dates; one alert-first structure for daily, weekly, biweekly and monthly reports.
  *
  * Compatibility contract:
- * - v122 changes only weekly / biweekly / monthly report rendering; daily HTML and calculations remain unchanged.
+ * - Daily, weekly, biweekly and monthly reports share one evidence-led executive alert engine.
+ * - Existing KPI calculations, scheduler settings, authentication, API actions and data schemas are retained.
  * - Existing FT_REPORT_SECRET / FT_REPORT_CONFIG / FT_REPORT_SNAPSHOT properties remain.
  * - Existing doPost action "publish" and sendDailyFinTrackEmail() daily report are retained.
  * - New schedules use separate properties, triggers and report builders.
@@ -14,10 +15,15 @@ const FT_PROP_CONFIG = 'FT_REPORT_CONFIG';
 const FT_PROP_SNAPSHOT = 'FT_REPORT_SNAPSHOT';
 const FT_TRIGGER_HANDLER = 'sendDailyFinTrackEmail';
 
+// [ACTION_REQUIRED]: Update with your Google Slides template presentation ID
+const FT_DASHBOARD_TEMPLATE_ID = '1LUVg9U08nHpCW0CAI3aHk-3a7SpCac7fn1hrylGiPYY';
+
 // New isolated multi-period properties. Do not rename the v118 properties above.
 const FT_PROP_MULTI_CONFIG = 'FT_REPORT_MULTI_CONFIG';
 const FT_PROP_MULTI_META = 'FT_REPORT_MULTI_SNAPSHOT_META';
 const FT_PROP_MULTI_PART_PREFIX = 'FT_REPORT_MULTI_SNAPSHOT_PART_';
+
+
 const FT_MULTI_MAX_BYTES = 380000;
 const FT_MULTI_CHUNK_BYTES = 7000;
 
@@ -37,7 +43,9 @@ function doGet() {
   return ContentService.createTextOutput(JSON.stringify({
     service: 'FinTrack Financial Intelligence Email Scheduler',
     status: 'ready',
-    version: 124
+    version: '125.7',
+    templateId: 'FINTRACK_IMAGE_DASHBOARD_V125_8',
+    renderer: 'inline-png-dashboard'
   })).setMimeType(ContentService.MimeType.JSON);
 }
 
@@ -88,8 +96,116 @@ function doPost(e) {
 }
 
 /**
- * Existing v118 daily email function. Its report body and calculations are retained.
+ * Canonical daily renderer. The legacy v118 HTML template has been removed; this function
+ * uses the same alert-first content hierarchy as the weekly, biweekly and monthly reports.
  */
+
+function accountIcon_(name) {
+  const n = String(name || '').toLowerCase();
+  if (/cash|wallet/.test(n)) return ['👛','#7c3aed','#f5f3ff'];
+  if (/saving|deposit|fd|fixed/.test(n)) return ['🏦','#0f766e','#ccfbf1'];
+  if (/credit|card/.test(n)) return ['💳','#2563eb','#dbeafe'];
+  if (/investment|broker|stock|mutual/.test(n)) return ['📈','#047857','#d1fae5'];
+  if (/loan|debt/.test(n)) return ['🧾','#b45309','#fef3c7'];
+  return ['💰','#475569','#f1f5f9'];
+}
+function categoryIcon_(name) {
+  const n = String(name || '').toLowerCase();
+  if (/shop|cloth|fashion|beauty/.test(n)) return ['🛍️','#db2777'];
+  if (/education|school|course|tuition/.test(n)) return ['🎓','#2563eb'];
+  if (/food|dining|grocery/.test(n)) return ['🍽️','#ea580c'];
+  if (/transport|fuel|travel|vehicle/.test(n)) return ['🚗','#0d9488'];
+  if (/bill|utilit|electric|internet|phone/.test(n)) return ['💡','#d97706'];
+  if (/health|medical|pharma/.test(n)) return ['🩺','#dc2626'];
+  if (/rent|home|household/.test(n)) return ['🏠','#7c3aed'];
+  if (/entertain|game|hobby/.test(n)) return ['🎮','#9333ea'];
+  if (/saving|goal|investment/.test(n)) return ['🎯','#059669'];
+  return ['📌','#64748b'];
+}
+function renderAccountCards_(accounts, money, esc) {
+  if (!accounts || !accounts.length) return '<div class="empty">No account balances are available.</div>';
+  const cells = accounts.map(a => {
+    const ic = accountIcon_(a.name);
+    return '<td width="33.33%" valign="top" style="padding:4px;width:33.33%"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid #e2e8f0;border-radius:10px;background:#fbfdff"><tr><td style="padding:8px 7px 4px"><span style="display:inline-block;width:23px;height:23px;line-height:23px;text-align:center;border-radius:7px;background:'+ic[2]+';color:'+ic[1]+';font-size:13px">'+ic[0]+'</span><div style="font-size:10px;font-weight:700;color:#334155;line-height:1.25;margin-top:5px;word-break:break-word">'+esc(a.name || 'Account')+'</div><div style="font-size:12px;font-weight:800;color:#172033;margin-top:5px;word-break:break-word">'+esc(money(a.balance))+'</div></td></tr></table></td>';
+  });
+  let rows='';
+  for(let i=0;i<cells.length;i+=3) rows+='<tr>'+cells.slice(i,i+3).join('')+Array(Math.max(0,3-cells.slice(i,i+3).length)).fill('<td width="33.33%" style="padding:4px"></td>').join('')+'</tr>';
+  return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;table-layout:fixed;border-collapse:collapse;margin-top:5px">'+rows+'</table>';
+}
+function renderBudgetCards_(items, money, esc) {
+  if (!items || !items.length) return '<div class="empty">No category budget data is available.</div>';
+  const cells = items.map(c => {
+    const actual=Number(c.actual)||0;
+    const target=Number(c.target !== undefined ? c.target : (Number(c.planned)||Number(c.required)||0))||0;
+    const pct=c.pct !== undefined && c.pct !== null ? Number(c.pct) : (target>0 ? actual/target*100 : null);
+    const positive=!!c.positive;
+    const tone=pct===null?'slate':(positive?(pct>=100?'green':'amber'):(pct>100?'red':pct>=80?'amber':'green'));
+    const color=tone==='green'?'#15803d':tone==='amber'?'#b45309':tone==='red'?'#b91c1c':'#64748b';
+    const state=pct===null?(c.status||'No target'):(positive?(pct>=100?'Goal reached':'Goal progress'):(pct>100?'Over budget':pct>=80?'Near limit':'On track'));
+    const ic=categoryIcon_(c.category);
+    const width=pct===null?0:Math.max(0,Math.min(100,pct));
+    return '<td width="33.33%" valign="top" style="padding:4px;width:33.33%"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border:1px solid #e2e8f0;border-radius:9px;background:#fff"><tr><td style="padding:8px 7px"><div style="font-size:11px;line-height:1.25;font-weight:700;color:#334155;word-break:break-word"><span style="color:'+ic[1]+';font-size:13px">'+ic[0]+'</span> '+esc(c.category||'Uncategorised')+'</div><div style="font-size:12px;font-weight:800;color:'+color+';margin-top:6px">'+(pct===null?'—':esc(Math.round(pct)+'%'))+'</div><div style="font-size:10px;color:#172033;margin-top:3px;word-break:break-word">'+esc(money(actual))+' <span style="color:#64748b">/ '+(target>0?esc(money(target)):'no target')+'</span></div><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:6px;background:#e9edf3;border-radius:8px"><tr><td width="'+width.toFixed(1)+'%" height="5" bgcolor="'+color+'" style="height:5px;background:'+color+';border-radius:8px;font-size:0;line-height:0">&nbsp;</td><td style="font-size:0;line-height:0">&nbsp;</td></tr></table><div style="font-size:9px;font-weight:700;color:'+color+';margin-top:5px">'+esc(state)+'</div></td></tr></table></td>';
+  });
+  let rows='';
+  for(let i=0;i<cells.length;i+=3) rows+='<tr>'+cells.slice(i,i+3).join('')+Array(Math.max(0,3-cells.slice(i,i+3).length)).fill('<td width="33.33%" style="padding:4px"></td>').join('')+'</tr>';
+  return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;table-layout:fixed;border-collapse:collapse;margin-top:5px">'+rows+'</table>';
+}
+function renderMetricCards_(items, money, esc) {
+  const iconMap={'Income':['↗','#047857','#d1fae5'],'Expenses':['↘','#b91c1c','#fee2e2'],'Net cash flow':['◈','#2563eb','#dbeafe'],'Total account balance':['▣','#7c3aed','#ede9fe'],'Yesterday':['◷','#0f766e','#ccfbf1'],'This week':['▦','#2563eb','#dbeafe'],'This month':['◉','#7c3aed','#ede9fe'],'Previous week':['↶','#64748b','#f1f5f9'],'This period':['◷','#2563eb','#dbeafe'],'Comparison period':['↔','#64748b','#f1f5f9'],'Change':['↗','#047857','#d1fae5'],'Savings rate':['✦','#047857','#d1fae5'],'Budget utilisation':['◒','#2563eb','#dbeafe'],'Budget exceptions':['⚑','#b45309','#fef3c7'],'EMI / income':['⌁','#7c3aed','#ede9fe']};
+  const cells=items.map(m=>{
+    const ic=iconMap[m.label]||['•','#64748b','#f1f5f9'];
+    return '<td width="50%" valign="top" style="padding:4px;width:50%"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc"><tr><td style="padding:9px 10px"><div style="font-size:10px;color:#64748b;line-height:1.3"><span style="display:inline-block;width:20px;height:20px;line-height:20px;text-align:center;border-radius:6px;background:'+ic[2]+';color:'+ic[1]+';font-weight:800;margin-right:5px">'+ic[0]+'</span>'+esc(m.label)+'</div><div style="font-size:14px;line-height:1.25;font-weight:800;color:'+(m.accent==='green'?'#047857':m.accent==='red'?'#b91c1c':m.accent==='amber'?'#b45309':'#172033')+';margin-top:6px;word-break:break-word">'+esc(m.displayValue!==undefined?String(m.displayValue):money(m.value))+'</div>'+(m.sub?'<div style="font-size:9px;line-height:1.35;color:#64748b;margin-top:4px">'+esc(m.sub)+'</div>':'')+'</td></tr></table></td>';
+  });
+  let rows='';
+  for(let i=0;i<cells.length;i+=2) rows+='<tr>'+cells.slice(i,i+2).join('')+(cells.length%2&&i===cells.length-1?'<td width="50%" style="padding:4px"></td>':'')+'</tr>';
+  return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;table-layout:fixed;border-collapse:collapse;margin-top:5px">'+rows+'</table>';
+}
+
+function renderTransactionSummary_(summary, label, money, esc, breakdownRows) {
+  const metrics = [
+    ['Income', summary.income, '#047857', '↗'],
+    ['Expenses', summary.expense, '#b91c1c', '↘'],
+    ['Net cash flow', summary.net, summary.net >= 0 ? '#047857' : '#b91c1c', '◈'],
+    ['Transactions', summary.count, '#2563eb', '▤']
+  ];
+  const cells = metrics.map(m => '<td width="25%" valign="top" style="padding:4px;width:25%"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#fff;border:1px solid #dbe4f0;border-radius:10px"><tr><td style="padding:9px"><div style="font-size:14px;color:'+m[2]+';font-weight:800">'+m[3]+'</div><div style="font-size:9px;color:#64748b;margin-top:4px">'+esc(m[0])+'</div><div style="font-size:13px;color:#172033;font-weight:800;margin-top:4px;word-break:break-word">'+esc(m[0]==='Transactions'?String(m[1]):money(m[1]))+'</div></td></tr></table></td>').join('');
+  const breakdown = breakdownRows && breakdownRows.length ? '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:8px;border-collapse:collapse"><tr><th align="left" style="padding:6px 4px;font-size:10px;color:#64748b">Period</th><th align="right" style="padding:6px 4px;font-size:10px;color:#047857">Income</th><th align="right" style="padding:6px 4px;font-size:10px;color:#b91c1c">Spend</th><th align="right" style="padding:6px 4px;font-size:10px;color:#172033">Net</th></tr>'+breakdownRows.map(r=>'<tr><td style="padding:7px 4px;border-top:1px solid #e2e8f0;font-size:10px;color:#334155">'+esc(r.label)+'</td><td align="right" style="padding:7px 4px;border-top:1px solid #e2e8f0;font-size:10px">'+esc(money(r.income))+'</td><td align="right" style="padding:7px 4px;border-top:1px solid #e2e8f0;font-size:10px">'+esc(money(r.expense))+'</td><td align="right" style="padding:7px 4px;border-top:1px solid #e2e8f0;font-size:10px;font-weight:800;color:'+(r.net>=0?'#047857':'#b91c1c')+'">'+esc(money(r.net))+'</td></tr>').join('')+'</table>' : '';
+  return '<div class="panel" style="background:#eff6ff;border-color:#bfdbfe"><div class="section">📊 Transaction summary · '+esc(label)+'</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="table-layout:fixed;width:100%"><tr>'+cells+'</tr></table>'+breakdown+'</div>';
+}
+function renderKeyTakeaways_(items, esc) {
+  const rows=(items||[]).filter(Boolean).slice(0,5);
+  return '<div class="panel" style="background:#ecfdf5;border-color:#a7f3d0"><div class="section">✅ Key takeaways</div>'+(rows.length?'<ol class="bullets">'+rows.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol>':'<div class="small">No additional takeaway can be supported by the available records.</div>')+'</div>';
+}
+function periodBreakdown_(snapshot, start, end, period, money) {
+  const rows=[];
+  if(period==='daily') {
+    const startDate=parseDateKey_(start), endDate=parseDateKey_(end);
+    for(let d=new Date(startDate);d<=endDate;d.setDate(d.getDate()+1)) {
+      const key=dateKey_(d), sum=summarizePeriod_(snapshot,key,key);
+      rows.push({label:key,income:sum.income,expense:sum.expense,net:sum.net});
+    }
+  } else if(period==='monthly') {
+    const endDate=parseDateKey_(end);
+    for(let i=2;i>=0;i--){
+      const d=new Date(endDate.getFullYear(),endDate.getMonth()-i,1);
+      const key=dateKey_(d).slice(0,7), last=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();
+      const s=key+'-01', e=key+'-'+String(last).padStart(2,'0');
+      const sum=summarizePeriod_(snapshot,s,e);
+      rows.push({label:key,income:sum.income,expense:sum.expense,net:sum.net});
+    }
+  } else {
+    const startDate=parseDateKey_(start);
+    for(let i=0;i<3;i++){
+      const s=new Date(startDate); s.setDate(s.getDate()+i*7);
+      const e=new Date(s); e.setDate(e.getDate()+6);
+      const endDate=parseDateKey_(end); if(e>endDate) e.setTime(endDate.getTime());
+      const sum=summarizePeriod_(snapshot,dateKey_(s),dateKey_(e));
+      rows.push({label:dateKey_(s)+' – '+dateKey_(e),income:sum.income,expense:sum.expense,net:sum.net});
+    }
+  }
+  return rows;
+}
+
 function sendDailyFinTrackEmail() {
   const props = PropertiesService.getScriptProperties();
   const config = JSON.parse(props.getProperty(FT_PROP_CONFIG) || '{}');
@@ -99,7 +215,27 @@ function sendDailyFinTrackEmail() {
 
   const snapshotText = props.getProperty(FT_PROP_SNAPSHOT);
   if (!snapshotText) throw new Error('No FinTrack snapshot has been received yet.');
-  const snapshot = JSON.parse(snapshotText);
+  const legacySnapshot = JSON.parse(snapshotText);
+  let snapshot = legacySnapshot;
+  // Daily publishing retains the compact legacy snapshot. The multi-frequency
+  // publish path stores the full transaction history separately; merge that history
+  // into the latest daily balances/budgets without replacing the current legacy fields.
+  try {
+    const multiSnapshot = loadMultiSnapshot_().snapshot;
+    if (Array.isArray(multiSnapshot.historyRecords) && multiSnapshot.historyRecords.length) {
+      const legacyTime=Date.parse(legacySnapshot.generatedAt||'')||0;
+      const historyTime=Date.parse(multiSnapshot.generatedAt||'')||0;
+      const conservativeTime=legacyTime&&historyTime?Math.min(legacyTime,historyTime):(legacyTime||historyTime);
+      snapshot = Object.assign({}, multiSnapshot, legacySnapshot, {
+        historyRecords: multiSnapshot.historyRecords,
+        historyTruncated: !!multiSnapshot.historyTruncated,
+        generatedAt: conservativeTime ? new Date(conservativeTime).toISOString() : (legacySnapshot.generatedAt||multiSnapshot.generatedAt||'')
+      });
+      Logger.log('Daily report: merged ' + multiSnapshot.historyRecords.length + ' history records from the multi-frequency snapshot.');
+    }
+  } catch (historyLoadErr) {
+    Logger.log('Daily report: multi-frequency history unavailable; using the legacy snapshot only. ' + String(historyLoadErr && historyLoadErr.message || historyLoadErr));
+  }
   const recipients = [...new Set(config.recipients.map(x => String(x).trim().toLowerCase()).filter(validEmail_))];
   if (!recipients.length) throw new Error('No valid recipients configured.');
   const remaining = MailApp.getRemainingDailyQuota();
@@ -111,7 +247,7 @@ function sendDailyFinTrackEmail() {
   const currency = currencySymbol_(snapshot.currency);
   const money = n => currency + ' ' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
   const dateText = generated.getTime()
-    ? Utilities.formatDate(generated, snapshot.reportTimezone || Session.getScriptTimeZone(), 'dd MMM yyyy, hh:mm a')
+    ? Utilities.formatDate(generated, Session.getScriptTimeZone(), 'dd MMM yyyy, hh:mm a')
     : 'Unknown';
   const esc = html_;
   const pill = (label, tone) => '<span style="display:inline-block;padding:4px 8px;border-radius:20px;background:' + tone.bg + ';color:' + tone.fg + ';font-size:11px;font-weight:700;line-height:1.3">' + esc(label) + '</span>';
@@ -138,52 +274,293 @@ function sendDailyFinTrackEmail() {
   const recurringReview = (snapshot.recurringReview || []).map(r => rowCard(r.name, (r.category ? r.category + ' · ' : '') + 'Due ' + r.due, money(r.amount), '<b style="color:' + (/Overdue/.test(r.status) ? '#991b1b' : '#92400e') + '">' + esc(r.status) + '.</b> Confirm the payment in FinTrack when completed.')).join('');
   const insights = (snapshot.insights || []).map(x => '<li style="margin:0 0 8px;line-height:1.5;color:#334155;font-size:12px">' + esc(x) + '</li>').join('');
   const cautions = (snapshot.cautions || []).map(x => '<li style="margin:0 0 7px;line-height:1.5;color:#7c2d12;font-size:12px">' + esc(x) + '</li>').join('');
-  const dailyRows = (snapshot.transactionDetails || []).slice(-30).reverse();
-  const dailySubcategoryCount = dailyRows.filter(t => String(t.subcategory ?? t.subCategory ?? t.sub_category ?? t.expenseSubcategory ?? '').trim()).length;
-  const transactionDetails = dailyRows.map(t => {
-    const category = String(t.category || 'Uncategorised');
-    const subcategory = String(t.subcategory ?? t.subCategory ?? t.sub_category ?? t.expenseSubcategory ?? '').trim();
-    const note = String(t.note ?? t.description ?? t.notes ?? t.comment ?? '').trim();
-    const meta = [t.date, String(t.kind || '').toUpperCase(), 'Category: ' + category, 'Subcategory: ' + (subcategory || 'Not saved on this transaction'), note ? 'Note: ' + note : ''].filter(Boolean).join(' · ');
-    return rowCard('Transaction', meta, money(t.amount), '');
-  }).join('');
   const freshness = stale
     ? '<div style="padding:11px 12px;border-radius:10px;background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;font-size:11px;line-height:1.5"><b>Snapshot may be stale.</b> Last refreshed ' + esc(dateText) + '. Open FinTrack and refresh report data before relying on these figures.</div>'
-    : '<div style="font-size:10px;color:#64748b;margin-top:8px">Figures last refreshed ' + esc(dateText) + ' · timezone ' + esc(snapshot.reportTimezone || Session.getScriptTimeZone()) + '</div>';
-  const html = '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta charset="utf-8"><style>' +
-    'body{margin:0;padding:0;background:#eef2f7;font-family:Arial,Helvetica,sans-serif;color:#172033}.wrap{max-width:640px;margin:0 auto;padding:14px}.panel{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:17px;margin-bottom:12px}.grid{font-size:0}.metric{min-width:0}@media only screen and (max-width:480px){.wrap{padding:8px}.panel{padding:13px;border-radius:13px}.metric{width:48%!important;padding:10px!important}.metric div:nth-child(2){font-size:16px!important}.mobile-stack{display:block!important;width:100%!important}}' +
-    '</style></head><body><div class="wrap">' +
-    '<div style="background:#111827;color:#fff;border-radius:16px;padding:18px;margin-bottom:12px"><div style="font-size:11px;letter-spacing:1.4px;color:#c4b5fd;font-weight:700">FINTRACK · DAILY MONEY BRIEF</div><div style="font-size:23px;font-weight:800;margin-top:7px">Your financial check-in</div><div style="font-size:12px;color:#cbd5e1;margin-top:5px">' + esc(snapshot.month || '') + ' · A clear view of cash, commitments and spending</div></div>' +
-    '<div class="panel">' + freshness + section('Overall position', 'Current calculated cash and month-to-date cash flow') +
-    '<div class="grid">' + card('Total account balance', money(snapshot.totalCash), 'Across listed FinTrack accounts', '#172033') + card('Income this month', money(snapshot.monthIncome), 'Recorded inflows', '#047857') + card('Expenses this month', money(snapshot.monthExpense), 'Recorded outflows', '#b91c1c') + card('Net cash flow', money(snapshot.monthNetFlow), snapshot.monthNetFlow >= 0 ? 'Income exceeds expenses' : 'Expenses exceed income', snapshot.monthNetFlow >= 0 ? '#047857' : '#b91c1c') + '</div></div>' +
-    '<div class="panel">' + section('Spending pulse', 'Expense activity across three useful periods') + '<div class="grid">' +
-    card('Yesterday', money(snapshot.yesterdayExpense), 'Previous calendar day', '#172033') + card('This week', money(snapshot.weekExpense), 'Monday to today', '#172033') + card('This month', money(snapshot.monthExpense), 'Month to date', '#172033') + '</div>' +
-    (Number(snapshot.previousWeekExpense) > 0 ? '<div style="font-size:11px;color:#64748b;margin-top:3px">Previous 7-day spend: ' + esc(money(snapshot.previousWeekExpense)) + '</div>' : '') + '</div>' +
-    '<div class="panel">' + section('Account-wise balances', 'Current balance with this month’s account movement') + (accounts || '<div style="font-size:12px;color:#64748b">No account balances are available in this snapshot.</div>') + '</div>' +
-    '<div class="panel">' + section('Budget progress', 'Simple status labels make the next action clear') + (budgets || '<div style="font-size:12px;color:#64748b">No monthly budget categories are configured.</div>') + '<div style="font-size:10px;color:#64748b;line-height:1.5;margin-top:8px">For essential categories, “Yet to meet required” means the required amount has not yet been recorded as spent. “Required met” means it has been reached. “Exceeded planned” means actual spending is above the planned ceiling. Positive/savings categories are assessed as contribution progress.</div></div>' +
-    '<div class="panel">' + section('Payments to review', 'Potential commitments based on recorded schedules and transaction history') +
-    (debtReview || '<div style="font-size:12px;color:#64748b;margin-bottom:10px">No loan EMI was identified as needing a current-month payment check.</div>') +
-    (recurringReview || '<div style="font-size:12px;color:#64748b">No recurring expense is overdue or due within the next 7 days based on saved schedules.</div>') +
-    '<div style="font-size:10px;color:#64748b;line-height:1.5;margin-top:9px">These are review prompts, not confirmed unpaid bills. A payment may have been made outside FinTrack or recorded under a different description. Verify with your bank or biller before treating any item as unpaid.</div></div>' +
-    '<div class="panel">' + section('Recent transactions', 'Subcategory captured on ' + dailySubcategoryCount + ' of ' + dailyRows.length + ' displayed transactions; each record shows its saved category and note') + (transactionDetails || '<div style="font-size:12px;color:#64748b">No transaction details were included in this snapshot.</div>') + '</div>' +
-    '<div class="panel">' + section('Transaction intelligence', 'Patterns inferred from transactions recorded in FinTrack') + (insights ? '<ul style="padding-left:18px;margin:0">' + insights + '</ul>' : '<div style="font-size:12px;color:#64748b">More transaction history is needed to identify useful patterns.</div>') + '</div>' +
-    '<div class="panel" style="background:#fffaf0;border-color:#fed7aa">' + section('Attention points', 'Items worth reviewing today') + '<ul style="padding-left:18px;margin:0">' + (cautions || '<li style="font-size:12px;color:#64748b">No additional caution was identified.</li>') + '</ul></div>' +
-    '<div style="text-align:center;padding:8px 12px 18px;font-size:10px;color:#64748b;line-height:1.6">Generated from the latest snapshot published by FinTrack.<br>Transfers are excluded from income and expense totals. Payment-review items are estimates based on recorded data, not bank confirmation.<br>This report is a tracking aid, not financial advice.</div>' +
+    : '<div style="font-size:10px;color:#64748b;margin-top:8px">Figures last refreshed ' + esc(dateText) + ' · timezone ' + esc(Session.getScriptTimeZone()) + '</div>';
+  const intelligence = buildDailyIntelligence_(snapshot, ageHours, money, esc, card);
+  const dailyBudgetHtml = renderBudgetCards_((snapshot.categories || []).map(c => ({
+    category:c.category, actual:Number(c.actual)||0, target:Number(c.planned)||Number(c.required)||0,
+    positive:['positive','saving','savings','goal'].includes(String(c.nature||'').toLowerCase()), status:c.status
+  })), money, esc);
+  const dailyTotalBalance = (snapshot.accounts || []).reduce((sum,a)=>sum+(Number(a.balance)||0),0);
+  const dailyAccountHtml = '<div class="account-total" style="border-top:0;margin-top:0;padding-top:0;padding-bottom:9px;font-size:15px;color:#0f172a"><span>💰 Consolidated balance</span><b>' + esc(money(dailyTotalBalance)) + '</b></div>' + renderAccountCards_(snapshot.accounts || [], money, esc);
+  const dailyAsOf = dateKey_(new Date()); // report window follows execution date; freshness is assessed separately.
+  const dailyEndDate = parseDateKey_(dailyAsOf);
+  const dailyStartDate = new Date(dailyEndDate); dailyStartDate.setDate(dailyStartDate.getDate()-4);
+  const dailyStart = dateKey_(dailyStartDate);
+  const dailyRangeLabel = 'Last 5 days · ' + dailyStart + ' to ' + dailyAsOf;
+  const dailyPeriodSummary = summarizePeriod_(snapshot, dailyStart, dailyAsOf);
+  const dailyPrevEndDate = new Date(dailyStartDate); dailyPrevEndDate.setDate(dailyPrevEndDate.getDate()-1);
+  const dailyPrevStartDate = new Date(dailyPrevEndDate); dailyPrevStartDate.setDate(dailyPrevStartDate.getDate()-4);
+  const dailyPrevSummary = summarizePeriod_(snapshot, dateKey_(dailyPrevStartDate), dateKey_(dailyPrevEndDate));
+  logHistoryWindowDiagnostics_('Daily last-5-days', dailyPeriodSummary, dailyStart, dailyAsOf);
+  if (!dailyPeriodSummary.historyDiagnostics.total) {
+    throw new Error('Daily report not sent: the published snapshot has no transaction history. Publish a fresh historical snapshot from FinTrack; sending zero totals would be misleading.');
+  }
+  const dailyDeepDiveHtml = renderTopCategoryDeepDive_(dailyPeriodSummary, null, money, esc);
+  const dailyTransactionSummary = renderTransactionSummary_(dailyPeriodSummary, 'Last 5 days · '+dailyStart+' to '+dailyAsOf, money, esc, periodBreakdown_(snapshot,dailyStart,dailyAsOf,'daily',money));
+  const dailyAlert = buildExecutiveAlert_({ period:'daily', rangeLabel:'Last 5 days · '+dailyStart+' to '+dailyAsOf, income:dailyPeriodSummary.income, expense:dailyPeriodSummary.expense, net:dailyPeriodSummary.net, previousExpense:null, categories:(snapshot.categories||[]).map(c=>({category:c.category, actual:Number(c.actual)||0, target:Number(c.planned)||Number(c.required)||0, positive:['positive','saving','savings','goal'].includes(String(c.nature||'').toLowerCase())})), stale:stale, ageHours:ageHours, money:money, esc:esc });
+  const dailyInsightsHtml = (snapshot.insights||[]).slice(0,6).map(x=>'<li>'+esc(x)+'</li>').join('');
+  const dailyCautionsHtml = (snapshot.cautions||[]).slice(0,6).map(x=>'<li>'+esc(x)+'</li>').join('');
+  const dailyFreshness = stale
+    ? '<div class="notice"><b>DATA WARNING:</b> Snapshot is '+(Number.isFinite(ageHours)?ageHours.toFixed(1)+' hours old':'missing a valid timestamp')+'. Refresh FinTrack before relying on these figures.</div>'
+    : '<div class="small fresh">Data refreshed '+esc(dateText)+' · '+esc(Session.getScriptTimeZone())+'</div>';
+  const html = '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta charset="utf-8"><style>'+
+    'body{margin:0;background:#eef2f7;color:#172033;font-family:Arial,Helvetica,sans-serif}.wrap{max-width:620px;margin:auto;padding:10px}.hero{background:#111827;color:#fff;border-radius:16px;padding:18px;margin-bottom:10px}.eyebrow{font-size:10px;letter-spacing:1.4px;color:#c4b5fd;font-weight:800}.title{font-size:17px;font-weight:800;margin-top:6px}.sub{font-size:10px;color:#cbd5e1;margin-top:5px}.panel{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:13px;margin-bottom:10px}.section{font-size:13px;font-weight:800;margin:0 0 7px}.muted,.small{font-size:10px;color:#64748b;line-height:1.5}.fresh{margin:0 2px 9px}.notice{padding:10px;background:#fff7ed;border:1px solid #fed7aa;border-radius:9px;color:#9a3412;font-size:11px;margin-bottom:9px}.metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.metric{min-width:0;padding:11px;border:1px solid #e2e8f0;border-radius:11px;background:#f8fafc}.metric-label{font-size:10px;color:#64748b}.metric-value{font-size:15px;font-weight:800;margin-top:5px;overflow-wrap:anywhere}.line-row{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid #edf0f4;font-size:12px}.line-row:last-child{border:0}.line-name{min-width:0;overflow-wrap:anywhere}.line-row b{white-space:nowrap;font-size:12px}.small{font-size:10px}.account-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:9px}.account-card{min-width:0;border:1px solid #e2e8f0;border-radius:10px;padding:9px;background:#fbfdff}.account-top{display:flex;align-items:center;gap:6px;min-width:0}.account-icon,.category-icon{display:inline-flex;align-items:center;justify-content:center;width:25px;height:25px;border-radius:8px;font-size:14px;flex:0 0 25px}.account-name{font-size:10px;font-weight:700;color:#334155;overflow-wrap:anywhere}.account-value{font-size:12px;font-weight:800;color:#172033;margin-top:8px;overflow-wrap:anywhere}.account-total{display:flex;justify-content:space-between;gap:8px;border-top:1px solid #cbd5e1;margin-top:8px;padding-top:9px;font-size:11px;font-weight:800}.budget-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:9px}.budget-card{min-width:0;border:1px solid #e2e8f0;border-radius:10px;padding:10px;background:#fff}.budget-card-head{display:flex;align-items:center;gap:6px;min-width:0}.budget-category{font-size:11px;font-weight:700;color:#334155;flex:1;min-width:0;overflow-wrap:anywhere}.budget-percent{font-size:12px;white-space:nowrap}.budget-amounts{display:flex;align-items:baseline;gap:4px;flex-wrap:wrap;margin-top:8px;font-size:11px}.budget-amounts span{font-size:9px;color:#64748b}.budget-status{font-size:9px;font-weight:700;margin-top:6px}.slate{color:#64748b}.bar{height:5px;background:#e9edf3;border-radius:20px;overflow:hidden;margin-top:7px}.bar span{display:block;height:100%;border-radius:20px}.bar-green{background:#10b981}.bar-amber{background:#f59e0b}.bar-red{background:#ef4444}.bullets{padding-left:17px;margin:7px 0 0}.bullets li{font-size:11px;line-height:1.5;margin:0 0 6px}@media(max-width:420px){.account-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.budget-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:320px){.account-grid,.budget-grid,.metrics{grid-template-columns:1fr}.wrap{padding:7px}.panel{padding:11px}.metric-value{font-size:14px}}</style></head><body><div class="wrap">'+
+    '<div class="hero"><div class="eyebrow">FINTRACK · FINANCIAL BRIEF</div><div class="title">Daily financial brief</div><div class="sub">'+esc(dailyRangeLabel)+'</div><div class="sub">Alert first. Numbers and next steps.</div></div>'+
+    dailyAlert + dailyFreshness + dailyTransactionSummary +
+    '<div class="panel" style="background:#f0fdfa;border-color:#99f6e4"><div class="section">🏦 Account balances</div>'+dailyAccountHtml+'</div>'+
+    '<div class="panel" style="background:#fffdf5;border-color:#fde68a"><div class="section">🎯 Category budgets and spending</div>'+dailyBudgetHtml+'</div>'+
+    dailyDeepDiveHtml +
+    renderKeyTakeaways_([
+      dailyPeriodSummary.net<0?'Expenses exceeded income by '+money(Math.abs(dailyPeriodSummary.net))+' over the last five days.':'Income exceeded expenses by '+money(dailyPeriodSummary.net)+' over the last five days.',
+      (snapshot.categories||[]).filter(c=>Number(c.planned)>0&&Number(c.actual)>Number(c.planned)).sort((a,b)=>(Number(b.actual)-Number(b.planned))-(Number(a.actual)-Number(a.planned))).slice(0,2).map(c=>c.category+' is '+money(Number(c.actual)-Number(c.planned))+' over its planned amount.').join(' '),
+      'Largest recorded spending categories: '+Object.entries(dailyPeriodSummary.categories).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0]+' '+money(x[1])).join(', ')+'.',
+      (snapshot.recurringReview||[]).filter(r=>/overdue|due soon|approaching/i.test(String(r.status||''))).slice(0,2).map(r=>r.name+' '+String(r.status||'needs review')+' · '+money(r.amount)+'.').join(' ')
+    ],esc) +
+    '<div class="small" style="text-align:center;padding:7px 5px 12px">Transfers are excluded from income and expense totals. This report is based on FinTrack records, not bank reconciliation.</div>'+
     '</div></body></html>';
+  const dailyAlertPosition=html.indexOf(dailyAlert);
+  const dailySummaryPosition=html.indexOf('Transaction summary · Last 5 days');
+  if (!dailyAlert || dailyAlertPosition < 0 || dailySummaryPosition < 0 || dailyAlertPosition >= dailySummaryPosition) {
+    throw new Error('V125.6 daily template validation failed: alert must precede the last-5-days summary.');
+  }
 
-  const subject = 'FinTrack Daily Money Brief — ' + (snapshot.month || Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM'));
+  const dailyBudgetModel = (snapshot.categories || []).map(c => ({category:c.category||'Uncategorised',actual:Number(c.actual)||0,target:Number(c.planned)||Number(c.required)||0,planned:Number(c.planned)||0,required:Number(c.required)||0,positive:['positive','saving','savings','goal'].includes(String(c.nature||'').toLowerCase()),nature:c.nature||''}));
+  const dailyRows = periodBreakdown_(snapshot,dailyStart,dailyAsOf,'daily',money);
+  const dailyTakeaways = dailyKeyTakeaways_(dailyPeriodSummary,dailyBudgetModel);
+  const dailyImages = buildDashboardImages_({title:'Daily Financial Brief',rangeLabel:dailyRangeLabel,summary:dailyPeriodSummary,previous:dailyPrevSummary,rows:dailyRows,accounts:snapshot.accounts||[],budgets:dailyBudgetModel,deepDive:dailyPeriodSummary,takeaways:dailyTakeaways,money:money,currency:currencySymbol_(snapshot.currency)});
+  const subject = 'FinTrack Daily Financial Review — ' + (snapshot.month || Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM'));
   Logger.log('Validated ' + recipients.length + ' recipients. Snapshot age hours=' + ageHours.toFixed(1));
   recipients.forEach(recipient => {
     Logger.log('Submitting daily report to ' + recipient);
     MailApp.sendEmail({
       to: recipient,
       subject,
-      htmlBody: html,
-      body: 'FinTrack Daily Money Brief. Open this email in an HTML-capable email client to view your financial summary.'
+      htmlBody: dashboardImagesHtml_(dailyImages),
+      inlineImages: dailyImages.inlineImages,
+      body: 'FinTrack Daily Financial Brief. This email contains an inline dashboard image. If images are blocked, open the attached report or enable image display.'
     });
     Logger.log('Gmail accepted send request for ' + recipient);
   });
   Logger.log('FinTrack daily report send process completed for ' + recipients.length + ' recipient(s).');
+}
+
+/**
+ * Daily KPI and financial-intelligence engine. The shared executive alert is rendered separately.
+ * Read-only: derives alerts and KPIs from the existing published snapshot only.
+ * Missing inputs are labelled unavailable; no missing value is treated as zero evidence.
+ */
+function buildDailyIntelligence_(snapshot, ageHours, money, esc, card) {
+  const alerts = [];
+  const recommendations = [];
+  const income = Number(snapshot.monthIncome);
+  const expense = Number(snapshot.monthExpense);
+  const net = Number(snapshot.monthNetFlow);
+  const week = Number(snapshot.weekExpense);
+  const priorWeek = Number(snapshot.previousWeekExpense);
+  const totalCash = Number(snapshot.totalCash);
+  const incomeKnown = Number.isFinite(income) && income > 0;
+  const expenseKnown = Number.isFinite(expense) && expense >= 0;
+  const netKnown = Number.isFinite(net);
+  const pct = (a, b) => b > 0 ? a / b * 100 : null;
+  const add = (severity, title, evidence, action, confidence) => alerts.push({severity, title, evidence, action, confidence});
+  const severityRank = {Critical:0, High:1, Medium:2, Monitor:3};
+
+  if (!Number.isFinite(ageHours) || ageHours > 36) {
+    add('High', 'Financial data is stale', 'The latest published snapshot is ' + (Number.isFinite(ageHours) ? ageHours.toFixed(1) + ' hours old' : 'missing a valid refresh timestamp') + '.', 'Open FinTrack, sync your latest transactions and use Refresh financial snapshot now. Review any transactions entered after the last refresh.', 'High');
+  }
+  if (netKnown && net < 0) {
+    add('High', 'Month-to-date cash flow is negative', 'Recorded expenses exceed recorded income by ' + money(Math.abs(net)) + '.', 'Check whether the gap is caused by missing income, a one-off purchase or recurring spending. Protect essential payments before reducing discretionary limits.', incomeKnown ? 'High' : 'Moderate');
+  } else if (!incomeKnown) {
+    add('Medium', 'Income baseline is missing', 'No positive month-to-date income is available in this snapshot; savings-rate and affordability KPIs cannot be assessed.', 'Confirm that salary and other income entries are recorded and categorized correctly before relying on cash-flow conclusions.', 'High');
+  }
+
+  (Array.isArray(snapshot.categories) ? snapshot.categories : []).forEach(c => {
+    const actual = Number(c.actual), planned = Number(c.planned), required = Number(c.required);
+    const isSaving = ['positive','saving','savings','goal'].indexOf(String(c.nature || '').toLowerCase()) >= 0;
+    if (isSaving || !Number.isFinite(actual) || planned <= 0) return;
+    const used = actual / planned * 100;
+    if (used > 100) {
+      add('High', String(c.category || 'A budget category') + ' is over its planned limit', 'Recorded spending is ' + used.toFixed(1) + '% of plan (' + money(actual) + ' actual vs ' + money(planned) + ' planned; excess ' + money(actual-planned) + ').', 'Review the transactions in this category. Separate essential or one-off costs from controllable spending before changing the budget.', 'High');
+    } else if (used >= 85) {
+      add('Medium', String(c.category || 'A budget category') + ' is approaching its planned limit', 'Recorded spending has reached ' + used.toFixed(1) + '% of plan with ' + money(Math.max(0, planned-actual)) + ' remaining.', 'Check days remaining in the month and any essential payments still due. Set a practical remaining-period guardrail.', 'High');
+    }
+    if (required > 0 && actual < required && used < 85) {
+      // Required amount is a planning field, not an unpaid-bill indicator; no alert is raised.
+    }
+  });
+
+  if (Number.isFinite(week) && priorWeek > 0) {
+    const change = (week-priorWeek)/priorWeek*100;
+    if (change >= 25 && week-priorWeek >= 500) {
+      add('Medium', 'Weekly spending has accelerated', 'This week’s recorded spending is ' + change.toFixed(1) + '% higher than the previous 7-day comparison (' + money(week) + ' vs ' + money(priorWeek) + ').', 'Open the largest recent transactions and category breakdown. Confirm whether the increase is planned, seasonal or avoidable; a higher total alone does not prove overspending.', 'Moderate');
+    }
+  }
+
+  const debts = Array.isArray(snapshot.debtPosition) ? snapshot.debtPosition : [];
+  const debtReviews = Array.isArray(snapshot.debtReview) ? snapshot.debtReview : [];
+  const emiTotal = (debts.length ? debts : debtReviews).reduce((sum, d) => sum + Math.max(0, Number(d.emi) || 0), 0);
+  const emiRatio = incomeKnown && emiTotal > 0 ? emiTotal / income * 100 : null;
+  if (emiRatio !== null && emiRatio >= 40) {
+    add('High', 'Recorded EMI commitments are heavy relative to income', 'Listed monthly EMIs total ' + money(emiTotal) + ', equal to ' + emiRatio.toFixed(1) + '% of recorded month-to-date income. This is a screening ratio, not a lender affordability assessment.', 'Verify all EMI amounts and income completeness. Review upcoming due dates and preserve cash for essentials; do not prepay debt without checking liquidity, fees and loan terms.', 'Moderate');
+  } else if (emiRatio !== null && emiRatio >= 30) {
+    add('Medium', 'EMI commitments need a cash-flow check', 'Listed monthly EMIs total ' + money(emiTotal) + ' (' + emiRatio.toFixed(1) + '% of recorded month-to-date income).', 'Check whether the next EMI dates are covered after essential bills and normal living costs.', 'Moderate');
+  }
+
+  (Array.isArray(snapshot.recurringReview) ? snapshot.recurringReview : []).forEach(r => {
+    const status = String(r.status || '');
+    if (/overdue/i.test(status)) add('High', 'Payment requires verification: ' + String(r.name || 'Recurring payment'), 'FinTrack flags this item as overdue for ' + String(r.due || 'an earlier date') + ' at ' + money(r.amount) + '. This is not bank confirmation.', 'Check the bank or biller directly. If paid, record the payment in FinTrack; if unpaid, confirm the due amount and date.', 'Moderate');
+    else if (/due soon|approaching/i.test(status)) add('Medium', 'Upcoming payment: ' + String(r.name || 'Recurring payment'), 'A saved recurring item of ' + money(r.amount) + ' is marked ' + status + ' (due ' + String(r.due || 'date not available') + ').', 'Keep this amount reserved and verify the due date and payment status with the biller.', 'Moderate');
+  });
+
+  if (Number.isFinite(totalCash) && totalCash < 0) {
+    add('High', 'Calculated account balance is negative', 'The combined balance across listed FinTrack accounts is ' + money(totalCash) + '.', 'Check account opening balances, transfers and duplicate transactions. Reconcile against bank balances before making decisions.', 'Moderate');
+  }
+
+  alerts.sort((a,b) => severityRank[a.severity]-severityRank[b.severity]);
+  if (!alerts.length) {
+    alerts.push({severity:'Monitor', title:'No high-priority exception detected', evidence:'The available snapshot did not trigger the current cash-flow, budget, spending-acceleration or payment-review thresholds.', action:'Continue recording transactions and review the next refresh. Absence of an alert does not mean every account or bill has been reconciled.', confidence:'Moderate'});
+  }
+
+  const savingsRate = incomeKnown && netKnown ? net/income*100 : null;
+  const budgetRows = (Array.isArray(snapshot.categories) ? snapshot.categories : []).filter(c => !(['positive','saving','savings','goal'].indexOf(String(c.nature || '').toLowerCase()) >= 0) && Number(c.planned) > 0 && Number.isFinite(Number(c.actual)));
+  const overCount = budgetRows.filter(c => Number(c.actual) > Number(c.planned)).length;
+  const nearCount = budgetRows.filter(c => Number(c.actual) / Number(c.planned) >= .85 && Number(c.actual) <= Number(c.planned)).length;
+  const budgetUtil = budgetRows.length ? budgetRows.reduce((s,c)=>s+Math.max(0,Number(c.actual)||0),0) / budgetRows.reduce((s,c)=>s+Number(c.planned),0) * 100 : null;
+  const kpis = [
+    card('Savings rate', savingsRate === null ? 'Unavailable' : savingsRate.toFixed(1) + '%', 'Net cash flow ÷ recorded income', savingsRate === null ? '#64748b' : savingsRate >= 20 ? '#047857' : savingsRate >= 0 ? '#b45309' : '#b91c1c'),
+    card('Budget utilisation', budgetUtil === null ? 'Unavailable' : budgetUtil.toFixed(1) + '%', budgetRows.length + ' spending categories with planned limits', budgetUtil === null ? '#64748b' : budgetUtil > 100 ? '#b91c1c' : budgetUtil >= 85 ? '#b45309' : '#047857'),
+    card('Budget exceptions', String(overCount) + ' over · ' + String(nearCount) + ' near', 'Over plan / at least 85% used', overCount ? '#b91c1c' : nearCount ? '#b45309' : '#047857'),
+    card('EMI / income', emiRatio === null ? 'Unavailable' : emiRatio.toFixed(1) + '%', emiRatio === null ? 'Needs recorded EMI and income' : money(emiTotal) + ' listed monthly EMI', emiRatio === null ? '#64748b' : emiRatio >= 40 ? '#b91c1c' : emiRatio >= 30 ? '#b45309' : '#047857')
+  ].join('');
+
+  const alertHtml = alerts.slice(0,8).map(a => {
+    const colors = a.severity === 'High' || a.severity === 'Critical' ? ['#fee2e2','#991b1b'] : a.severity === 'Medium' ? ['#fef3c7','#92400e'] : ['#e2e8f0','#334155'];
+    return '<div style="padding:12px;border:1px solid #e2e8f0;border-radius:11px;margin:0 0 8px;background:#fff">' +
+      '<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><b style="font-size:12px;color:#172033">' + esc((a.severity === 'High' || a.severity === 'Critical') ? 'ACTION REQUIRED: ' + a.title : a.severity === 'Medium' ? 'WARNING: ' + a.title : a.title) + '</b><span style="white-space:nowrap;padding:3px 7px;border-radius:12px;background:' + colors[0] + ';color:' + colors[1] + ';font-size:10px;font-weight:700">' + esc(a.severity) + '</span></div>' +
+      '<div style="font-size:11px;color:#475569;line-height:1.5;margin-top:6px"><b>Evidence:</b> ' + esc(a.evidence) + '</div>' +
+      '<div style="font-size:11px;color:#334155;line-height:1.5;margin-top:5px"><b>' + ((a.severity === 'High' || a.severity === 'Critical') ? 'DO THIS NOW:' : 'NEXT ACTION:') + '</b> ' + esc(a.action) + '</div>' +
+      '<div style="font-size:9px;color:#64748b;margin-top:5px">Evidence confidence: ' + esc(a.confidence) + '</div></div>';
+  }).join('');
+
+  const actionList = alerts.filter(a => a.severity !== 'Monitor').slice(0,3).map(a =>
+    '<li style="font-size:11px;color:#334155;line-height:1.5;margin:0 0 6px">' + esc(a.action) + '</li>'
+  ).join('');
+  const recommendationsHtml = actionList || '<li style="font-size:11px;color:#334155;line-height:1.5">Maintain regular transaction updates and verify upcoming commitments.</li>';
+  const highest = alerts[0].severity;
+  const criticalCount = alerts.filter(a => a.severity === 'Critical' || a.severity === 'High').length;
+  const warningCount = alerts.filter(a => a.severity === 'Medium').length;
+  const healthy = highest === 'Monitor';
+  const alertTone = healthy ? ['#dcfce7','#166534','#bbf7d0'] : (highest === 'Critical' || highest === 'High') ? ['#fee2e2','#991b1b','#fca5a5'] : ['#fef3c7','#92400e','#fcd34d'];
+  const alertHeadline = healthy ? 'NO MATERIAL EXCEPTION DETECTED' : (highest === 'Critical' ? 'CRITICAL FINANCIAL ALERT' : highest === 'High' ? 'ACTION REQUIRED — FINANCIAL RISK DETECTED' : 'WARNING — FINANCIAL REVIEW REQUIRED');
+  const alertSummary = healthy
+    ? 'Your recorded figures are within the current alert thresholds. Keep the discipline going; this is a clean monitoring result, not a bank reconciliation.'
+    : criticalCount + ' high-priority issue(s) and ' + warningCount + ' warning(s) need attention. Do not treat the available balance as fully available until the issues below are checked.';
+  const alertsHtml = '<div class="panel" style="background:' + alertTone[0] + ';border:2px solid ' + alertTone[2] + '">' +
+    '<div style="font-size:11px;font-weight:900;letter-spacing:1.1px;color:' + alertTone[1] + '">FINTRACK · DAILY ALERT</div>' +
+    '<div style="font-size:19px;line-height:1.25;font-weight:900;color:' + alertTone[1] + ';margin-top:6px">' + esc(alertHeadline) + '</div>' +
+    '<div style="font-size:12px;line-height:1.55;color:' + alertTone[1] + ';margin-top:7px">' + esc(alertSummary) + '</div>' +
+    '<div style="font-size:14px;font-weight:900;color:' + alertTone[1] + ';margin:15px 0 8px">' + (healthy ? 'STATUS CHECK' : 'ISSUES THAT NEED YOUR ATTENTION') + '</div>' + alertHtml +
+    '</div>';
+  const kpiHtml = '<div class="panel" style="border-color:#cbd5e1">' +
+    '<div style="font-size:13px;font-weight:800;color:#172033">📈 Financial KPIs</div>' +
+    '<div style="font-size:11px;color:#64748b;margin-top:3px">Measured against recorded FinTrack data. Unavailable metrics are not estimated.</div>' +
+    '<div class="grid" style="margin-top:10px">' + kpis + '</div></div>';
+  const intelligenceHtml = '<div class="panel" style="border-color:#cbd5e1">' +
+    '<div style="font-size:16px;font-weight:800;color:#172033">Financial intelligence · what the numbers mean</div>' +
+    '<div style="font-size:11px;color:#64748b;margin-top:3px">Prioritised actions based on the exceptions and trends detected above.</div>' +
+    '<div style="font-size:15px;font-weight:800;color:#172033;margin:15px 0 5px">Your next moves</div><ol style="padding-left:18px;margin:6px 0">' + recommendationsHtml + '</ol>' +
+    (healthy ? '<div style="font-size:12px;font-weight:700;color:#166534;margin-top:10px">Keep doing what is working. Maintain transaction discipline and protect your savings progress.</div>' : '<div style="font-size:12px;font-weight:800;color:#991b1b;margin-top:10px">Do not ignore these signals. Resolve the high-priority items before making discretionary spending decisions.</div>') +
+    '<div style="font-size:9px;color:#64748b;line-height:1.5;margin-top:8px">Thresholds are review signals, not financial advice. EMI ratio is indicative and may be distorted if month-to-date income is incomplete. Payment alerts are not bank-confirmed.</div>' +
+    '</div>';
+  return { alertsHtml, kpiHtml, intelligenceHtml };
+}
+
+/**
+ * One executive-alert format shared by daily, weekly, biweekly and monthly mail.
+ * The first paragraph is a plain-English executive summary; supporting cards state
+ * the measured issue and the concrete behaviour/action expected.
+ */
+function buildExecutiveAlert_(o) {
+  const period = o.period || 'daily';
+  const money = o.money, esc = o.esc;
+  const cats = (o.categories || []).filter(c => !c.positive && Number(c.actual) > 0)
+    .sort((a,b) => Number(b.actual)-Number(a.actual));
+  const over = cats.filter(c => Number(c.target)>0 && Number(c.actual)>Number(c.target))
+    .sort((a,b)=>(b.actual-b.target)-(a.actual-a.target));
+  const shopping = cats.filter(c => /shop|clothing|apparel|fashion|beauty|accessor|gadgets?|electronics|online purchase/i.test(String(c.category))).sort((a,b)=>b.actual-a.actual)[0];
+  const education = cats.filter(c => /education|school|college|tuition|course|training|books?|fees/i.test(String(c.category))).sort((a,b)=>b.actual-a.actual)[0];
+  const top = cats[0];
+  const issues = [];
+  let severity='Monitor', headline='GOOD CONTROL — KEEP IT UP', summary='Your recorded spending is within the current alert thresholds. Keep this discipline going and protect money reserved for upcoming essentials. This is a clean monitoring result, not a bank reconciliation.', action='Continue recording transactions and protect the money already allocated to upcoming bills and savings.';
+  const push = (level,title,evidence,next) => issues.push({level,title,evidence,next});
+
+  if (o.stale) {
+    severity='High'; headline='YOUR FINANCIAL DATA IS OUT OF DATE';
+    summary='This report is based on a stale snapshot ('+(Number.isFinite(o.ageHours)?o.ageHours.toFixed(1)+' hours old':'refresh timestamp missing')+'). Do not make spending decisions from figures that may be incomplete.';
+    push('High','Refresh your FinTrack data','The snapshot is '+(Number.isFinite(o.ageHours)?o.ageHours.toFixed(1)+' hours old':'missing a valid timestamp')+'.','Open FinTrack, sync transactions and refresh the financial snapshot before acting on the totals.');
+  }
+  if (Number(o.net)<0) {
+    severity='High'; headline='YOU SPENT MORE THAN YOU EARNED';
+    const categoryBreakdown=cats.slice(0,3).map(c=>c.category+' '+money(c.actual)).join(', ');
+    summary='You are short by '+money(Math.abs(o.net))+' for '+period+'. Your recorded expenses were '+money(o.expense)+' against income of '+money(o.income)+'. '+(categoryBreakdown?'The biggest recorded expense areas are '+categoryBreakdown+'. ':'')+'This cannot become a habit.';
+    const deficitAction=shopping?'Shopping is one of the recorded spending areas: stop all non-essential shopping now. ':'Stop adding non-essential purchases now. ';
+    push('High','Spending exceeded recorded income by '+money(Math.abs(o.net)), 'Income '+money(o.income)+' · expenses '+money(o.expense)+' · gap '+money(Math.abs(o.net))+'. '+(categoryBreakdown?'Largest categories: '+categoryBreakdown+'.':''), deficitAction+'Check the listed categories, identify what can be cancelled or reduced, and confirm that all income has been recorded.');
+  }
+  if (over.length) {
+    over.slice(0,3).forEach(c=>{
+      const excess=c.actual-c.target, pct=c.actual/c.target*100;
+      const isShopping=/shop|clothing|apparel|fashion|beauty|accessor|gadgets?|electronics|online purchase/i.test(c.category);
+      const isEducation=/education|school|college|tuition|course|training|books?|fees/i.test(c.category);
+      if (isShopping) {
+        severity='High'; headline='SHOPPING IS OVER BUDGET — STOP SPENDING';
+        summary='You have spent '+money(c.actual)+' on '+c.category+' against a '+money(c.target)+' limit. You are '+money(excess)+' over ('+pct.toFixed(0)+'% used). Do not buy more clothes, gadgets or non-essential items this period.';
+        push('High',c.category+' has exceeded its limit by '+money(excess),money(c.actual)+' spent against '+money(c.target)+' planned ('+pct.toFixed(0)+'% used).','No more discretionary shopping until the next budget period. Cancel pending orders, avoid browsing sale offers and do not move money from essentials to fund more shopping.');
+      } else if (isEducation) {
+        if (severity==='Monitor' || severity==='Medium') severity='Medium';
+        headline='EDUCATION COSTS NEED A CLOSER CHECK';
+        summary='Education spending has reached '+money(c.actual)+' against '+money(c.target)+' planned, exceeding the target by '+money(excess)+'. Education can be important, but extra fees, add-on courses and purchases still need a clear reason.';
+        push('Medium',c.category+' is '+money(excess)+' above plan',money(c.actual)+' spent against '+money(c.target)+' planned ('+pct.toFixed(0)+'% used).','Check the fee receipt and what the additional amount covers. Keep essential tuition or exam costs protected, but pause optional courses, subscriptions and duplicate materials until you confirm they are necessary.');
+      } else {
+        if (severity==='Monitor') severity='High';
+        headline=c.category.toUpperCase()+' IS OVER ITS BUDGET';
+        summary=c.category+' has used '+pct.toFixed(0)+'% of its planned amount: '+money(c.actual)+' spent against '+money(c.target)+'. That leaves an overspend of '+money(excess)+'.';
+        push('High',c.category+' exceeded its planned amount by '+money(excess),money(c.actual)+' actual versus '+money(c.target)+' planned.','Open this category’s transactions, identify the specific purchases causing the excess, and stop or defer controllable spending. Do not cut essential needs blindly.');
+      }
+    });
+  } else if (shopping && Number(shopping.target)>0 && shopping.actual/shopping.target>=.85) {
+    if (severity==='Monitor') severity='Medium';
+    headline='SHOPPING BUDGET IS ALMOST USED';
+    summary='You have already spent '+money(shopping.actual)+' of '+money(shopping.target)+' on '+shopping.category+'. Only '+money(Math.max(0,shopping.target-shopping.actual))+' remains. Stop browsing for non-essential purchases until the next period.';
+    push('Medium',shopping.category+' is close to its limit',money(shopping.actual)+' of '+money(shopping.target)+' used.','Do not make another discretionary purchase unless it is already planned and fits within the remaining amount.');
+  }
+  if (education && Number(education.target)>0 && education.actual/education.target>=.85 && education.actual<=education.target) {
+    if (severity==='Monitor') severity='Medium';
+    if (headline==='NO MATERIAL ISSUE DETECTED') {
+      headline='EDUCATION BUDGET IS NEAR ITS LIMIT';
+      summary='Education spending is '+money(education.actual)+' of '+money(education.target)+' ('+(education.actual/education.target*100).toFixed(0)+'%). Before paying for anything additional, verify what is compulsory and what can wait.';
+    }
+    push('Medium',education.category+' is nearing its planned amount',money(education.actual)+' of '+money(education.target)+' used.','Prioritise compulsory fees and exam requirements. Check optional classes, add-ons and repeat purchases before approving more spending.');
+  }
+  if (o.previousExpense>0 && o.expense>o.previousExpense*1.2 && o.expense-o.previousExpense>=500) {
+    const delta=o.expense-o.previousExpense, pct=(delta/o.previousExpense)*100;
+    if (severity==='Monitor') severity='Medium';
+    if (headline==='NO MATERIAL ISSUE DETECTED') {
+      headline='SPENDING HAS JUMPED';
+      summary='Your expenses increased by '+money(delta)+' ('+pct.toFixed(0)+'%) versus the comparison period. The largest categories are '+cats.slice(0,2).map(c=>c.category+' ('+money(c.actual)+')').join(' and ')+'. Find the reason before this becomes your new normal.';
+    }
+    push('Medium','Expenses increased '+pct.toFixed(0)+'% versus the comparison period',money(o.expense)+' now versus '+money(o.previousExpense)+' previously.','Review the largest categories and transactions. Separate one-off essential costs from repeat discretionary spending; reduce the latter first.');
+  }
+  if (severity==='Monitor' && top && top.actual>0) {
+    summary='No category has crossed its saved limit and recorded cash flow is '+(Number(o.net)>=0?'positive by '+money(o.net):'negative by '+money(Math.abs(o.net)))+'. Your largest expense category is '+top.category+' at '+money(top.actual)+'. Keep an eye on it, but do not mistake the largest category for a problem by itself.';
+  }
+  if (!issues.length) push('Monitor','No material exception detected','No recorded cash-flow deficit or saved category-budget breach was identified in this period.','Keep recording transactions and review the largest category before the next report.');
+
+  const color = severity==='High' || severity==='Critical' ? ['#fee2e2','#991b1b','#fca5a5'] : severity==='Medium' ? ['#fef3c7','#92400e','#fcd34d'] : ['#dcfce7','#166534','#bbf7d0'];
+  const label = period==='daily'?'DAILY':period==='weekly'?'WEEKLY':period==='biweekly'?'BIWEEKLY':'MONTHLY';
+  const cards=issues.slice(0,3).map(x=>'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin-top:7px;background:#fff;border:1px solid '+color[2]+';border-radius:9px"><tr><td width="28" valign="top" style="padding:9px 0 8px 9px;font-size:16px;color:'+color[1]+'">'+(x.level==='High'||x.level==='Critical'?'⛔':x.level==='Medium'?'⚠':'✓')+'</td><td style="padding:9px 10px 8px 5px"><div style="font-size:11px;font-weight:800;line-height:1.35;color:#172033">'+esc(x.title)+'</div><div style="font-size:10px;line-height:1.4;color:#475569;margin-top:4px">'+esc(x.evidence)+'</div><div style="font-size:10px;line-height:1.4;color:#172033;margin-top:5px"><b>'+(x.level==='High'||x.level==='Critical'?'DO THIS NOW':'NEXT STEP')+' →</b> '+esc(x.next)+'</div></td></tr></table>').join('');
+  return '<div class="panel" style="background:'+color[0]+';border:1px solid '+color[2]+'"><div style="font-size:9px;font-weight:900;letter-spacing:1px;color:'+color[1]+'">'+(severity==='High'||severity==='Critical'?'⛔ ACTION REQUIRED':severity==='Medium'?'⚠ WATCH CLOSELY':'✓ ON TRACK')+' · '+label+' · '+esc(o.rangeLabel||'')+'</div><div style="font-size:16px;line-height:1.25;font-weight:900;color:'+color[1]+';margin-top:5px">'+esc(headline)+'</div><div style="font-size:11px;line-height:1.45;color:'+color[1]+';margin-top:5px">'+esc(summary)+'</div>'+cards+'</div>';
 }
 
 function publishMultiSchedules_(data, props) {
@@ -280,13 +657,18 @@ function recreateMultiTriggers_(schedules) {
     const hm = String(s.time || '08:00').split(':').map(Number);
     const hour = Math.max(0, Math.min(23, hm[0] || 0));
     const minute = Math.max(0, Math.min(59, hm[1] || 0));
-    let builder = ScriptApp.newTrigger(handlers[key]).timeBased();
+    // Apps Script ClockTriggerBuilder has no everyMonths() method.
+    // Weekly and biweekly are week-based schedules; monthly uses onMonthDay().
+    // Explicit timezone keeps trigger execution aligned with the FinTrack settings.
+    const builder = ScriptApp.newTrigger(handlers[key]).timeBased().inTimezone('Asia/Kolkata');
     if (key === 'weekly') {
       builder.everyWeeks(1).onWeekDay(ScriptApp.WeekDay.MONDAY).atHour(hour).nearMinute(minute).create();
     } else if (key === 'biweekly') {
-      builder.everyMonths(1).onMonthDay(15).atHour(hour).nearMinute(minute).create();
-    } else {
-      builder.everyMonths(1).onMonthDay(1).atHour(hour).nearMinute(minute).create();
+      // True biweekly cadence: every two weeks on Monday (not merely the 15th monthly).
+      builder.everyWeeks(2).onWeekDay(ScriptApp.WeekDay.MONDAY).atHour(hour).nearMinute(minute).create();
+    } else if (key === 'monthly') {
+      // Monthly cadence: first day of each month.
+      builder.onMonthDay(1).atHour(hour).nearMinute(minute).create();
     }
   });
 }
@@ -310,15 +692,16 @@ function sendFinTrackPeriodEmail_(period) {
   const generated = new Date(snapshot.generatedAt || 0);
   const ageHours = generated.getTime() ? (Date.now() - generated.getTime()) / 3600000 : Infinity;
   const staleHours = period === 'weekly' ? 72 : 96;
-  const reportTimezone = snapshot.reportTimezone || Session.getScriptTimeZone();
-  const range = getReportRange_(period, new Date(), reportTimezone);
+  const range = getReportRange_(period, new Date());
   const previousRange = getPreviousReportRange_(period, range);
   const current = summarizePeriod_(snapshot, range.start, range.end);
   const previous = summarizePeriod_(snapshot, previousRange.start, previousRange.end);
+  logHistoryWindowDiagnostics_(period+' current window', current, range.start, range.end);
+  if (!current.historyDiagnostics.total) throw new Error(period+' report not sent: the published historical snapshot contains no transaction records. Publish a fresh history snapshot; zero totals would be misleading.');
   const money = n => currencySymbol_(snapshot.currency) + ' ' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 });
   const esc = html_;
   const title = period === 'weekly' ? 'Weekly Financial Review' : period === 'biweekly' ? 'Biweekly Financial Review' : 'Monthly Financial Review';
-  const comparisonLabel = period === 'weekly' ? 'Previous completed week' : period === 'biweekly' ? 'Previous month · days 1–14' : 'Previous completed month';
+  const comparisonLabel = period === 'weekly' ? 'Previous 3 weeks' : period === 'biweekly' ? 'Previous 3 weeks' : 'Previous 3 months';
   const rangeText = range.start + ' to ' + range.end;
   const stale = ageHours > staleHours;
   const freshness = stale
@@ -329,7 +712,7 @@ function sendFinTrackPeriodEmail_(period) {
   // transactions from the first of that month through the report period end.
   const budgetMonthKey = range.monthKey;
   const budgetEntry = (snapshot.budgetHistory || []).find(x => x.month === budgetMonthKey);
-  const budgets = budgetEntry && Array.isArray(budgetEntry.categories) ? budgetEntry.categories : [];
+  const budgets = budgetEntry && Array.isArray(budgetEntry.categories) ? budgetEntry.categories : (Array.isArray(snapshot.categories) ? snapshot.categories : []);
   const monthStart = budgetMonthKey + '-01';
   const budgetToDate = summarizePeriod_(snapshot, monthStart, range.end);
   const categoryRows = budgets.map(b => {
@@ -342,7 +725,7 @@ function sendFinTrackPeriodEmail_(period) {
     const target = planned || required;
     const pct = target > 0 ? actual / target * 100 : null;
     return { category:String(b.category || 'Uncategorised'), actual, target, pct, positive, planned, required };
-  }).filter(x => x.target > 0).sort((a,b) => {
+  }).sort((a,b) => {
     const ap = a.pct == null ? -1 : a.pct, bp = b.pct == null ? -1 : b.pct;
     return bp - ap;
   });
@@ -357,11 +740,9 @@ function sendFinTrackPeriodEmail_(period) {
     return direction + ' ' + (diff > 0 ? '+' : diff < 0 ? '−' : '') + money(Math.abs(diff)) + ' (' + pct.toFixed(1) + '%)';
   };
   const metricCard = (label, value, prior, accent) =>
-    '<div class="metric"><div class="metric-label">' + esc(label) + '</div><div class="metric-value ' + accent + '">' + esc(money(value)) + '</div><div class="metric-compare">' + esc(moneyDelta(value, prior)) + '</div></div>';
+    '<div class="metric" style="display:inline-block;vertical-align:top;box-sizing:border-box;width:48.5%;margin:0 1% 8px 0;font-size:12px"><div class="metric-label">' + esc(label) + '</div><div class="metric-value ' + accent + '">' + esc(money(value)) + '</div><div class="metric-compare">' + esc(moneyDelta(value, prior)) + '</div></div>';
 
-  const accountHtml = accountRows.length ? accountRows.map(a =>
-    '<div class="line-row"><span class="line-name">' + esc(a.name || 'Account') + '</span><b>' + esc(money(a.balance)) + '</b></div>'
-  ).join('') + '<div class="line-row" style="border-top:2px solid #dbe3ed;font-weight:800"><span>Total across accounts</span><b>' + esc(money(totalAccountBalance)) + '</b></div>' : '<p class="empty">No account balances were included in the latest snapshot.</p>';
+  const accountHtml = '<div class="account-total" style="border-top:0;margin-top:0;padding-top:0;padding-bottom:9px;font-size:15px;color:#0f172a"><span>💰 Consolidated balance</span><b>' + esc(money(totalAccountBalance)) + '</b></div>' + renderAccountCards_(accountRows, money, esc);
 
   // Additional decision metrics are calculated only from published records.
   const savingsRate = current.income > 0 ? current.net / current.income * 100 : null;
@@ -385,16 +766,8 @@ function sendFinTrackPeriodEmail_(period) {
   const totalDebt = debtRows.reduce((sum,d)=>sum+(Number(d.balance)||0),0);
   const totalEmi = debtRows.reduce((sum,d)=>sum+(Number(d.emi)||0),0);
 
-  const budgetHtml = categoryRows.length ? categoryRows.map(c => {
-    const pctText = c.pct == null ? '—' : c.pct.toFixed(0) + '%';
-    const width = c.pct == null ? 0 : Math.max(0, Math.min(100, c.pct));
-    const state = c.positive ? (c.pct >= 100 ? 'Target reached' : 'Contribution progress') :
-      (c.pct > 100 ? 'Over target' : c.pct >= 80 ? 'Near limit' : 'Within target');
-    const tone = c.positive ? 'green' : c.pct > 100 ? 'red' : c.pct >= 80 ? 'amber' : 'green';
-    return '<div class="budget-row"><div class="budget-head"><span class="line-name">' + esc(c.category) + '</span><b>' + esc(pctText) + '</b></div>' +
-      '<div class="bar"><span class="bar-' + tone + '" style="width:' + width.toFixed(1) + '%"></span></div>' +
-      '<div class="budget-foot"><span>' + esc(state) + '</span><span>' + esc(money(c.actual)) + ' / ' + esc(money(c.target)) + '</span></div></div>';
-  }).join('') : '<p class="empty">No saved monthly category targets are available for ' + esc(budgetMonthKey) + '.</p>';
+  const budgetHtml = renderBudgetCards_(categoryRows, money, esc);
+  const deepDiveHtml = renderTopCategoryDeepDive_(current, previous, money, esc);
 
   // Short, evidence-led takeaways. Avoid calling lower spend a "win" when income
   // also fell, and do not label high essential-budget use as overspending.
@@ -428,196 +801,200 @@ function sendFinTrackPeriodEmail_(period) {
   else changes.push('Carry forward the targets that worked; adjust only categories showing a repeated mismatch.');
 
   const bulletList = arr => '<ul class="bullets">' + arr.slice(0,2).map(x=>'<li>' + esc(x) + '</li>').join('') + '</ul>';
-  const freshnessDate = snapshot.accountBalancesAsOf || (snapshot.generatedAt ? Utilities.formatDate(generated, snapshot.reportTimezone || Session.getScriptTimeZone(), 'dd MMM yyyy') : 'unknown date');
+  const periodAlert = buildExecutiveAlert_({ period:period, rangeLabel:rangeText, income:current.income, expense:current.expense, net:current.net, previousExpense:previous.expense, categories:categoryRows.map(c=>({category:c.category,actual:c.actual,target:c.target,positive:c.positive})), stale:stale, ageHours:ageHours, money:money, esc:esc });
+  const freshnessDate = snapshot.accountBalancesAsOf || (snapshot.generatedAt ? Utilities.formatDate(generated, Session.getScriptTimeZone(), 'dd MMM yyyy') : 'unknown date');
+  const monthlySummaryStartDate = parseDateKey_(range.end);
+  monthlySummaryStartDate.setMonth(monthlySummaryStartDate.getMonth()-2,1);
+  const monthlySummaryStart = dateKey_(new Date(monthlySummaryStartDate.getFullYear(),monthlySummaryStartDate.getMonth(),1));
+  const summaryForEmail = period==='monthly' ? summarizePeriod_(snapshot,monthlySummaryStart,range.end) : current;
+  const summaryLabel = period==='monthly' ? 'Last 3 months · '+monthlySummaryStart+' to '+range.end : 'Last 3 weeks · '+rangeText;
   const historyNote = snapshot.historyTruncated
     ? '<p class="small warning">Some older transactions were omitted from the published history; comparisons may be incomplete.</p>' : '';
-  const transactionDetailsHtml = renderTransactionDetails_(snapshot, range, money);
   const html = '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta charset="utf-8"><style>' +
-    'body{margin:0;background:#eef2f7;color:#172033;font-family:Arial,Helvetica,sans-serif}.wrap{max-width:620px;margin:auto;padding:10px}.hero{background:#111827;color:#fff;border-radius:16px;padding:18px;margin-bottom:10px}.eyebrow{font-size:10px;letter-spacing:1.4px;color:#c4b5fd;font-weight:800}.title{font-size:22px;font-weight:800;margin-top:7px}.sub{font-size:11px;color:#cbd5e1;margin-top:5px}.panel{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:13px;margin-bottom:10px}.section{font-size:15px;font-weight:800;margin:0 0 4px}.muted,.small{font-size:10px;color:#64748b;line-height:1.5}.fresh{font-size:10px;color:#64748b;margin-bottom:9px}.notice{padding:9px;background:#fff7ed;border:1px solid #fed7aa;border-radius:9px;color:#9a3412;font-size:11px;margin-bottom:9px}.metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}.metric{min-width:0;padding:11px;border:1px solid #e2e8f0;border-radius:11px;background:#f8fafc}.metric-label{font-size:10px;color:#64748b}.metric-value{font-size:18px;font-weight:800;margin-top:5px;overflow-wrap:anywhere}.green{color:#047857}.red{color:#b91c1c}.amber{color:#b45309}.metric-compare{font-size:10px;color:#64748b;margin-top:5px;line-height:1.35}.line-row{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid #edf0f4;font-size:12px}.line-row:last-child{border:0}.line-name{min-width:0;overflow-wrap:anywhere}.line-row b{white-space:nowrap;font-size:12px}.budget-row{padding:9px 0;border-bottom:1px solid #edf0f4}.budget-row:last-child{border:0}.budget-head,.budget-foot{display:flex;justify-content:space-between;gap:8px;font-size:11px}.budget-head b{white-space:nowrap}.budget-foot{font-size:9px;color:#64748b;margin-top:5px}.bar{height:6px;background:#e9edf3;border-radius:20px;overflow:hidden;margin-top:6px}.bar span{display:block;height:100%;border-radius:20px}.bar-green{background:#10b981}.bar-amber{background:#f59e0b}.bar-red{background:#ef4444}.bullets{padding-left:17px;margin:7px 0 0}.bullets li{font-size:11px;line-height:1.5;margin:0 0 6px}.empty{font-size:11px;color:#64748b}.warning{color:#b45309}@media(max-width:360px){.wrap{padding:7px}.panel{padding:11px}.metric-value{font-size:16px}}</style></head><body><div class="wrap">' +
-    '<div class="hero"><div class="eyebrow">FINTRACK · FINANCIAL ADVISOR</div><div class="title">' + esc(title) + '</div><div class="sub">' + esc(rangeText) + '</div><div class="sub">Compared with ' + esc(previousRange.start + ' to ' + previousRange.end) + '</div></div>' +
-    '<div class="panel">' + freshness + '<div class="section">Cash flow · ' + esc(comparisonLabel) + '</div><div class="muted">Current period value, followed by change against the comparison period</div><div class="metrics">' +
-    metricCard('Income',current.income,previous.income,'green') + metricCard('Expenses',current.expense,previous.expense,'red') + metricCard('Net cash flow',current.net,previous.net,current.net>=0?'green':'red') +
-    '</div></div>' +
-    '<div class="panel"><div class="section">Account-wise balances</div><div class="muted">Current balances as of ' + esc(freshnessDate) + ' · current snapshot, not historical period-end balances</div>' + accountHtml + '</div>' +
-    (period === 'weekly' ? '<div class="panel"><div class="section">Where the week’s spending went</div><div class="muted">Largest recorded expense categories for this completed week</div>' + (topExpenseCategories.length ? topExpenseCategories.map(x=>'<div class="line-row"><span class="line-name">'+esc(x[0])+'</span><b>'+esc(money(x[1]))+'</b></div>').join('') : '<p class="empty">No expenses recorded in this week.</p>') + (savingsRate !== null ? '<p class="small">Net cash flow was '+esc(savingsRate.toFixed(1))+'% of recorded income.</p>' : '<p class="small">Savings rate is unavailable because no income was recorded in this period.</p>') + '</div>' : '') +
-    (period === 'biweekly' ? '<div class="panel"><div class="section">Month-end runway</div><div class="muted">Simple run-rate estimate from recorded spending in days 1–14; not a bill-aware forecast</div><div class="metrics"><div class="metric"><div class="metric-label">Projected full-month expenses</div><div class="metric-value amber">'+esc(projectedMonthExpense===null?'Not enough data':money(projectedMonthExpense))+'</div></div><div class="metric"><div class="metric-label">Remaining planned spending targets</div><div class="metric-value">'+esc(money(remainingPlanned))+'</div></div></div><p class="small">Before treating remaining budget as available cash, subtract essential bills and commitments still due in the second half.</p></div>' : '') +
-    (period === 'monthly' ? '<div class="panel"><div class="section">Three-month financial trend</div><div class="muted">Completed monthly totals from recorded transactions</div>' + monthlyTrend.map(m=>'<div class="line-row"><span class="line-name">'+esc(m.month)+'</span><span style="text-align:right">Income '+esc(money(m.income))+'<br>Expenses '+esc(money(m.expense))+'<br><b>Net '+esc(money(m.net))+'</b></span></div>').join('') + '</div><div class="panel"><div class="section">Debt position snapshot</div><div class="muted">Latest recorded balances; historical debt movement is not available in this report</div>' + (debtRows.length ? debtRows.map(d=>'<div class="line-row"><span class="line-name">'+esc(d.name||'Debt')+' · EMI '+esc(money(d.emi))+'</span><b>'+esc(money(d.balance))+'</b></div>').join('')+'<div class="line-row" style="font-weight:800"><span>Total outstanding · monthly EMI</span><b>'+esc(money(totalDebt))+' · '+esc(money(totalEmi))+'</b></div>' : '<p class="empty">No outstanding debt balances were included in the latest snapshot.</p>') + '</div>' : '') +
-    '<div class="panel"><div class="section">Category-wise completion</div><div class="muted">Monthly target progress as of ' + esc(range.end) + ' · spending categories show budget used; savings categories show target funded</div>' + budgetHtml + '</div>' +
-    transactionDetailsHtml +
-    '<div class="panel"><div class="section good">What went well</div>' + bulletList(wins) + '</div>' +
-    '<div class="panel"><div class="section amber">What needs a look</div>' + bulletList(review) + '</div>' +
-    '<div class="panel"><div class="section">What should change</div>' + bulletList(changes) + '</div>' +
-    historyNote + '<div class="small" style="text-align:center;padding:7px 5px 12px">Transfers are excluded from income and expense totals. Category progress is measured against saved monthly targets. Account balances are current snapshot balances, not historical period-end balances. FinTrack is a tracking aid, not regulated financial advice.</div>' +
+    'body{margin:0;background:#eef2f7;color:#172033;font-family:Arial,Helvetica,sans-serif}.wrap{max-width:620px;margin:auto;padding:10px}.hero{background:#111827;color:#fff;border-radius:16px;padding:18px;margin-bottom:10px}.eyebrow{font-size:10px;letter-spacing:1.4px;color:#c4b5fd;font-weight:800}.title{font-size:17px;font-weight:800;margin-top:6px}.sub{font-size:10px;color:#cbd5e1;margin-top:5px}.panel{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:13px;margin-bottom:10px}.section{font-size:14px;font-weight:800;margin:0 0 4px}.muted,.small{font-size:10px;color:#64748b;line-height:1.5}.fresh{font-size:10px;color:#64748b;margin-bottom:9px}.notice{padding:9px;background:#fff7ed;border:1px solid #fed7aa;border-radius:9px;color:#9a3412;font-size:11px;margin-bottom:9px}.metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}.metric{min-width:0;padding:11px;border:1px solid #e2e8f0;border-radius:11px;background:#f8fafc}.metric-label{font-size:10px;color:#64748b}.metric-value{font-size:15px;font-weight:800;margin-top:5px;overflow-wrap:anywhere}.green{color:#047857}.red{color:#b91c1c}.amber{color:#b45309}.metric-compare{font-size:10px;color:#64748b;margin-top:5px;line-height:1.35}.line-row{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid #edf0f4;font-size:12px}.line-row:last-child{border:0}.line-name{min-width:0;overflow-wrap:anywhere}.line-row b{white-space:nowrap;font-size:12px}.budget-row{padding:9px 0;border-bottom:1px solid #edf0f4}.budget-row:last-child{border:0}.budget-head,.budget-foot{display:flex;justify-content:space-between;gap:8px;font-size:11px}.budget-head b{white-space:nowrap}.budget-foot{font-size:9px;color:#64748b;margin-top:5px}.bar{height:6px;background:#e9edf3;border-radius:20px;overflow:hidden;margin-top:6px}.bar span{display:block;height:100%;border-radius:20px}.bar-green{background:#10b981}.bar-amber{background:#f59e0b}.bar-red{background:#ef4444}.account-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:9px}.account-card{min-width:0;border:1px solid #e2e8f0;border-radius:10px;padding:9px;background:#fbfdff}.account-top{display:flex;align-items:center;gap:6px;min-width:0}.account-icon,.category-icon{display:inline-flex;align-items:center;justify-content:center;width:25px;height:25px;border-radius:8px;font-size:14px;flex:0 0 25px}.account-name{font-size:10px;font-weight:700;color:#334155;overflow-wrap:anywhere}.account-value{font-size:12px;font-weight:800;color:#172033;margin-top:8px;overflow-wrap:anywhere}.account-total{display:flex;justify-content:space-between;gap:8px;border-top:1px solid #cbd5e1;margin-top:8px;padding-top:9px;font-size:11px;font-weight:800}.budget-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:9px}.budget-card{min-width:0;border:1px solid #e2e8f0;border-radius:10px;padding:10px;background:#fff}.budget-card-head{display:flex;align-items:center;gap:6px;min-width:0}.budget-category{font-size:11px;font-weight:700;color:#334155;flex:1;min-width:0;overflow-wrap:anywhere}.budget-percent{font-size:12px;white-space:nowrap}.budget-amounts{display:flex;align-items:baseline;gap:4px;flex-wrap:wrap;margin-top:8px;font-size:11px}.budget-amounts span{font-size:9px;color:#64748b}.budget-status{font-size:9px;font-weight:700;margin-top:6px}.slate{color:#64748b}.bar{height:5px;background:#e9edf3;border-radius:20px;overflow:hidden;margin-top:7px}.bar span{display:block;height:100%;border-radius:20px}.bullets{padding-left:17px;margin:7px 0 0}.bullets li{font-size:11px;line-height:1.5;margin:0 0 6px}.empty{font-size:11px;color:#64748b}.warning{color:#b45309}@media(max-width:420px){.account-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.budget-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:320px){.account-grid,.budget-grid,.metrics{grid-template-columns:1fr}.wrap{padding:7px}.panel{padding:11px}.metric-value{font-size:14px}}</style></head><body><div class="wrap">' +
+    '<div class="hero"><div class="eyebrow">FINTRACK · FINANCIAL BRIEF</div><div class="title">' + esc(title) + '</div><div class="sub">' + esc(rangeText) + '</div><div class="sub">Compared with ' + esc(previousRange.start + ' to ' + previousRange.end) + '</div></div>' +
+    // The alert is part of the primary email body and is deliberately the first
+    // content block after the masthead. Do not append it later as an overlay.
+    '<!-- FINTRACK_EXECUTIVE_ALERT_START -->' + periodAlert + '<!-- FINTRACK_EXECUTIVE_ALERT_END -->' + freshness +
+    '<!-- FINTRACK_KPI_BODY_START -->' +
+    renderTransactionSummary_(summaryForEmail, period==='monthly'?summaryLabel:'Last 3 weeks · '+rangeText, money, esc,
+      periodBreakdown_(snapshot, period==='monthly'?dateKey_(new Date(parseDateKey_(range.end).getFullYear(),parseDateKey_(range.end).getMonth()-2,1)):range.start, range.end, period==='monthly'?'monthly':'weekly', money)) +
+    '<div class="panel" style="background:#f0fdfa;border-color:#99f6e4"><div class="section">🏦 Account balances</div><div class="muted">Consolidated current balance, followed by every account</div>' + accountHtml + '</div>' +
+    '<div class="panel" style="background:#fffdf5;border-color:#fde68a"><div class="section">🎯 Planned budget vs current status · all categories</div><div class="muted">Monthly targets compared with month-to-date recorded spending</div>' + budgetHtml + '</div>' +
+    deepDiveHtml +
+    renderKeyTakeaways_([current.net<0?'Expenses exceeded income by '+money(Math.abs(current.net))+' during this report window.':'Income exceeded expenses by '+money(current.net)+' during this report window.', review.join(' '), changes.join(' '), 'Largest spending categories: '+topExpenseCategories.map(x=>x[0]+' '+money(x[1])).join(', ')+'.'],esc) +
+        historyNote + '<div class="small" style="text-align:center;padding:7px 5px 12px">Transfers are excluded from income and expense totals. Category progress is measured against saved monthly targets. Account balances are current snapshot balances, not historical period-end balances. FinTrack is a tracking aid, not regulated financial advice. </div>' +
     '</div></body></html>';
 
+  // Validate explicit structural markers, not fragile CSS/heading text. The previous
+  // guard searched for an obsolete "Cash flow" fragment that does not match this
+  // renderer's styled "💹 Cash-flow KPIs" heading, causing valid periodic reports to fail.
+  const alertStart = html.indexOf('<!-- FINTRACK_EXECUTIVE_ALERT_START -->');
+  const alertEnd = html.indexOf('<!-- FINTRACK_EXECUTIVE_ALERT_END -->');
+  const kpiStart = html.indexOf('<!-- FINTRACK_KPI_BODY_START -->');
+  if (!periodAlert || alertStart < 0 || alertEnd < 0 || kpiStart < 0 ||
+      alertStart >= alertEnd || alertEnd >= kpiStart ||
+      html.indexOf('FINTRACK_EXECUTIVE_ALERT_START') < 0) {
+    throw new Error('Alert-first template validation failed: explicit alert/KPI markers are missing or out of order.');
+  }
+
+  const dashboardBudgets = categoryRows.map(c=>({category:c.category,actual:c.actual,target:c.target,planned:c.planned,required:c.required,positive:c.positive}));
+  const dashboardRows = periodBreakdown_(snapshot, period==='monthly'?dateKey_(new Date(parseDateKey_(range.end).getFullYear(),parseDateKey_(range.end).getMonth()-2,1)):range.start, range.end, period==='monthly'?'monthly':'weekly', money);
+  const dashboardTakeaways = dailyKeyTakeaways_(current,dashboardBudgets);
+  const dashboardImages = buildDashboardImages_({title:title,rangeLabel:rangeText,summary:current,previous:previous,rows:dashboardRows,accounts:accountRows,budgets:dashboardBudgets,deepDive:current,takeaways:dashboardTakeaways,money:money,currency:currencySymbol_(snapshot.currency)});
   recipients.forEach(recipient => MailApp.sendEmail({
     to: recipient, subject: 'FinTrack ' + title + ' — ' + range.start + ' to ' + range.end,
-    htmlBody: html,
-    body: title + '. Period ' + rangeText + '. Income ' + money(current.income) + ', expenses ' + money(current.expense) + ', net cash flow ' + money(current.net) + '. Comparison period ' + previousRange.start + ' to ' + previousRange.end + '.'
+    htmlBody: dashboardImagesHtml_(dashboardImages),
+    inlineImages: dashboardImages.inlineImages,
+    body: title + '. Period ' + rangeText + '. Income ' + money(current.income) + ', expenses ' + money(current.expense) + ', net cash flow ' + money(current.net) + '. This email contains an inline dashboard image.'
   }));
   Logger.log(period + ' compact report sent to ' + recipients.length + ' recipient(s). Period=' + rangeText + '; comparison=' + previousRange.start + ' to ' + previousRange.end + '; snapshotAgeHours=' + ageHours.toFixed(1));
 }
 
-function renderTransactionDetails_(snapshot, range, money) {
-  const rows = (snapshot.historyRecords || [])
-    .filter(r => r && r.date >= range.start && r.date <= range.end && (r.kind === 'expense' || r.kind === 'income'))
-    .slice(-40).reverse();
-  if (!rows.length) return '<div class="panel"><div class="section">Transaction details</div><p class="empty">No income or expense transactions were recorded in this reporting period.</p></div>';
-  const content = rows.map(r => {
-    const category = String(r.category || 'Uncategorised');
-    const subcategory = String(r.subcategory ?? r.subCategory ?? r.sub_category ?? r.expenseSubcategory ?? r.expense_subcategory ?? '').trim();
-    const note = String(r.note ?? r.description ?? r.notes ?? r.comment ?? r.comments ?? '').trim();
-    const detail = 'Category: ' + category + ' · Subcategory: ' + (subcategory || 'Not saved on this transaction') + (note ? ' · Note: ' + note : '');
-    const type = r.kind === 'income' ? 'Income' : 'Expense';
-    return '<div class="line-row"><span class="line-name"><b>' + html_(r.date) + ' · ' + html_(type) + '</b><br><span class="muted">' + html_(detail) + '</span></span><b>' + html_(money(r.amount)) + '</b></div>';
-  }).join('');
-  return '<div class="panel"><div class="section">Transaction details</div><div class="muted">Latest ' + rows.length + ' records in this reporting period · category, subcategory and saved note</div>' + content + '</div>';
-}
-
-function getReportRange_(period, now, timeZone) {
-  const tz = timeZone || Session.getScriptTimeZone();
-  const today = Utilities.formatDate(now, tz, 'yyyy-MM-dd');
-  const shift = (key, days) => { const a=key.split('-').map(Number),d=new Date(Date.UTC(a[0],a[1]-1,a[2]+12)); d.setUTCDate(d.getUTCDate()+days); return d.toISOString().slice(0,10); };
-  const monthShift = (key, months) => { const a=key.split('-').map(Number); return new Date(Date.UTC(a[0],a[1]-1+months,1,12)).toISOString().slice(0,7); };
-  const p=today.split('-').map(Number),weekday=new Date(Date.UTC(p[0],p[1]-1,p[2]+12)).getUTCDay();
-  if(period==='weekly'){const monday=shift(today,-((weekday+6)%7)),end=shift(monday,-1),start=shift(end,-6);return {start,end,monthKey:end.slice(0,7)};}
-  if(period==='biweekly'){const start=today.slice(0,7)+'-01',end=today.slice(0,7)+'-14';return {start,end,monthKey:start.slice(0,7)};}
-  const previousMonth=monthShift(today,-1),start=previousMonth+'-01',lastDay=new Date(Date.UTC(Number(previousMonth.slice(0,4)),Number(previousMonth.slice(5,7)),0,12)).getUTCDate(),end=previousMonth+'-'+String(lastDay).padStart(2,'0');
-  return {start,end,monthKey:previousMonth};
+function getReportRange_(period, now) {
+  const y = now.getFullYear(), m = now.getMonth();
+  const end = new Date(y,m,now.getDate()); end.setHours(0,0,0,0);
+  if (period === 'weekly' || period === 'biweekly') {
+    const start = new Date(end); start.setDate(start.getDate()-20);
+    return { start:dateKey_(start), end:dateKey_(end), monthKey:dateKey_(end).slice(0,7) };
+  }
+  const start = new Date(y,m,1);
+  return { start:dateKey_(start), end:dateKey_(end), monthKey:dateKey_(start).slice(0,7) };
 }
 
 function getPreviousReportRange_(period, current) {
-  const shift=(key,days)=>{const a=key.split('-').map(Number),d=new Date(Date.UTC(a[0],a[1]-1,a[2]+12));d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10);};
-  const monthShift=(key,months)=>{const a=key.split('-').map(Number);return new Date(Date.UTC(a[0],a[1]-1+months,1,12)).toISOString().slice(0,7);};
-  if(period==='biweekly'){const m=monthShift(current.start,-1);return {start:m+'-01',end:m+'-14'};}
-  if(period==='monthly'){const m=monthShift(current.start,-1),last=new Date(Date.UTC(Number(m.slice(0,4)),Number(m.slice(5,7)),0,12)).getUTCDate();return {start:m+'-01',end:m+'-'+String(last).padStart(2,'0')};}
-  const end=shift(current.start,-1);return {start:shift(end,-6),end};
+  const start = parseDateKey_(current.start);
+  if (period === 'weekly' || period === 'biweekly') {
+    const prevEnd = new Date(start); prevEnd.setDate(prevEnd.getDate()-1);
+    const prevStart = new Date(prevEnd); prevStart.setDate(prevStart.getDate()-20);
+    return { start:dateKey_(prevStart), end:dateKey_(prevEnd) };
+  }
+  if (period === 'monthly') {
+    const prevStart = new Date(start.getFullYear(), start.getMonth()-3, 1);
+    const prevEnd = new Date(start); prevEnd.setDate(prevEnd.getDate()-1);
+    return { start:dateKey_(prevStart), end:dateKey_(prevEnd) };
+  }
+  const end = parseDateKey_(current.end);
+  const days = Math.round((end - start) / 86400000) + 1;
+  const prevEnd = new Date(start); prevEnd.setDate(prevEnd.getDate() - 1);
+  const prevStart = new Date(prevEnd); prevStart.setDate(prevStart.getDate() - days + 1);
+  return { start: dateKey_(prevStart), end: dateKey_(prevEnd) };
 }
 
-function summarizePeriod_(snapshot, start, end) {
-  const rows = (snapshot.historyRecords || []).filter(r => r.date >= start && r.date <= end);
-  const out = { income:0, expense:0, net:0, count:rows.length, categories:{}, categoryIncome:{} };
-  rows.forEach(r => {
-    const amount = Math.max(0, Number(r.amount) || 0), cat = String(r.category || 'Uncategorised');
-    if (r.kind === 'income') { out.income += amount; out.categoryIncome[cat] = (out.categoryIncome[cat] || 0) + amount; }
-    else if (r.kind === 'expense') { out.expense += amount; out.categories[cat] = (out.categories[cat] || 0) + amount; }
-  });
-  out.net = out.income - out.expense;
-  return out;
+function renderTopCategoryDeepDive_(current, previous, money, esc) {
+  const top = Object.entries((current && current.categories) || {}).filter(x=>Number(x[1])>0).sort((a,b)=>b[1]-a[1]).slice(0,3);
+  if (!top.length) return '<div class="panel"><div class="section">🔎 Deep dive · top spending categories</div><div class="empty">No expense transactions are available for this reporting period.</div></div>';
+  const palette=['#2563eb','#ea580c','#7c3aed'];
+  const cards=top.map((entry,index)=>{
+    const category=entry[0], amount=Number(entry[1])||0, key=String(category).trim().toLowerCase();
+    const subs=Object.entries(((current||{}).subcategories||{})[key]||{}).sort((a,b)=>b[1]-a[1]).slice(0,3);
+    const priorAmount=Number((((previous||{}).categories)||{})[category])||0;
+    const delta=priorAmount>0?((amount-priorAmount)/priorAmount*100):null;
+    const subRows=subs.length?subs.map((sub,i)=>{
+      const share=amount>0?sub[1]/amount*100:0;
+      const subPrior=Number((((previous||{}).subcategories||{})[key]||{})[sub[0]])||0;
+      const trend=subPrior>0?' · '+(sub[1]>=subPrior?'↑ ':'↓ ')+Math.abs((sub[1]-subPrior)/subPrior*100).toFixed(0)+'% vs prior': '';
+      return '<tr><td style="padding:6px 4px;border-bottom:1px solid #edf2f7;font-size:11px;color:#334155">'+esc(sub[0])+'</td><td align="right" style="padding:6px 4px;border-bottom:1px solid #edf2f7;font-size:11px;font-weight:700;color:#172033;white-space:nowrap">'+esc(money(sub[1]))+'</td><td align="right" style="padding:6px 4px;border-bottom:1px solid #edf2f7;font-size:10px;color:#64748b;white-space:nowrap">'+share.toFixed(0)+'%</td></tr>';
+    }).join(''):'<tr><td colspan="3" style="padding:8px 4px;font-size:10px;color:#64748b">Subcategory detail is not included in the published transaction records.</td></tr>';
+    const comment=subs.length?'Top recorded driver: '+esc(subs[0][0])+' accounts for '+(amount>0?(subs[0][1]/amount*100).toFixed(0):'0')+'% of this category.': 'Add subcategory values to transaction exports to identify the specific drivers.';
+    const trend=delta===null?'':(delta>0?' ↑ '+delta.toFixed(0)+'% vs prior':' ↓ '+Math.abs(delta).toFixed(0)+'% vs prior');
+    return '<td width="33.33%" valign="top" style="padding:4px;width:33.33%"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid #e2e8f0;border-radius:10px;background:#fff"><tr><td style="padding:9px"><div style="font-size:12px;font-weight:800;color:'+palette[index]+'">'+esc(category)+'</div><div style="font-size:15px;font-weight:800;color:#172033;margin-top:4px">'+esc(money(amount))+'</div><div style="font-size:9px;color:#64748b;margin:3px 0 7px">'+(current.expense>0?(amount/current.expense*100).toFixed(0)+'% of period spend':'')+esc(trend)+'</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><th align="left" style="font-size:9px;color:#64748b;font-weight:700;padding:4px">Subcategory</th><th align="right" style="font-size:9px;color:#64748b;font-weight:700;padding:4px">Amount</th><th align="right" style="font-size:9px;color:#64748b;font-weight:700;padding:4px">Share</th></tr>'+subRows+'</table><div style="font-size:10px;line-height:1.4;color:#475569;margin-top:7px">💡 '+comment+'</div></td></tr></table></td>';
+  }).join('');
+  const emptyCells=top.length<3?Array(3-top.length).fill('<td width="33.33%" style="padding:4px"></td>').join(''):'';
+  return '<div class="panel" style="background:#f5f3ff;border-color:#ddd6fe"><div class="section">🔎 Deep dive · top 3 spending categories</div><div class="muted">Largest categories in this period, with the top recorded subcategories, spend share and period comparison where available.</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;table-layout:fixed;border-collapse:collapse;margin-top:7px"><tr>'+cards+emptyCells+'</tr></table></div>';
 }
 
-function analyzeBudgets_(budgets, actuals) {
-  const actualMap = actuals || {};
-  return (budgets || []).map(b => {
-    const key = String(b.category || '').trim().toLowerCase();
-    const actual = Object.entries(actualMap).reduce((sum, entry) =>
-      sum + (String(entry[0] || '').trim().toLowerCase() === key ? Number(entry[1]) || 0 : 0), 0);
-    const planned = Number(b.planned || 0), required = Number(b.required || 0);
-    const nature = String(b.nature || 'essential').toLowerCase();
-    const isPositiveTarget = ['positive','saving','savings','goal'].indexOf(nature) >= 0;
-    return { category:b.category, actual, planned, required, nature, isPositiveTarget,
-      overPlanned:!isPositiveTarget && planned > 0 ? Math.max(0, actual - planned) : 0,
-      remaining:planned > 0 ? Math.max(0, planned - actual) : 0 };
-  });
+function dashboardImagesHtml_(images) {
+  const intro = html_(images.textSummary || 'FinTrack financial dashboard');
+  const key = images.keys && images.keys[0];
+  const imgTag = key
+    ? '<div style="margin:0 auto;max-width:720px;border:1px solid #d6cfc2;border-radius:12px;overflow:hidden;background:#faf7f2"><img src="cid:' + key + '" alt="FinTrack financial dashboard" width="720" style="display:block;width:100%;max-width:720px;height:auto;border:0"></div>'
+    : '';
+  return '<!doctype html><html><body style="margin:0;padding:12px;background:#f5f0e8;font-family:Arial,Helvetica,sans-serif"><div style="max-width:720px;margin:0 auto 10px;color:#292524;font-size:13px;line-height:1.5">' + intro + '</div>' + imgTag + '</body></html>';
 }
-
-function buildPeriodNarrative_(period, current, previous, changePct, budgets, snapshot, money, rangeText) {
-  const sortedCats = Object.entries(current.categories).sort((a,b) => b[1]-a[1]);
-  const top = sortedCats.slice(0,3);
-  const over = budgets.filter(x => !x.isPositiveTarget && x.overPlanned > 0).sort((a,b) => b.overPlanned-a.overPlanned);
-  const within = budgets.filter(x => !x.isPositiveTarget && x.planned > 0 && x.actual <= x.planned).sort((a,b) => (b.planned-b.actual)-(a.planned-a.actual));
-  const goalsMet = budgets.filter(x => x.isPositiveTarget && x.planned > 0 && x.actual >= x.planned);
-  const goalsBehind = budgets.filter(x => x.isPositiveTarget && x.planned > 0 && x.actual < x.planned);
-  const good = [], pressure = [], actions = [];
-
-  if (current.net > 0) good.push('Recorded income exceeded recorded expenses by ' + money(current.net) + '.');
-  else if (current.net < 0) pressure.push('Recorded expenses exceeded recorded income by ' + money(Math.abs(current.net)) + '. Review whether this was a planned one-off or a recurring gap.');
-  if (changePct != null && changePct < -1) good.push('Spending was ' + Math.abs(changePct).toFixed(1) + '% lower than the comparison period.');
-  else if (changePct != null && changePct > 1) pressure.push('Spending was ' + changePct.toFixed(1) + '% higher than the comparison period. The increase is a signal to investigate, not proof of overspending.');
-  if (within.length) good.push('Spending categories within their planned limits include ' + within.slice(0,3).map(x=>x.category).join(', ') + '.');
-  if (goalsMet.length) good.push('Recorded savings / positive-target contributions have reached plan for ' + goalsMet.slice(0,3).map(x=>x.category).join(', ') + '.');
-  if (over.length) over.forEach(x=>pressure.push(x.category + ' is ' + money(x.overPlanned) + ' above its saved planned amount.'));
-  if (goalsBehind.length) pressure.push('Savings / positive-target contributions are currently below their planned level in ' + goalsBehind.slice(0,3).map(x=>x.category).join(', ') + '. Check the remaining time in the period before changing the target.');
-  if (!good.length) good.push('There is not enough comparative evidence to call out a clear win yet. Keep recording consistently so the next review can identify a reliable pattern.');
-  if (!pressure.length) pressure.push('No saved spending-budget overrun, savings-target shortfall or negative period cash flow was identified in the available records.');
-
-  if (over.length) actions.push('Review ' + over[0].category + ' first. Check whether the excess is one-off, essential or avoidable before changing the budget.');
-  if (goalsBehind.length) actions.push('Check whether the planned contribution to ' + goalsBehind[0].category + ' is still achievable after essential bills and cash reserves are protected.');
-  if (current.net < 0) actions.push('Protect upcoming essential payments and avoid adding new discretionary commitments until the cash-flow gap is understood.');
-  if (current.net > 0) actions.push('Decide how much of the ' + money(current.net) + ' positive net flow can be allocated to emergency savings, debt reduction or a named goal after upcoming bills are reserved.');
-  if (top.length) actions.push('Keep visibility on the largest expense categories: ' + top.map(x=>x[0] + ' (' + money(x[1]) + ')').join(', ') + '. These are focus areas, not automatically problems.');
-  if (!actions.length) actions.push('Keep the current plan, verify upcoming recurring payments and review again after the next complete reporting period.');
-
-  if (period === 'weekly') {
-    actions.unshift('For next week, set one practical spending guardrail for the largest controllable category and review it mid-week.');
-  } else if (period === 'biweekly') {
-    actions.unshift('For days 15 to month-end, compare remaining planned amounts with essential bills still due. Do not treat an unspent essential allowance as spare cash.');
-  } else {
-    actions.unshift('For the coming month, carry forward the categories that stayed within plan and adjust only the categories where the evidence shows a repeated mismatch.');
+function dailyKeyTakeaways_(summary,budgets) {
+  const out=[];
+  if(summary.net<0) out.push('Expenses exceed income by '+summary.net.toLocaleString('en-IN',{maximumFractionDigits:0})+'. Protect essential bills and pause avoidable spending.');
+  else out.push('Income exceeds expenses by '+summary.net.toLocaleString('en-IN',{maximumFractionDigits:0})+'. Reserve upcoming essentials before assigning the surplus.');
+  const over=(budgets||[]).filter(b=>!b.positive&&b.target>0&&b.actual>b.target).sort((a,b)=>(b.actual-b.target)-(a.actual-a.target));
+  if(over.length) out.push(over.slice(0,2).map(b=>b.category+' is '+Math.round(b.actual/b.target*100)+'% of plan; review the transactions and stop avoidable excess.').join(' '));
+  else out.push('No saved budget category is over target in the available data.');
+  return out.slice(0,4);
+}
+function buildDashboardImages_(model) {
+  if (typeof SlidesApp==='undefined' || typeof UrlFetchApp==='undefined' || typeof DriveApp==='undefined') {
+    throw new Error('Inline PNG dashboard requires Google Slides, Drive, and UrlFetchApp services. Authorize the requested scopes before sending.');
+  }
+  const templateId = String(typeof FT_DASHBOARD_TEMPLATE_ID !== 'undefined' ? FT_DASHBOARD_TEMPLATE_ID : '').trim();
+  if (!templateId || templateId === 'INSERT_SLIDES_TEMPLATE_ID_HERE') {
+    throw new Error('Set FT_DASHBOARD_TEMPLATE_ID to your Google Slides template presentation ID before sending.');
   }
 
-  const list = arr => '<ul style="padding-left:19px;margin:7px 0">' + arr.map(x=>'<li class="item">'+html_(x)+'</li>').join('') + '</ul>';
-  const storyTitle = period === 'weekly' ? 'How the week unfolded' : period === 'biweekly' ? 'Your first-half story' : 'What the month tells us';
-  const story = '<div class="panel"><div class="section">' + html_(storyTitle) + '</div><p class="muted">Across ' + html_(rangeText) + ', FinTrack recorded ' + html_(money(current.income)) + ' in income and ' + html_(money(current.expense)) + ' in expenses. The resulting net cash flow was ' + html_(money(current.net)) + '. ' + (changePct == null ? 'There is not yet a complete comparison baseline.' : 'Compared with the preceding equivalent period, spending was ' + html_(Math.abs(changePct).toFixed(1) + '% ' + (changePct > 1 ? 'higher' : changePct < -1 ? 'lower' : 'broadly unchanged')) + '.') + '</p></div>';
-  const working = '<div class="panel"><div class="section good">What worked</div>' + list(good) + '</div>';
-  const pressureHtml = '<div class="panel"><div class="section warn">What did not go as planned</div>' + list(pressure) + '</div>';
-  const actionsHtml = '<div class="panel"><div class="section">Where to focus next</div>' + list(actions) + '</div>';
-  return { story, working, pressure:pressureHtml, actions:actionsHtml };
-}
+  const money=model.money||function(v){return String(v||0);};
+  const moneyText=n=>money(Number(n)||0);
+  const trimText=(str,max)=>{const s=String(str==null?'':str).trim();return s.length>max?s.slice(0,max-1)+'…':s;};
+  const shortNum=v=>{
+    const n=Math.abs(Number(v)||0);
+    if(n>=1000000) return (n/1000000).toFixed(1)+'M';
+    if(n>=1000) return (n/1000).toFixed(n>=10000?0:1)+'k';
+    return String(Math.round(n));
+  };
+  const shortLabel=lbl=>{
+    const s=String(lbl||'').trim();
+    if(/^\d{4}-\d{2}-\d{2}$/.test(s)) return s.slice(5,10);
+    if(/^\d{4}-\d{2}$/.test(s)) return s.slice(2);
+    const rangeMatch=s.match(/^(\d{4}-\d{2}-\d{2})\s*[–-]/);
+    if(rangeMatch) return rangeMatch[1].slice(5,10);
+    return trimText(s,8);
+  };
 
-function renderDebtContext_(snapshot, money) {
-  const debts = (snapshot.debtPosition || []).filter(d => Number(d.balance) > 0);
-  if (!debts.length) return '<p class="muted">No active debt balances were included in this snapshot.</p>';
-  return '<div class="muted">' + debts.slice(0,6).map(d =>
-    '<div class="item"><b>' + html_(d.name) + '</b> · outstanding ' + html_(money(d.balance)) +
-    (d.emi ? ' · EMI ' + html_(money(d.emi)) : '') +
-    (d.rate ? ' · rate ' + html_(Number(d.rate).toFixed(2)) + '%' : ' · interest rate not recorded') + '</div>'
-  ).join('') + '</div><p class="muted">The email summarises recorded balances; it does not assume that prepayment is optimal without checking liquidity, charges and loan terms.</p>';
-}
+  const copyFile = DriveApp.getFileById(templateId).makeCopy('FinTrack temporary email dashboard');
+  const presId = copyFile.getId();
+  const pres = SlidesApp.openById(presId);
+  const pageW = pres.getPageWidth();
+  const pageH = pres.getPageHeight();
+  const slide = pres.getSlides()[0];
+  slide.getPageElements().forEach(e=>e.remove());
+  slide.getBackground().setSolidFill('#f4efe6');
 
-function dateKey_(d) {
-  return Utilities.formatDate(d, Session.getScriptTimeZone(), 'yyyy-MM-dd');
-}
-function parseDateKey_(key) {
-  const p = String(key).split('-').map(Number);
-  return new Date(p[0], p[1]-1, p[2]);
-}
-
-function recreateDailyTrigger_(time) {
-  deleteDailyTriggers_();
-  const parts = time.split(':').map(Number);
-  const hour = Math.max(0, Math.min(23, parts[0]));
-  const minute = Math.max(0, Math.min(59, parts[1]));
-  ScriptApp.newTrigger(FT_TRIGGER_HANDLER)
-    .timeBased()
-    .everyDays(1)
-    .atHour(hour)
-    .nearMinute(minute)
-    .create();
-}
-
-function deleteDailyTriggers_() {
-  ScriptApp.getProjectTriggers().forEach(t => {
-    if (t.getHandlerFunction() === FT_TRIGGER_HANDLER) ScriptApp.deleteTrigger(t);
+  const accounts=(model.accounts||[]).slice().sort((a,b)=>(Number(b.balance)||0)-(Number(a.balance)||0));
+  const budgets=(model.budgets||[]).slice().sort((a,b)=>{
+    const ap=(Number(a.target)||0)>0?(Number(a.actual)||0)/Number(a.target):-1;
+    const bp=(Number(b.target)||0)>0?(Number(b.actual)||0)/Number(b.target):-1;
+    return bp-ap;
   });
-}
+  const summary=model.summary||{income:0,expense:0,net:0,count:0};
+  const previous=model.previous||null;
+  const trendRows=(model.rows||[]).slice(-5);
+  // Resolve deep-dive data from either the nested model or period summary.
+  // summarizePeriod_() returns these fields at the summary's top level.
+  const deepDive = model.deepDive || {};
+  const categoryData =
+    deepDive.categories ||
+    model.categories ||
+    (model.summary && model.summary.categories) ||
+    {};
 
-function validEmail_(email) {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email || ''));
-}
-function currencySymbol_(code) {
-  return ({ INR: '₹', USD: '$', EUR: '€', GBP: '£' })[String(code || 'INR').toUpperCase()] || String(code || '') + ' ';
-}
-function html_(value) {
-  return String(value == null ? '' : value).replace(/[&<>"']/g, c => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-  })[c]);
-}
-function metricCell_(label, value) {
-  return '<td style="width:25%;padding:12px;background:#f8fafc;border:1px solid #e2e8f0">' +
-    '<div style="font-size:11px;color:#64748b">' + html_(label) + '</div>' +
-    '<b style="display:block;font-size:17px;margin-top:6px">' + html_(value) + '</b></td>';
-}
-function json_(obj) {
-  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
-}
+  const subcategoryData =
+    deepDive.subcategories ||
+    model.subcategories ||
+    (model.summary && model.summary.subcategories) ||
+    {};
+
+  const subcategoryCommentData =
+    deepDive.subcategoryComments ||
+    model.subcategoryComments ||
+    (model.summary && model.summary.subcategoryComments) ||
+    {};
+
+  // Normalize category keys to avoid case and whitespace mismatches.
+  const normalizeCategoryKey = value =>
+    String(value == null ? '' : value).trim().toLowerCase().replace(/\s+/g, ' ');
+
+  // Find a category bucket without relying on exact key casing.
+  const findCategoryBucket = (source, category) => {
+    const target = normalizeCategoryKey(category);
+    const entry = Object.entries(source || {}).find(
+      ([key]) => normalizeCategoryKey(key) === target
+    );
+    return entry ? entry[1] : {};
