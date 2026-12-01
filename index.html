@@ -6665,6 +6665,7 @@ function ftEmailReportBuildSnapshot(){
  const key=d=>ftDateKeyInTimezone(d,reportTimezone);
  const dayOffset=(dateKey,n)=>{const p=String(dateKey).split('-').map(Number),d=new Date(Date.UTC(p[0],p[1]-1,p[2]+12));d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};
  const monthOffset=(dateKey,n)=>{const p=String(dateKey).split('-').map(Number),d=new Date(Date.UTC(p[0],p[1]-1+n,1,12));return d.toISOString().slice(0,7);};
+ const firstNonEmpty=(...values)=>{for(const value of values){if(value==null)continue;const text=String(value).trim();if(text)return text;}return '';};
  const records=(Array.isArray(expenseRecords)?expenseRecords:[]).filter(Boolean),type=r=>String(r.type||r.transactionType||'').trim().toLowerCase(),isExpense=r=>['expense','spent','outflow'].includes(type(r)),isIncome=r=>['income','inflow'].includes(type(r)),amount=r=>Math.max(0,Number(r.amount)||0),date=r=>String(r.date||r.transactionDate||'').slice(0,10),sum=arr=>arr.reduce((n,r)=>n+amount(r),0);
  const yesterdayKey=dayOffset(todayKey,-1),dayBeforeKey=dayOffset(todayKey,-2);
  const todayParts=todayKey.split('-').map(Number),todayUtc=new Date(Date.UTC(todayParts[0],todayParts[1]-1,todayParts[2]+12)),weekDay=todayUtc.getUTCDay(),mondayKey=dayOffset(todayKey,-((weekDay+6)%7)),weekStartKey=mondayKey;
@@ -6739,7 +6740,7 @@ function ftEmailReportBuildSnapshot(){
  // Transfers are deliberately excluded so period reports reconcile with FinTrack.
  const historyStart=dayOffset(todayKey,-365);
  const allHistory=records.filter(r=>(isExpense(r)||isIncome(r))&&date(r)>=historyStart&&date(r)<=todayKey)
-  .map(r=>({date:date(r),kind:isExpense(r)?'expense':'income',amount:amount(r),category:String(r.category||'Uncategorised').trim()||'Uncategorised',subcategory:String(r.subcategory??r.subCategory??r.sub_category??r.expenseSubcategory??r.expense_subcategory??r.subcategoryName??'').trim(),note:String(r.note??r.description??r.notes??r.comment??r.comments??'').trim()}))
+  .map(r=>({date:date(r),kind:isExpense(r)?'expense':'income',amount:amount(r),category:firstNonEmpty(r.category,'Uncategorised'),subcategory:firstNonEmpty(r.subcategory,r.subCategory,r.sub_category,r.expenseSubcategory,r.expense_subcategory,r.subcategoryName,r.subCategoryName,r.sub_category_name,r.subCategoryLabel),note:firstNonEmpty(r.note,r.description,r.notes,r.comment,r.comments,r.memo)}))
   .sort((a,b)=>a.date.localeCompare(b.date));
  const historyTruncated=allHistory.length>2500;
  const historyRecords=allHistory.slice(-2500);
