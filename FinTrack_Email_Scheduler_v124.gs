@@ -278,6 +278,17 @@ function periodBreakdown_(snapshot, start, end, period, money) {
   return rows;
 }
 
+function assertFinTrackTimezone_(snapshot) {
+  const projectTimezone = Session.getScriptTimeZone();
+  if (projectTimezone !== 'Asia/Kolkata') {
+    throw new Error('Email not sent: Apps Script project timezone is ' + projectTimezone + '. Set Project Settings > Time zone to Asia/Kolkata (GMT+05:30) so report periods and timestamps match FinTrack IST.');
+  }
+  const snapshotTimezone = String(snapshot && snapshot.reportTimezone || '');
+  if (snapshotTimezone && snapshotTimezone !== 'Asia/Kolkata') {
+    throw new Error('Email not sent: this snapshot uses ' + snapshotTimezone + ' but the report scheduler is configured for Asia/Kolkata. Select IST in FinTrack and publish a fresh snapshot.');
+  }
+}
+
 function sendDailyFinTrackEmail() {
   const props = PropertiesService.getScriptProperties();
   const config = JSON.parse(props.getProperty(FT_PROP_CONFIG) || '{}');
@@ -314,6 +325,7 @@ function sendDailyFinTrackEmail() {
   } catch (historyLoadErr) {
     Logger.log('Daily report: multi-frequency history unavailable; using the legacy snapshot only. ' + String(historyLoadErr && historyLoadErr.message || historyLoadErr));
   }
+  assertFinTrackTimezone_(snapshot);
   const recipients = [...new Set(config.recipients.map(x => String(x).trim().toLowerCase()).filter(validEmail_))];
   if (!recipients.length) throw new Error('No valid recipients configured.');
   const remaining = MailApp.getRemainingDailyQuota();
@@ -786,6 +798,7 @@ function sendFinTrackPeriodEmail_(period) {
 
   const loaded = loadMultiSnapshot_();
   const snapshot = loaded.snapshot;
+  assertFinTrackTimezone_(snapshot);
   const generated = new Date(snapshot.generatedAt || 0);
   const ageHours = generated.getTime() ? (Date.now() - generated.getTime()) / 3600000 : Infinity;
   const staleHours = period === 'weekly' ? 72 : 96;
