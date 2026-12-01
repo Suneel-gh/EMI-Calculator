@@ -6912,8 +6912,14 @@ async function ftEmailReportSaveSettings(event){
  try{
   if(endpoint&&secret) await ftEmailReportSaveSchedulePreferences(endpoint,secret,schedules);
   ftEmailReportSaveLocal({schedules,endpoint,secret,lastPublished:previous.lastPublished});
-  ftOpenEmailReportSettings(false,endpoint&&secret?'Email schedules saved and confirmed by Apps Script.':'Email preferences saved on this device.');
+  // Preserve the previous save-time snapshot refresh as a best-effort follow-up.
+  // A snapshot failure must never roll back or block confirmed schedule preferences.
+  let snapshotPublished=true;
+  if(endpoint&&secret) snapshotPublished=await ftEmailReportPublishSnapshot();
+  const snapshotNotice=!snapshotPublished?' Schedule preferences are saved, but the latest financial snapshot still needs attention: '+String(window.__ftEmailReportLastPublishError||'No server acknowledgement was received.'):'';
+  ftOpenEmailReportSettings(false,(endpoint&&secret?'Email schedules saved and confirmed by Apps Script.':'Email preferences saved on this device.')+snapshotNotice);
   notify('Financial email schedules saved.');
+  if(!snapshotPublished)notify('Schedule preferences are saved. Snapshot refresh needs attention: '+String(window.__ftEmailReportLastPublishError||'No server acknowledgement was received.'));
  }catch(err){
   const reason=String(err&&err.message||err||'Unknown schedule submission error');
   window.__ftEmailReportLastPublishError=reason;
