@@ -6900,17 +6900,19 @@ async function ftEmailReportSaveSettings(event){
  if(endpoint&&!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec$/.test(endpoint)){alert('Enter the deployed Google Apps Script Web App URL ending in /exec.');return;}
  const cfg=ftEmailReportSaveLocal({schedules,endpoint,secret,lastPublished:ftEmailReportLoad().lastPublished});
  if(button){button.disabled=true;button.textContent='Saving…';button.classList.add('opacity-60');}
- if(status)status.textContent='Saving independent recipient lists and submitting all enabled schedules to Google Apps Script…';
+ if(status)status.textContent='Saving recipient lists and submitting schedule configuration to Google Apps Script…';
+ window.__ftEmailReportLastPublishError='';
  let submitted=false;
  if(cfg.endpoint&&cfg.secret)submitted=await ftEmailReportPublishSnapshot();
  else if(!anyEnabled)submitted=true;
  if(submitted){
-  ftOpenEmailReportSettings(false,'Email schedules saved locally and submitted to Apps Script. Check Apps Script Executions to verify server acceptance.');
+  ftOpenEmailReportSettings(false,'Email schedules saved locally and confirmed by Apps Script.');
   notify('Financial email schedules saved.');
  }else{
+  const reason=String(window.__ftEmailReportLastPublishError||'No server acknowledgement was received.');
   if(button){button.disabled=false;button.textContent='Save email schedules';button.classList.remove('opacity-60');}
-  if(status)status.textContent='Preferences are saved locally, but schedule submission needs attention. Check the Web App URL, private key and internet connection.';
-  notify('Email preferences saved locally; scheduler update needs attention.');
+  if(status)status.textContent='Your URL, setup key and schedule preferences are saved on this device, but Apps Script did not confirm the update. Details: '+reason;
+  notify('Local preferences saved; Apps Script update failed: '+reason);
  }
 }
 
