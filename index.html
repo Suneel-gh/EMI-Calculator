@@ -6608,6 +6608,12 @@ function ftRenderTimezoneSetting(){
 }
 
 const FT_EMAIL_REPORT_KEY='fintrack_daily_email_report_v1';
+function ftEmailNormalizeSetupKey(value){
+ return String(value||'').trim()
+  .replace(/^FINTRACK_PRIVATE_KEY\s*=\s*/i,'')
+  .replace(/^["']|["']$/g,'')
+  .trim();
+}
 function ftEmailParseRecipients(value){
  const parts=Array.isArray(value)?value:String(value||'').split(',');
  return [...new Set(parts.map(x=>String(x).trim().toLowerCase()).filter(Boolean))];
@@ -6631,7 +6637,7 @@ function ftEmailReportLoad(){
    delete schedules[k].slots;
    delete schedules[k].recipientText;
   });
-  return {...raw,schedules};
+  return {...raw,secret:ftEmailNormalizeSetupKey(raw.secret),schedules};
  }catch(_){
   return {enabled:false,recipients:[],time:'08:00',schedules:{
    daily:{enabled:false,recipients:[],time:'08:00'},
@@ -6653,7 +6659,7 @@ function ftEmailReportSaveLocal(cfg){
   recipients:daily.recipients,
   time:daily.time,
   endpoint:String(cfg.endpoint||'').trim(),
-  secret:String(cfg.secret||'').trim(),
+  secret:ftEmailNormalizeSetupKey(cfg.secret),
   lastPublished:cfg.lastPublished||'',
   schedules:safeSchedules
  };
@@ -6904,7 +6910,7 @@ async function ftEmailReportSaveSettings(event){
  }
  const anyEnabled=ids.some(k=>schedules[k].enabled);
  const endpoint=document.getElementById('ftEmailEndpoint')?.value.trim()||'';
- const secret=document.getElementById('ftEmailSecret')?.value.trim()||'';
+ const secret=ftEmailNormalizeSetupKey(document.getElementById('ftEmailSecret')?.value||'');
  if(anyEnabled&&(!endpoint||!secret)){alert('To enable scheduled emails, enter the Apps Script Web App URL and existing private setup key.');return;}
  if((endpoint&&!secret)||(!endpoint&&secret)){alert('Enter both the deployed Web App URL and its matching private setup key, or clear both.');return;}
  if(endpoint&&!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec$/.test(endpoint)){alert('Enter the deployed Google Apps Script Web App URL ending in /exec.');return;}
