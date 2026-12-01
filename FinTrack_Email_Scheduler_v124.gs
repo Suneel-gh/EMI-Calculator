@@ -998,3 +998,657 @@ function buildDashboardImages_(model) {
       ([key]) => normalizeCategoryKey(key) === target
     );
     return entry ? entry[1] : {};
+  };
+
+  const topCats = Object.entries(categoryData)
+    .filter(entry => Number(entry[1]) > 0)
+    .sort((a, b) => Number(b[1]) - Number(a[1]))
+    .slice(0, 3);
+  const takeaways=(model.takeaways||[]).filter(Boolean).slice(0,4);
+
+  function card(x,y,w,h,fill,borderColor){
+    const sh=slide.insertShape(SlidesApp.ShapeType.ROUND_RECTANGLE,x,y,w,h);
+    sh.getFill().setSolidFill(fill||'#fffdf9');
+    if(borderColor){sh.getBorder().getLineFill().setSolidFill(borderColor);sh.getBorder().setWeight(1);}
+    else{sh.getBorder().setTransparent();}
+    return sh;
+  }
+  function bar(x,y,w,h,fill){
+    const sh=slide.insertShape(SlidesApp.ShapeType.RECTANGLE,x,y,w,h);
+    sh.getFill().setSolidFill(fill);
+    sh.getBorder().setTransparent();
+    return sh;
+  }
+  function txt(x,y,w,h,text,size,color,bold,align){
+    const sh=slide.insertTextBox(String(text==null?'':text),x,y,w,h);
+    sh.setContentAlignment(SlidesApp.ContentAlignment.MIDDLE);
+    const t=sh.getText();
+    const st=t.getTextStyle();
+    st.setFontFamily('Arial');
+    st.setFontSize(size||10);
+    st.setForegroundColor(color||'#1c1917');
+    st.setBold(!!bold);
+    if(align){t.getParagraphStyle().setParagraphAlignment(align);}
+    return sh;
+  }
+  function alertInfo(){
+    const over=budgets.filter(b=>!b.positive&&Number(b.target)>0&&Number(b.actual)>Number(b.target)).sort((a,b)=>(b.actual-b.target)-(a.actual-a.target));
+    if(over.length){const b=over[0];return {badge:'⛔ ACTION REQUIRED',title:trimText(String(b.category)+' is over budget by '+moneyText(b.actual-b.target),48),body:trimText(moneyText(b.actual)+' spent vs '+moneyText(b.target)+' planned ('+Math.round(b.actual/b.target*100)+'% used) — pause avoidable spend in this category.',95),bg:'#fef2f2',border:'#fca5a5',accent:'#dc2626',fg:'#991b1b',bodyColor:'#7f1d1d'};}
+    if(summary.net<0)return {badge:'⛔ ACTION REQUIRED',title:'Deficit cash flow detected for this period',body:trimText('Outflows exceed inflows by '+moneyText(Math.abs(summary.net))+'. Protect essential bills and review top spending drivers below.',95),bg:'#fef2f2',border:'#fca5a5',accent:'#dc2626',fg:'#991b1b',bodyColor:'#7f1d1d'};
+    const near=budgets.filter(b=>!b.positive&&Number(b.target)>0&&Number(b.actual)/Number(b.target)>=0.85).sort((a,b)=>(b.actual/b.target)-(a.actual/a.target));
+    if(near.length){const b=near[0];return {badge:'⚠️ WATCH CLOSELY',title:trimText(String(b.category)+' is approaching its budget limit',48),body:trimText(Math.round(b.actual/b.target*100)+'% of planned target used ('+moneyText(b.actual)+' / '+moneyText(b.target)+'). Keep remaining spend controlled.',95),bg:'#fffbeb',border:'#fcd34d',accent:'#d97706',fg:'#92400e',bodyColor:'#78350f'};}
+    return {badge:'✅ ON TRACK',title:'All spending categories are within planned limits',body:'Positive control across recorded budgets. Reserve upcoming essentials before allocating surplus.',bg:'#ecfdf5',border:'#6ee7b7',accent:'#059669',fg:'#065f46',bodyColor:'#064e3b'};
+  }
+
+  const margin = 14;
+  const gap = 8;
+  const usableW = pageW - margin * 2;
+  const headerH = 44;
+  const bannerH = 48;
+  const panelHdrH = 26;
+  const footerH = 18;
+
+  const accCols = 3;
+  const accRows = Math.max(1, Math.ceil(accounts.length / accCols));
+  const catCols = 2;
+  const catRows = Math.max(1, Math.ceil(budgets.length / catCols));
+  const maxSubCount = topCats.length
+    ? Math.max(
+        1,
+        ...topCats.map(entry => {
+          const subcategories = findCategoryBucket(subcategoryData, entry[0]);
+          return Math.min(
+            5,
+            Object.keys(subcategories || {}).filter(
+              key => Number(subcategories[key]) > 0
+            ).length
+          );
+        })
+      )
+    : 1;
+
+  let heroRowH = 146;
+  let accRowH = 30;
+  let catRowH = 32;
+  let subRowH = 28;
+  let ddHeadH = 68;
+  let deepDiveH = panelHdrH + ddHeadH + maxSubCount * subRowH + 10;
+  let tkRowH = 27;
+  let takeawayH = panelHdrH + Math.max(1, takeaways.length) * tkRowH + 10;
+
+  const fixedH = margin + headerH + gap + bannerH + gap * 5 + footerH + 8;
+  const availFlexH = Math.max(340, pageH - fixedH);
+  const accPanelBase = panelHdrH + accRows * accRowH + 10;
+  const catPanelBase = panelHdrH + catRows * catRowH + 10;
+  const totalFlex = heroRowH + accPanelBase + catPanelBase + deepDiveH + takeawayH;
+
+  let fontScale = 1;
+  if (totalFlex > availFlexH) {
+    const scale = availFlexH / totalFlex;
+    heroRowH = Math.max(108, Math.floor(heroRowH * scale));
+    accRowH = Math.max(19, Math.floor(accRowH * scale));
+    catRowH = Math.max(21, Math.floor(catRowH * scale));
+    subRowH = Math.max(18, Math.floor(subRowH * scale));
+    tkRowH = Math.max(18, Math.floor(tkRowH * scale));
+    ddHeadH = Math.max(52, Math.floor(ddHeadH * scale));
+    deepDiveH = panelHdrH + ddHeadH + maxSubCount * subRowH + 8;
+    takeawayH = panelHdrH + Math.max(1, takeaways.length) * tkRowH + 8;
+    fontScale = Math.max(0.75, Math.min(1, scale));
+  } else if (availFlexH > totalFlex) {
+    const upScale = Math.min(1.45, availFlexH / totalFlex);
+    heroRowH = Math.floor(heroRowH * Math.min(1.28, upScale));
+    accRowH = Math.floor(accRowH * upScale);
+    catRowH = Math.floor(catRowH * upScale);
+    subRowH = Math.floor(subRowH * upScale);
+    tkRowH = Math.floor(tkRowH * upScale);
+    ddHeadH = Math.floor(ddHeadH * Math.min(1.22, upScale));
+    deepDiveH = panelHdrH + ddHeadH + maxSubCount * subRowH + 10;
+    takeawayH = panelHdrH + Math.max(1, takeaways.length) * tkRowH + 10;
+    fontScale = Math.min(1.18, 1 + (upScale - 1) * 0.45);
+  }
+  const fs = pt => Math.round(pt * fontScale * 10) / 10;
+
+  let curY = margin;
+
+  // Header
+  card(margin, curY, usableW, headerH, '#292524', '#b45309');
+  bar(margin + 1, curY + 6, 4, headerH - 12, '#f59e0b');
+  txt(margin + 14, curY + 4, usableW * 0.60, headerH - 8, '📊 FinTrack  ·  ' + model.title, 15.5, '#faf7f2', true, SlidesApp.ParagraphAlignment.START);
+  txt(margin + usableW * 0.60, curY + 4, usableW * 0.38, headerH - 8, '🗓️ ' + model.rangeLabel, 10, '#fde68a', true, SlidesApp.ParagraphAlignment.END);
+  curY += headerH + gap;
+
+  // 1. Action Required Banner Tile (Top Full-Width)
+  const al = alertInfo();
+  card(margin, curY, usableW, bannerH, al.bg, al.border);
+  bar(margin + 1, curY + 5, 5, bannerH - 10, al.accent);
+  txt(margin + 14, curY + 4, 140, 18, al.badge, 9.5, al.fg, true, SlidesApp.ParagraphAlignment.START);
+  txt(margin + 158, curY + 4, usableW - 170, 18, al.title, 11, al.fg, true, SlidesApp.ParagraphAlignment.START);
+  txt(margin + 14, curY + 23, usableW - 26, 20, al.body, 9.2, al.bodyColor, false, SlidesApp.ParagraphAlignment.START);
+  curY += bannerH + gap;
+
+  // 2. Left: 2x2 KPIs (Income, Expense, Net, Transactions) | Right: Income vs Spent Trend Graph
+  const leftHeroW = Math.round(usableW * 0.50);
+  const rightHeroW = usableW - leftHeroW - gap;
+  const kpiW = Math.floor((leftHeroW - gap) / 2);
+  const kpiH = Math.floor((heroRowH - gap) / 2);
+  const kpis = [
+    {icon:'↗', label:'INCOME', val:summary.count?moneyText(summary.income):'—', accent:'#047857', bg:'#f0fdf4', border:'#bbf7d0', sub:'Recorded inflows'},
+    {icon:'↘', label:'EXPENSES', val:summary.count?moneyText(summary.expense):'—', accent:'#b91c1c', bg:'#fef2f2', border:'#fecaca', sub:'Recorded outflows'},
+    {icon:'◈', label:'NET CASH FLOW', val:summary.count?moneyText(summary.net):'—', accent:summary.net>=0?'#047857':'#b91c1c', bg:'#fffdf9', border:'#d6cfc2', sub:summary.net>=0?'Surplus':'Deficit'},
+    {icon:'🧾', label:'TRANSACTIONS', val:String(summary.count||0), accent:'#b45309', bg:'#fffbeb', border:'#fde68a', sub:summary.count&&summary.expense?'Avg spend '+moneyText(summary.expense/summary.count):'Recorded entries'}
+  ];
+  kpis.forEach((k, i) => {
+    const col = i % 2, row = Math.floor(i / 2);
+    const kx = margin + col * (kpiW + gap);
+    const ky = curY + row * (kpiH + gap);
+    card(kx, ky, kpiW, kpiH, k.bg, k.border);
+    bar(kx + 1, ky + 7, 3.5, kpiH - 14, k.accent);
+    txt(kx + 9, ky + 4, kpiW - 14, 15, k.icon + ' ' + k.label, fs(8.5), '#57534e', true, SlidesApp.ParagraphAlignment.START);
+    txt(kx + 9, ky + 19, kpiW - 14, Math.max(20, kpiH - 36), k.val, fs(14), k.accent, true, SlidesApp.ParagraphAlignment.START);
+    txt(kx + 9, ky + kpiH - 17, kpiW - 14, 14, k.sub, fs(8), '#57534e', false, SlidesApp.ParagraphAlignment.START);
+  });
+
+  const chartX = margin + leftHeroW + gap;
+  card(chartX, curY, rightHeroW, heroRowH, '#fffdf9', '#d6cfc2');
+  bar(chartX + 1, curY + 1, rightHeroW - 2, panelHdrH, '#f5efe6');
+  txt(chartX + 9, curY + 2, rightHeroW - 110, panelHdrH - 4, '📈 INCOME VS SPENT', fs(9.5), '#292524', true, SlidesApp.ParagraphAlignment.START);
+  bar(chartX + rightHeroW - 102, curY + 10, 7, 7, '#059669');
+  txt(chartX + rightHeroW - 93, curY + 3, 42, panelHdrH - 6, 'Inc', fs(8.2), '#047857', true, SlidesApp.ParagraphAlignment.START);
+  bar(chartX + rightHeroW - 50, curY + 10, 7, 7, '#dc2626');
+  txt(chartX + rightHeroW - 41, curY + 3, 38, panelHdrH - 6, 'Exp', fs(8.2), '#b91c1c', true, SlidesApp.ParagraphAlignment.START);
+  if (!trendRows.length) {
+    txt(chartX + 10, curY + panelHdrH + 14, rightHeroW - 20, 26, 'No trend data available.', fs(9), '#78716c', false, SlidesApp.ParagraphAlignment.CENTER);
+  } else {
+    const plotX = chartX + 12, plotW = rightHeroW - 24;
+    const baseY = curY + heroRowH - 22;
+    const maxBarH = Math.max(24, heroRowH - panelHdrH - 40);
+    const maxVal = Math.max(1, ...trendRows.reduce((acc, r) => { acc.push(Number(r.income) || 0, Number(r.expense) || 0); return acc; }, []));
+    bar(plotX, baseY - maxBarH, plotW, 0.5, '#e7e0d5');
+    bar(plotX, baseY - Math.round(maxBarH / 2), plotW, 0.5, '#e7e0d5');
+    bar(plotX, baseY, plotW, 1, '#a8a29e');
+    const n = trendRows.length, slotW = plotW / n;
+    const barW = Math.min(20, Math.max(8, Math.floor((slotW - 12) / 2)));
+    trendRows.forEach((r, i) => {
+      const inc = Math.max(0, Number(r.income) || 0), exp = Math.max(0, Number(r.expense) || 0);
+      const cx = plotX + i * slotW + slotW / 2;
+      const ih = inc > 0 ? Math.max(3, Math.round((inc / maxVal) * maxBarH)) : 1;
+      const eh = exp > 0 ? Math.max(3, Math.round((exp / maxVal) * maxBarH)) : 1;
+      bar(cx - barW - 1.5, baseY - ih, barW, ih, inc > 0 ? '#059669' : '#e7e0d5');
+      bar(cx + 1.5, baseY - eh, barW, eh, exp > 0 ? '#dc2626' : '#e7e0d5');
+      if (inc > 0) txt(cx - barW - 10, Math.max(curY + panelHdrH + 2, baseY - ih - 14), barW + 18, 13, shortNum(inc), fs(7.5), '#047857', true, SlidesApp.ParagraphAlignment.CENTER);
+      if (exp > 0) txt(cx - 5, Math.max(curY + panelHdrH + 2, baseY - eh - 14), barW + 18, 13, shortNum(exp), fs(7.5), '#b91c1c', true, SlidesApp.ParagraphAlignment.CENTER);
+      txt(plotX + i * slotW, baseY + 2, slotW, 17, shortLabel(r.label), fs(8), '#44403c', true, SlidesApp.ParagraphAlignment.CENTER);
+    });
+  }
+  curY += heroRowH + gap;
+
+  // 3. Account-Wise Balance (ALL accounts with icons in a 3-column grid)
+  const totalBalance = accounts.reduce((s, a) => s + (Number(a.balance) || 0), 0);
+  const accPanelH = panelHdrH + accRows * accRowH + 10;
+  card(margin, curY, usableW, accPanelH, '#fffdf9', '#cbdfd9');
+  bar(margin + 1, curY + 1, usableW - 2, panelHdrH, '#eef6f4');
+  txt(margin + 10, curY + 2, 310, panelHdrH - 4, '🏦 ACCOUNT BALANCES (' + accounts.length + ' ACCOUNTS)', fs(9.8), '#0f766e', true, SlidesApp.ParagraphAlignment.START);
+  txt(margin + usableW - 240, curY + 2, 230, panelHdrH - 4, '💰 Total: ' + moneyText(totalBalance), fs(10.2), '#0f766e', true, SlidesApp.ParagraphAlignment.END);
+  if (!accounts.length) {
+    txt(margin + 10, curY + panelHdrH + 8, usableW - 20, 24, 'No account balances available.', fs(9.5), '#78716c', false, SlidesApp.ParagraphAlignment.START);
+  } else {
+    const colW = (usableW - 24) / accCols;
+    accounts.forEach((a, i) => {
+      const col = i % accCols, row = Math.floor(i / accCols);
+      const x = margin + 8 + col * (colW + 4);
+      const y = curY + panelHdrH + 5 + row * accRowH;
+      const ic = accountIcon_(a.name);
+      card(x, y, colW, accRowH - 3, '#faf7f2', '#e5dfd3');
+      const nameW = Math.round(colW * 0.58);
+      const valW = colW - nameW - 6;
+      txt(x + 4, y + 1, nameW, accRowH - 5, ic[0] + ' ' + trimText(a.name || 'Account', 16), fs(9), '#292524', true, SlidesApp.ParagraphAlignment.START);
+      txt(x + 4 + nameW, y + 1, valW, accRowH - 5, moneyText(a.balance), fs(9), Number(a.balance) < 0 ? '#b91c1c' : '#1c1917', true, SlidesApp.ParagraphAlignment.END);
+    });
+  }
+  curY += accPanelH + gap;
+
+  // 4. Spend Status for Categories (ALL categories with icons in a 2-column grid)
+  const catPanelH = panelHdrH + catRows * catRowH + 10;
+  card(margin, curY, usableW, catPanelH, '#fffdf9', '#e6d8b5');
+  bar(margin + 1, curY + 1, usableW - 2, panelHdrH, '#fbf5e6');
+  txt(margin + 10, curY + 2, 310, panelHdrH - 4, '🎯 CATEGORY SPEND STATUS (' + budgets.length + ' CATEGORIES)', fs(9.8), '#92400e', true, SlidesApp.ParagraphAlignment.START);
+  txt(margin + usableW - 230, curY + 2, 220, panelHdrH - 4, '🟢 On track · 🟠 Near · 🔴 Over', fs(8.5), '#57534e', false, SlidesApp.ParagraphAlignment.END);
+  if (!budgets.length) {
+    txt(margin + 10, curY + panelHdrH + 8, usableW - 20, 24, 'No category budget data available.', fs(9.5), '#78716c', false, SlidesApp.ParagraphAlignment.START);
+  } else {
+    const catColW = (usableW - 24) / catCols;
+    budgets.forEach((b, i) => {
+      const col = i % catCols, row = Math.floor(i / catCols);
+      const x = margin + 8 + col * (catColW + 8);
+      const y = curY + panelHdrH + 5 + row * catRowH;
+      const ic = categoryIcon_(b.category);
+      const target = Number(b.target) || 0, actual = Number(b.actual) || 0;
+      const pct = target > 0 ? actual / target * 100 : null;
+      const color = pct === null ? '#57534e' : (b.positive ? (pct >= 100 ? '#059669' : '#d97706') : (pct > 100 ? '#dc2626' : pct >= 80 ? '#d97706' : '#059669'));
+      const leftW = Math.round(catColW * 0.50);
+      const rightW = catColW - leftW - 4;
+      const labelH = Math.max(14, catRowH - 11);
+      txt(x + 2, y, leftW, labelH, ic[0] + ' ' + trimText(b.category || 'Uncategorised', 18), fs(9), '#1c1917', true, SlidesApp.ParagraphAlignment.START);
+      txt(x + 2 + leftW, y, rightW, labelH, (pct === null ? moneyText(actual) : Math.round(pct) + '% (' + shortNum(actual) + '/' + shortNum(target) + ')'), fs(8.6), color, true, SlidesApp.ParagraphAlignment.END);
+      const barY = y + labelH + 1;
+      bar(x + 2, barY, catColW - 4, 5, '#e7e0d5');
+      if (pct !== null && pct > 0) { bar(x + 2, barY, Math.max(5, (catColW - 4) * Math.min(1, pct / 100)), 5, color); }
+    });
+  }
+  curY += catPanelH + gap;
+
+  // 5. Deep Dive Analysis: Trends, Insights & Top 5 Subcategories
+  const totalExp = Number(summary.expense) || topCats.reduce((s, e) => s + Number(e[1]), 0);
+  const top3Sum = topCats.reduce((s, e) => s + Number(e[1]), 0);
+  const top3Share = totalExp > 0 ? Math.round(top3Sum / totalExp * 100) : 0;
+  card(margin, curY, usableW, deepDiveH, '#fffdf9', '#d8d0e8');
+  bar(margin + 1, curY + 1, usableW - 2, panelHdrH, '#f3effa');
+  txt(margin + 10, curY + 2, 340, panelHdrH - 4, '🔎 DEEP DIVE · SPEND DRIVERS & TRENDS', fs(9.8), '#5b21b6', true, SlidesApp.ParagraphAlignment.START);
+  txt(margin + usableW - 270, curY + 2, 260, panelHdrH - 4, topCats.length ? 'Top 3 drive ' + top3Share + '% of period spend' : '', fs(8.5), '#6d28d9', true, SlidesApp.ParagraphAlignment.END);
+  if (!topCats.length) {
+    txt(margin + 12, curY + panelHdrH + 12, usableW - 24, 28, 'No expense transactions matched this reporting period.', fs(9.5), '#78716c', false, SlidesApp.ParagraphAlignment.START);
+  } else {
+    const barPalette = ['#0284c7', '#ea580c', '#7c3aed'];
+    const bgPalette = ['#f8fbfd', '#fffaf5', '#faf8ff'];
+    const borderPalette = ['#bae6fd', '#fed7aa', '#ddd6fe'];
+    const ddColW = (usableW - 24) / 3;
+    topCats.forEach((entry, i) => {
+      const cat = entry[0], amt = Number(entry[1]) || 0, key = String(cat).trim().toLowerCase();
+      const ic = categoryIcon_(cat);
+      const share = totalExp > 0 ? Math.round(amt / totalExp * 100) : 0;
+      const priorAmt = Number(((previous && previous.categories) || {})[cat]) || 0;
+      const deltaPct = priorAmt > 0 ? Math.round((amt - priorAmt) / priorAmt * 100) : null;
+      const trendLabel = deltaPct === null ? (previous ? 'New driver' : share + '% of spend') : (deltaPct > 0 ? '↑ ' + deltaPct + '% vs prior' : deltaPct < 0 ? '↓ ' + Math.abs(deltaPct) + '% vs prior' : 'Flat vs prior');
+      const trendColor = deltaPct === null ? '#57534e' : (deltaPct > 5 ? '#dc2626' : deltaPct < -5 ? '#059669' : '#57534e');
+
+      const subs = Object.entries(
+        findCategoryBucket(subcategoryData, cat)
+      )
+        .filter(entry => Number(entry[1]) > 0)
+        .sort((a, b) => Number(b[1]) - Number(a[1]))
+        .slice(0, 5);
+
+      const catComments = findCategoryBucket(subcategoryCommentData, cat);
+      const matchedBudget = budgets.find(b => String(b.category || '').trim().toLowerCase() === key);
+      let insightText = '';
+      if (subs.length) {
+        const topSubShare = amt > 0 ? Math.round(Number(subs[0][1]) / amt * 100) : 0;
+        insightText = topSubShare >= 50
+          ? '💡 Concentrated: ' + trimText(subs[0][0], 14) + ' is ' + topSubShare + '% of spend'
+          : '💡 Spread across ' + subs.length + ' items; top: ' + trimText(subs[0][0], 12);
+      } else if (matchedBudget && Number(matchedBudget.target) > 0 && Number(matchedBudget.actual) > Number(matchedBudget.target)) {
+        insightText = '⚠️ Over plan by ' + moneyText(Number(matchedBudget.actual) - Number(matchedBudget.target));
+      } else if (deltaPct !== null && deltaPct > 15) {
+        insightText = '📈 Up ' + deltaPct + '% vs prior — check recurring items';
+      } else {
+        insightText = '💡 Accounts for ' + share + '% of total period spend';
+      }
+
+      const cx = margin + 8 + i * (ddColW + 4);
+      const cy = curY + panelHdrH + 5;
+      const boxH = deepDiveH - panelHdrH - 10;
+      card(cx, cy, ddColW, boxH, bgPalette[i], borderPalette[i]);
+      bar(cx + 1, cy + 4, ddColW - 2, 2.5, barPalette[i]);
+      txt(cx + 6, cy + 7, ddColW - 12, 16, ic[0] + ' ' + trimText((i + 1) + '. ' + cat, 18), fs(9.5), barPalette[i], true, SlidesApp.ParagraphAlignment.START);
+      txt(cx + 6, cy + 23, ddColW * 0.52, 17, moneyText(amt), fs(10.5), '#1c1917', true, SlidesApp.ParagraphAlignment.START);
+      txt(cx + 6 + ddColW * 0.52, cy + 23, ddColW * 0.48 - 12, 17, trendLabel, fs(8.2), trendColor, true, SlidesApp.ParagraphAlignment.END);
+      bar(cx + 6, cy + 42, ddColW - 12, 4, '#e7e0d5');
+      if (share > 0) bar(cx + 6, cy + 42, Math.max(5, (ddColW - 12) * Math.min(1, share / 100)), 4, barPalette[i]);
+      txt(cx + 6, cy + 47, ddColW - 12, 16, insightText, fs(8), '#44403c', false, SlidesApp.ParagraphAlignment.START);
+
+      if (!subs.length) {
+        txt(cx + 6, cy + ddHeadH, ddColW - 12, 24, 'No subcategory breakdown in snapshot.', fs(8.4), '#78716c', false, SlidesApp.ParagraphAlignment.START);
+      } else {
+        subs.forEach((sub, si) => {
+          const sy = cy + ddHeadH + si * subRowH;
+          const subAmount = Number(sub[1]) || 0;
+          const subShare = amt > 0
+            ? Math.round((subAmount / amt) * 100)
+            : 0;
+
+          const subCmtList = Object.entries(catComments[sub[0]] || {})
+            .sort((a, b) => Number(b[1]) - Number(a[1]))
+            .slice(0, 2)
+            .map(x => x[0]);
+
+          const hasCmt = subCmtList.length > 0;
+
+          // Subcategory row background
+          bar(cx + 4, sy, ddColW - 8, subRowH - 2, '#f3eee6');
+
+          // Subcategory name
+          txt(
+            cx + 6,
+            sy + 1,
+            ddColW * 0.52,
+            Math.max(12, subRowH - 3),
+            (si + 1) + '. ' + trimText(sub[0], 15),
+            fs(8.5),
+            '#292524',
+            true,
+            SlidesApp.ParagraphAlignment.START
+          );
+
+          // Actual amount and percentage of parent category
+          txt(
+            cx + ddColW * 0.52,
+            sy + 1,
+            ddColW * 0.46 - 12,
+            Math.max(12, subRowH - 3),
+            moneyText(subAmount) + ' (' + subShare + '%)',
+            fs(8.5),
+            '#1c1917',
+            true,
+            SlidesApp.ParagraphAlignment.END
+          );
+        });
+      }
+    });
+  }
+  curY += deepDiveH + gap;
+
+  // 6. Key Takeaways
+  card(margin, curY, usableW, takeawayH, '#fffdf9', '#c6dfd5');
+  bar(margin + 1, curY + 1, usableW - 2, panelHdrH, '#edf7f2');
+  txt(margin + 10, curY + 2, 260, panelHdrH - 4, '💡 KEY TAKEAWAYS', fs(9.8), '#065f46', true, SlidesApp.ParagraphAlignment.START);
+  if (!takeaways.length) {
+    txt(margin + 12, curY + panelHdrH + 8, usableW - 24, 24, 'No additional takeaways from the available records.', fs(9.5), '#78716c', false, SlidesApp.ParagraphAlignment.START);
+  } else {
+    takeaways.forEach((item, i) => {
+      const ty = curY + panelHdrH + 5 + i * tkRowH;
+      if (i % 2 === 1) bar(margin + 6, ty, usableW - 12, tkRowH - 2, '#f7f3eb');
+      const box = slide.insertTextBox('▸ ' + trimText(item, 115), margin + 10, ty + 1, usableW - 20, tkRowH - 3);
+      box.setContentAlignment(SlidesApp.ContentAlignment.MIDDLE);
+      const st = box.getText().getTextStyle();
+      st.setFontFamily('Arial');
+      st.setFontSize(fs(9.2));
+      st.setForegroundColor('#292524');
+    });
+  }
+  curY += takeawayH + 6;
+
+  // Footer
+  txt(margin, Math.min(pageH - footerH - 2, curY), usableW, footerH, 'Transfers excluded from income & spent · Account balances reflect latest FinTrack snapshot · Not bank-reconciled', fs(8), '#57534e', false, SlidesApp.ParagraphAlignment.CENTER);
+
+  try {
+    pres.saveAndClose();
+    const endpoint='https://slides.googleapis.com/v1/presentations/'+encodeURIComponent(presId)+'/pages/'+encodeURIComponent(slide.getObjectId())+'/thumbnail?thumbnailProperties.mimeType=PNG&thumbnailProperties.thumbnailSize=LARGE';
+    const meta=UrlFetchApp.fetch(endpoint,{headers:{Authorization:'Bearer '+ScriptApp.getOAuthToken()},muteHttpExceptions:true});
+    if(meta.getResponseCode()<200||meta.getResponseCode()>=300) throw new Error('Slides thumbnail API failed ('+meta.getResponseCode()+'): '+meta.getContentText().slice(0,300));
+    const info=JSON.parse(meta.getContentText());
+    if(!info.contentUrl) throw new Error('Slides thumbnail response did not include contentUrl.');
+    const imageResponse=UrlFetchApp.fetch(info.contentUrl,{headers:{Authorization:'Bearer '+ScriptApp.getOAuthToken()},muteHttpExceptions:true});
+    if(imageResponse.getResponseCode()<200||imageResponse.getResponseCode()>=300) throw new Error('Dashboard PNG download failed ('+imageResponse.getResponseCode()+').');
+    const key='fintrackDashboard1';
+    const inlineImages={};
+    inlineImages[key]=imageResponse.getBlob().setName(key+'.png').setContentType('image/png');
+    const textSummary=model.title+' · '+model.rangeLabel+'. Income '+moneyText(summary.income)+', expenses '+moneyText(summary.expense)+', net cash flow '+moneyText(summary.net)+'. '+(summary.count?'See the dashboard image below.':'No transaction records matched this window; totals are not presented as confirmed zero values.');
+    return {inlineImages:inlineImages,keys:[key],textSummary:textSummary};
+  } finally {
+    try { DriveApp.getFileById(presId).setTrashed(true); } catch(cleanErr) { Logger.log('Temporary dashboard presentation cleanup warning: '+cleanErr); }
+  }
+}
+
+function finiteAmount_(value) {
+  if (typeof value === 'number') return isFinite(value) ? value : 0;
+  const cleaned=String(value==null?'':value).replace(/[₹,$£€\s]/g,'').replace(/,/g,'');
+  const n=Number(cleaned);
+  return isFinite(n) ? n : 0;
+}
+
+function recordDateKey_(record) {
+  if (!record) return '';
+  const raw = record.date != null ? record.date :
+    record.transactionDate != null ? record.transactionDate :
+    record.dateTime != null ? record.dateTime :
+    record.timestamp != null ? record.timestamp :
+    record.createdAt != null ? record.createdAt : '';
+  if (raw instanceof Date && !isNaN(raw.getTime())) return dateKey_(raw);
+  if (typeof raw === 'number' && isFinite(raw)) {
+    const ms = Math.abs(raw) < 100000000000 ? raw * 1000 : raw;
+    const d = new Date(ms); return isNaN(d.getTime()) ? '' : dateKey_(d);
+  }
+  const value = String(raw || '').trim();
+  if (!value) return '';
+  // Preserve calendar date in ISO strings; do not let UTC conversion shift the local day.
+  const iso = value.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (iso) return iso[1]+'-'+iso[2]+'-'+iso[3];
+  // FinTrack exports commonly use local day-first date strings.
+  const dmy = value.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/);
+  if (dmy) {
+    const day=Number(dmy[1]), month=Number(dmy[2]), year=Number(dmy[3]);
+    if (day>=1 && day<=31 && month>=1 && month<=12) {
+      const d=new Date(year,month-1,day); if(d.getFullYear()===year && d.getMonth()===month-1 && d.getDate()===day) return dateKey_(d);
+    }
+  }
+  // Handle epoch timestamps passed as strings.
+  if (/^\d{10,13}$/.test(value)) {
+    const n=Number(value), d=new Date(n<100000000000?n*1000:n); return isNaN(d.getTime())?'':dateKey_(d);
+  }
+  const parsed = new Date(value);
+  return isNaN(parsed.getTime()) ? '' : dateKey_(parsed);
+}
+
+function logHistoryWindowDiagnostics_(label, summary, start, end) {
+  const d=summary && summary.historyDiagnostics ? summary.historyDiagnostics : {total:0,dated:0,matched:0,latest:''};
+  Logger.log(label+' history diagnostics: window='+start+'..'+end+'; records='+d.total+'; dateParsed='+d.dated+'; matched='+d.matched+'; latest='+d.latest);
+  if (d.total>0 && d.dated===0) throw new Error('Transaction history contains records, but no supported transaction date could be read. Email not sent to prevent misleading zero totals.');
+}
+
+function summarizePeriod_(snapshot, start, end) {
+  const allRows = Array.isArray(snapshot.historyRecords) ? snapshot.historyRecords : [];
+  // TEMPORARY: Diagnose subcategory data reaching the email scheduler.
+// Logs field presence and counts only; does not log transaction amounts or comments.
+
+const subcategoryFields = [
+  'subcategory',
+  'subCategory',
+  'sub_category',
+  'subCategoryName',
+  'sub_category_name'
+];
+
+const commentFields = ['comment', 'note', 'notes', 'description'];
+
+const countField = (records, field) =>
+  records.filter(r =>
+    r && String(r[field] == null ? '' : r[field]).trim() !== ''
+  ).length;
+
+const kindOf = r =>
+  String(r.kind || r.type || r.transactionType || '')
+    .trim()
+    .toLowerCase();
+
+const diagnostic = {
+  totalHistoryRecords: allRows.length,
+  historyFieldNames: allRows.length
+    ? Object.keys(allRows[0])
+    : [],
+  transactionTypes: {},
+  subcategoryFieldCounts: {},
+  commentFieldCounts: {}
+};
+
+allRows.forEach(r => {
+  const kind = kindOf(r) || '(missing)';
+  diagnostic.transactionTypes[kind] =
+    (diagnostic.transactionTypes[kind] || 0) + 1;
+});
+
+subcategoryFields.forEach(field => {
+  diagnostic.subcategoryFieldCounts[field] =
+    countField(allRows, field);
+});
+
+commentFields.forEach(field => {
+  diagnostic.commentFieldCounts[field] =
+    countField(allRows, field);
+});
+
+Logger.log(
+  'FINTRACK SUBCATEGORY DIAGNOSTICS: ' +
+  JSON.stringify(diagnostic)
+);
+  const normalizedRows = allRows.map(r => ({ record:r, dateKey:recordDateKey_(r) })).filter(x => x.dateKey);
+  const rows = normalizedRows.filter(x => x.dateKey >= start && x.dateKey <= end).map(x => x.record);
+  const out = { income:0, expense:0, net:0, count:rows.length, categories:{}, categoryIncome:{}, subcategories:{}, subcategoryComments:{}, historyDiagnostics:{total:allRows.length, dated:normalizedRows.length, matched:rows.length, latest:normalizedRows.reduce((m,x)=>x.dateKey>m?x.dateKey:m,'')} }; 
+  rows.forEach(r => {
+    const amount = Math.max(0, finiteAmount_(r.amount)), cat = String(r.category || 'Uncategorised');
+    const kind = String(r.kind || r.type || r.transactionType || '').trim().toLowerCase();
+    if (kind === 'income') { out.income += amount; out.categoryIncome[cat] = (out.categoryIncome[cat] || 0) + amount; }
+    else if (kind === 'expense') {
+      out.expense += amount; out.categories[cat] = (out.categories[cat] || 0) + amount;
+      const sub = String(r.subcategory || r.subCategory || r.sub_category || '').trim();
+      if (sub) {
+        const key = cat.trim().toLowerCase();
+        if (!out.subcategories[key]) out.subcategories[key] = {};
+        out.subcategories[key][sub] = (out.subcategories[key][sub] || 0) + amount;
+        const cmt = String(r.comment || r.note || r.notes || '').trim();
+        if (cmt) {
+          if (!out.subcategoryComments[key]) out.subcategoryComments[key] = {};
+          if (!out.subcategoryComments[key][sub]) out.subcategoryComments[key][sub] = {};
+          out.subcategoryComments[key][sub][cmt] = (out.subcategoryComments[key][sub][cmt] || 0) + amount;
+        }
+      }
+    }
+  });
+  out.net = out.income - out.expense;
+  return out;
+}
+
+function analyzeBudgets_(budgets, actuals) {
+  const actualMap = actuals || {};
+  return (budgets || []).map(b => {
+    const key = String(b.category || '').trim().toLowerCase();
+    const actual = Object.entries(actualMap).reduce((sum, entry) =>
+      sum + (String(entry[0] || '').trim().toLowerCase() === key ? Number(entry[1]) || 0 : 0), 0);
+    const planned = Number(b.planned || 0), required = Number(b.required || 0);
+    const nature = String(b.nature || 'essential').toLowerCase();
+    const isPositiveTarget = ['positive','saving','savings','goal'].indexOf(nature) >= 0;
+    return { category:b.category, actual, planned, required, nature, isPositiveTarget,
+      overPlanned:!isPositiveTarget && planned > 0 ? Math.max(0, actual - planned) : 0,
+      remaining:planned > 0 ? Math.max(0, planned - actual) : 0 };
+  });
+}
+
+function buildPeriodNarrative_(period, current, previous, changePct, budgets, snapshot, money, rangeText) {
+  const sortedCats = Object.entries(current.categories).sort((a,b) => b[1]-a[1]);
+  const top = sortedCats.slice(0,3);
+  const over = budgets.filter(x => !x.isPositiveTarget && x.overPlanned > 0).sort((a,b) => b.overPlanned-a.overPlanned);
+  const within = budgets.filter(x => !x.isPositiveTarget && x.planned > 0 && x.actual <= x.planned).sort((a,b) => (b.planned-b.actual)-(a.planned-a.actual));
+  const goalsMet = budgets.filter(x => x.isPositiveTarget && x.planned > 0 && x.actual >= x.planned);
+  const goalsBehind = budgets.filter(x => x.isPositiveTarget && x.planned > 0 && x.actual < x.planned);
+  const good = [], pressure = [], actions = [];
+
+  if (current.net > 0) good.push('Recorded income exceeded recorded expenses by ' + money(current.net) + '.');
+  else if (current.net < 0) pressure.push('Recorded expenses exceeded recorded income by ' + money(Math.abs(current.net)) + '. Review whether this was a planned one-off or a recurring gap.');
+  if (changePct != null && changePct < -1) good.push('Spending was ' + Math.abs(changePct).toFixed(1) + '% lower than the comparison period.');
+  else if (changePct != null && changePct > 1) pressure.push('Spending was ' + changePct.toFixed(1) + '% higher than the comparison period. The increase is a signal to investigate, not proof of overspending.');
+  if (within.length) good.push('Spending categories within their planned limits include ' + within.slice(0,3).map(x=>x.category).join(', ') + '.');
+  if (goalsMet.length) good.push('Recorded savings / positive-target contributions have reached plan for ' + goalsMet.slice(0,3).map(x=>x.category).join(', ') + '.');
+  if (over.length) over.forEach(x=>pressure.push(x.category + ' is ' + money(x.overPlanned) + ' above its saved planned amount.'));
+  if (goalsBehind.length) pressure.push('Savings / positive-target contributions are currently below their planned level in ' + goalsBehind.slice(0,3).map(x=>x.category).join(', ') + '. Check the remaining time in the period before changing the target.');
+  if (!good.length) good.push('There is not enough comparative evidence to call out a clear win yet. Keep recording consistently so the next review can identify a reliable pattern.');
+  if (!pressure.length) pressure.push('No saved spending-budget overrun, savings-target shortfall or negative period cash flow was identified in the available records.');
+
+  if (over.length) actions.push('Review ' + over[0].category + ' first. Check whether the excess is one-off, essential or avoidable before changing the budget.');
+  if (goalsBehind.length) actions.push('Check whether the planned contribution to ' + goalsBehind[0].category + ' is still achievable after essential bills and cash reserves are protected.');
+  if (current.net < 0) actions.push('Protect upcoming essential payments and avoid adding new discretionary commitments until the cash-flow gap is understood.');
+  if (current.net > 0) actions.push('Decide how much of the ' + money(current.net) + ' positive net flow can be allocated to emergency savings, debt reduction or a named goal after upcoming bills are reserved.');
+  if (top.length) actions.push('Keep visibility on the largest expense categories: ' + top.map(x=>x[0] + ' (' + money(x[1]) + ')').join(', ') + '. These are focus areas, not automatically problems.');
+  if (!actions.length) actions.push('Keep the current plan, verify upcoming recurring payments and review again after the next complete reporting period.');
+
+  if (period === 'weekly') {
+    actions.unshift('For next week, set one practical spending guardrail for the largest controllable category and review it mid-week.');
+  } else if (period === 'biweekly') {
+    actions.unshift('For days 15 to month-end, compare remaining planned amounts with essential bills still due. Do not treat an unspent essential allowance as spare cash.');
+  } else {
+    actions.unshift('For the coming month, carry forward the categories that stayed within plan and adjust only the categories where the evidence shows a repeated mismatch.');
+  }
+
+  const list = arr => '<ul style="padding-left:19px;margin:7px 0">' + arr.map(x=>'<li class="item">'+html_(x)+'</li>').join('') + '</ul>';
+  const storyTitle = period === 'weekly' ? 'How the week unfolded' : period === 'biweekly' ? 'Your first-half story' : 'What the month tells us';
+  const story = '<div class="panel"><div class="section">' + html_(storyTitle) + '</div><p class="muted">Across ' + html_(rangeText) + ', FinTrack recorded ' + html_(money(current.income)) + ' in income and ' + html_(money(current.expense)) + ' in expenses. The resulting net cash flow was ' + html_(money(current.net)) + '. ' + (changePct == null ? 'There is not yet a complete comparison baseline.' : 'Compared with the preceding equivalent period, spending was ' + html_(Math.abs(changePct).toFixed(1) + '% ' + (changePct > 1 ? 'higher' : changePct < -1 ? 'lower' : 'broadly unchanged')) + '.') + '</p></div>';
+  const working = '<div class="panel"><div class="section good">What worked</div>' + list(good) + '</div>';
+  const pressureHtml = '<div class="panel"><div class="section warn">What did not go as planned</div>' + list(pressure) + '</div>';
+  const actionsHtml = '<div class="panel"><div class="section">Where to focus next</div>' + list(actions) + '</div>';
+  return { story, working, pressure:pressureHtml, actions:actionsHtml };
+}
+
+function renderDebtContext_(snapshot, money) {
+  const debts = (snapshot.debtPosition || []).filter(d => Number(d.balance) > 0);
+  if (!debts.length) return '<p class="muted">No active debt balances were included in this snapshot.</p>';
+  return '<div class="muted">' + debts.slice(0,6).map(d =>
+    '<div class="item"><b>' + html_(d.name) + '</b> · outstanding ' + html_(money(d.balance)) +
+    (d.emi ? ' · EMI ' + html_(money(d.emi)) : '') +
+    (d.rate ? ' · rate ' + html_(Number(d.rate).toFixed(2)) + '%' : ' · interest rate not recorded') + '</div>'
+  ).join('') + '</div><p class="muted">The email summarises recorded balances; it does not assume that prepayment is optimal without checking liquidity, charges and loan terms.</p>';
+}
+
+function dateKey_(d) {
+  return Utilities.formatDate(d, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+}
+function parseDateKey_(key) {
+  const p = String(key).split('-').map(Number);
+  return new Date(p[0], p[1]-1, p[2]);
+}
+
+/**
+ * Run once after replacing the project with this single canonical file.
+ * Removes legacy report triggers in this project and recreates the saved schedules.
+ * It does not change recipients, times, snapshots, secrets or schedule enablement.
+ */
+function installFinTrackV125Triggers() {
+  const handlers = ['sendDailyFinTrackEmail','sendWeeklyFinTrackEmail','sendBiweeklyFinTrackEmail','sendMonthlyFinTrackEmail'];
+  ScriptApp.getProjectTriggers().forEach(t => {
+    if (handlers.indexOf(t.getHandlerFunction()) >= 0) ScriptApp.deleteTrigger(t);
+  });
+  const props = PropertiesService.getScriptProperties();
+  const daily = JSON.parse(props.getProperty(FT_PROP_CONFIG) || '{}');
+  const multi = JSON.parse(props.getProperty(FT_PROP_MULTI_CONFIG) || '{}');
+  if (daily.enabled && Array.isArray(daily.recipients) && daily.recipients.length) recreateDailyTrigger_(daily.time || '08:00');
+  if (multi.schedules) recreateMultiTriggers_(multi.schedules);
+  Logger.log('FINTRACK_IMAGE_DASHBOARD_V125_8 installed. Daily=' + !!daily.enabled + '; weekly=' + !!(multi.schedules && multi.schedules.weekly && multi.schedules.weekly.enabled) + '; biweekly=' + !!(multi.schedules && multi.schedules.biweekly && multi.schedules.biweekly.enabled) + '; monthly=' + !!(multi.schedules && multi.schedules.monthly && multi.schedules.monthly.enabled));
+  return 'FinTrack V125.7 report triggers rebuilt from existing saved settings.';
+}
+
+function recreateDailyTrigger_(time) {
+  deleteDailyTriggers_();
+  const parts = time.split(':').map(Number);
+  const hour = Math.max(0, Math.min(23, parts[0]));
+  const minute = Math.max(0, Math.min(59, parts[1]));
+  ScriptApp.newTrigger(FT_TRIGGER_HANDLER)
+    .timeBased()
+    .inTimezone('Asia/Kolkata')
+    .everyDays(1)
+    .atHour(hour)
+    .nearMinute(minute)
+    .create();
+}
+
+function deleteDailyTriggers_() {
+  ScriptApp.getProjectTriggers().forEach(t => {
+    if (t.getHandlerFunction() === FT_TRIGGER_HANDLER) ScriptApp.deleteTrigger(t);
+  });
+}
+
+function validEmail_(email) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email || ''));
+}
+function currencySymbol_(code) {
+  return ({ INR: '₹', USD: '$', EUR: '€', GBP: '£' })[String(code || 'INR').toUpperCase()] || String(code || '') + ' ';
+}
+function html_(value) {
+  return String(value == null ? '' : value).replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  })[c]);
+}
+function metricCell_(label, value) {
+  return '<td style="width:25%;padding:12px;background:#f8fafc;border:1px solid #e2e8f0">' +
+    '<div style="font-size:11px;color:#64748b">' + html_(label) + '</div>' +
+    '<b style="display:block;font-size:17px;margin-top:6px">' + html_(value) + '</b></td>';
+}
+function json_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
