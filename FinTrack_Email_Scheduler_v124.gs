@@ -60,7 +60,7 @@ function doGet(e) {
     const keyed=props.getProperty(FT_PROP_PUBLISH_ACK_PREFIX+requestId);
     const legacy=keyed?null:JSON.parse(props.getProperty(FT_PROP_PUBLISH_ACK)||'{}');
     const ack=keyed?JSON.parse(keyed):legacy;
-    const result=ack&&ack.requestId===requestId?ack:{ok:false,requestId,error:'No successful server receipt exists for this request. Confirm that this exact Web App deployment includes the latest FinTrack scheduler code.'};
+    const result=ack&&ack.requestId===requestId?ack:{ok:false,pending:true,requestId,error:'Snapshot publication is still processing; retry the receipt check.'};
     return ContentService.createTextOutput(callback+'('+JSON.stringify(result)+');').setMimeType(ContentService.MimeType.JAVASCRIPT);
   }
   return ContentService.createTextOutput(JSON.stringify({
