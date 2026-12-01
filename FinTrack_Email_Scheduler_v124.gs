@@ -1436,7 +1436,50 @@ function logHistoryWindowDiagnostics_(label, summary, start, end) {
 }
 
 function summarizePeriod_(snapshot, start, end) {
-  const allRows = Array.isArray(snapshot.historyRecords) ? snapshot.historyRecords : [];
+  const historyRows = Array.isArray(snapshot.historyRecords) ? snapshot.historyRecords : [];
+  const detailRows = Array.isArray(snapshot.transactionDetails) ? snapshot.transactionDetails : [];
+  const firstNonEmpty_ = (...values) => {
+    for (const value of values) {
+      if (value == null) continue;
+      const text = String(value).trim();
+      if (text) return text;
+    }
+    return '';
+  };
+  const subcategoryOf_ = r => firstNonEmpty_(
+    r && r.subcategory, r && r.subCategory, r && r.sub_category,
+    r && r.expenseSubcategory, r && r.expense_subcategory,
+    r && r.subcategoryName, r && r.subCategoryName,
+    r && r.sub_category_name, r && r.subCategoryLabel
+  );
+  // Daily publishes keep a compact transactionDetails list alongside the
+  // full multi-frequency history. Enrich matching history rows from that
+  // compact list when the history row has no subcategory. Do not double-count.
+  const matchKey_ = r => [
+    recordDateKey_(r),
+    String(r && (r.kind || r.type || r.transactionType) || '').trim().toLowerCase(),
+    finiteAmount_(r && r.amount),
+    String(r && r.category || '').trim().toLowerCase(),
+    String(r && (r.note || r.description || r.notes || r.comment || '')).trim().toLowerCase()
+  ].join('|');
+  const detailQueues_ = new Map();
+  detailRows.forEach(detail => {
+    if (!detail || typeof detail !== 'object') return;
+    const key = matchKey_(detail);
+    if (!detailQueues_.has(key)) detailQueues_.set(key, []);
+    detailQueues_.get(key).push(detail);
+  });
+  const allRows = historyRows.map(row => {
+    if (!row || subcategoryOf_(row)) return row;
+    const queue = detailQueues_.get(matchKey_(row));
+    const detail = queue && queue.length ? queue.shift() : null;
+    const subcategory = subcategoryOf_(detail || {});
+    if (!subcategory) return row;
+    return Object.assign({}, row, {
+      subcategory,
+      note: firstNonEmpty_(row.note, row.description, row.notes, row.comment, detail.note, detail.description, detail.notes, detail.comment)
+    });
+  });
   // TEMPORARY: Diagnose subcategory data reaching the email scheduler.
 // Logs field presence and counts only; does not log transaction amounts or comments.
 
