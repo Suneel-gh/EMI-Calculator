@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- FinTrack v62: prefix-filtered transaction notes and paise-safe display formatting; v61 behavior preserved. -->
+  <!-- FinTrack v63: acknowledged report publishing and complete recent transaction detail; v62 behavior preserved. -->
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#030712">
@@ -6761,31 +6761,70 @@ function ftEmailReportBuildSnapshot(){
  }));
 return {reportSnapshotVersion:3,generatedAt:now.toISOString(),reportTimezone,accountBalancesAsOf:todayKey,month:monthKey,currency,totalCash:Object.values(accountBalances).reduce((n,v)=>n+(Number(v)||0),0),monthIncome,monthExpense,monthNetFlow,accounts,yesterdayExpense,weekExpense,previousWeekExpense,monthExpenses:monthExpense,previousMonthComparable:prevMonthComparable,previousMonthExpense,categories,debtReview,recurringReview,insights:insights.slice(0,5),cautions:cautions.slice(0,8),historyRecords,budgetHistory,debtPosition,historyTruncated,source:'FinTrack latest saved snapshot'};
 }
+function ftEmailReportMakeRequestId(){
+ return (typeof crypto!=='undefined'&&crypto.randomUUID)?crypto.randomUUID():('ft_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2)+'_'+Math.random().toString(36).slice(2));
+}
+function ftEmailReportAwaitServerAck(endpoint,requestId,timeoutMs=20000){
+ return new Promise((resolve,reject)=>{
+  const callback='__ftReportAck_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2);
+  const script=document.createElement('script');
+  let settled=false,timer=null;
+  const cleanup=()=>{
+   if(settled)return;settled=true;
+   if(timer)clearTimeout(timer);
+   try{delete window[callback];}catch(_){window[callback]=undefined;}
+   if(script.parentNode)script.parentNode.removeChild(script);
+  };
+  timer=setTimeout(()=>{cleanup();reject(new Error('Apps Script did not confirm receipt for request '+requestId+'. Check the deployed Web App version and its Executions log.'));},timeoutMs);
+  window[callback]=(result)=>{
+   cleanup();
+   if(result&&result.ok===true&&result.requestId===requestId)resolve(result);
+   else reject(new Error(result&&result.error?result.error:'Apps Script did not confirm the published snapshot.'));
+  };
+  script.onerror=()=>{cleanup();reject(new Error('Could not read the Apps Script acknowledgement. Confirm that the endpoint is the deployed Web App URL.'));};
+  const separator=String(endpoint).includes('?')?'&':'?';
+  script.src=endpoint+separator+'action=ack&requestId='+encodeURIComponent(requestId)+'&callback='+encodeURIComponent(callback)+'&_='+Date.now();
+  (document.head||document.documentElement).appendChild(script);
+ });
+}
 async function ftEmailReportPublishSnapshot(){
  const cfg=ftEmailReportLoad();
  if(!cfg.endpoint||!cfg.secret)return false;
  try{
   const snapshot=ftEmailReportBuildSnapshot();
+  const dailyRequestId=ftEmailReportMakeRequestId();
+  const multiRequestId=ftEmailReportMakeRequestId();
   const {historyRecords,budgetHistory,debtPosition,historyTruncated,...dailySnapshot}=snapshot;
-  // Keep daily Script Properties safely below the 8.5 KB limit while carrying readable transaction detail.
-  dailySnapshot.transactionDetails=(historyRecords||[]).slice(-18).map(r=>({date:r.date,kind:r.kind,amount:r.amount,category:r.category,subcategory:r.subcategory||'',comment:String(r.comment||'').slice(0,180),note:String(r.note||'').slice(0,180)}));
+  // Daily reports cover the latest five calendar days. Keep every available transaction
+  // in that window, not an arbitrary last-18 records drawn from the entire year.
+  const asOf=String(snapshot.accountBalancesAsOf||'').slice(0,10);
+  const cutoffDate=/^\d{4}-\d{2}-\d{2}$/.test(asOf)?new Date(asOf+'T12:00:00Z'):new Date();
+  cutoffDate.setUTCDate(cutoffDate.getUTCDate()-4);
+  const dailyStart=cutoffDate.toISOString().slice(0,10);
+  dailySnapshot.transactionDetails=(historyRecords||[]).filter(r=>String(r.date||'')>=dailyStart&&String(r.date||'')<=asOf)
+   .map(r=>({date:r.date,kind:r.kind,amount:r.amount,category:r.category,subcategory:r.subcategory||'',comment:String(r.comment||'').slice(0,180),note:String(r.note||'').slice(0,180)}));
   while(JSON.stringify(dailySnapshot).length>7800 && dailySnapshot.transactionDetails.length) dailySnapshot.transactionDetails.shift();
-  const dailyPayload={action:'publish',secret:cfg.secret,enabled:!!cfg.enabled,
+  const dailyPayload={action:'publish',requestId:dailyRequestId,secret:cfg.secret,enabled:!!cfg.enabled,
    recipients:Array.isArray(cfg.recipients)?cfg.recipients:[],time:cfg.time||'08:00',
    snapshot:cfg.enabled?dailySnapshot:null};
-  await fetch(cfg.endpoint,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(dailyPayload),keepalive:true});
+  await fetch(cfg.endpoint,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(dailyPayload)});
+  const dailyAck=await ftEmailReportAwaitServerAck(cfg.endpoint,dailyRequestId);
   const multiSchedules={};
   ['weekly','biweekly','monthly'].forEach(k=>{
    const x=cfg.schedules?.[k]||{};
    multiSchedules[k]={enabled:!!x.enabled,recipients:ftEmailParseRecipients(x.recipients),time:x.time||'08:00'};
   });
-  const multiPayload={action:'publishMulti',secret:cfg.secret,schedules:multiSchedules,snapshot};
-  // The full historical payload can exceed the browser's 64 KiB keepalive quota.
-  // This request is awaited while the app is active, so keepalive is unnecessary and unsafe here.
+  const multiPayload={action:'publishMulti',requestId:multiRequestId,secret:cfg.secret,schedules:multiSchedules,snapshot};
   await fetch(cfg.endpoint,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(multiPayload)});
-  cfg.lastPublished=snapshot.generatedAt;ftEmailReportSaveLocal(cfg);return true;
- }catch(err){console.warn('FinTrack email snapshot publish failed:',err);return false;}
+  const multiAck=await ftEmailReportAwaitServerAck(cfg.endpoint,multiRequestId);
+  cfg.lastPublished=snapshot.generatedAt;
+  cfg.lastPublishAck={generatedAt:snapshot.generatedAt,dailyTransactions:dailyAck.transactionCount||0,historyTransactions:multiAck.transactionCount||0,historyBytes:multiAck.storedBytes||0};
+  ftEmailReportSaveLocal(cfg);
+  console.info('FinTrack report snapshots confirmed by Apps Script:',cfg.lastPublishAck);
+  return true;
+ }catch(err){console.error('FinTrack report snapshot publication was not confirmed:',err);return false;}
 }
+
 function ftEmailReportFormatDate(value){
  if(!value)return 'Not published yet';
  const d=new Date(value);if(Number.isNaN(d.getTime()))return 'Not published yet';
@@ -6873,7 +6912,7 @@ async function ftEmailReportSaveSettings(event){
 async function ftEmailReportRefreshSnapshot(){
  const status=document.getElementById('ftEmailReportStatus');if(status)status.textContent='Preparing and submitting the latest financial snapshot…';
  const ok=await ftEmailReportPublishSnapshot();
- if(ok){const cfg=ftEmailReportLoad();cfg.lastPublished=new Date().toISOString();ftEmailReportSaveLocal(cfg);if(status)status.textContent='Snapshot submission sent. Check Apps Script Executions to verify server-side receipt.';}
+ if(ok){if(status)status.textContent='Apps Script confirmed both daily and historical snapshots. Latest transactions are published.';}
  else if(status)status.textContent='Could not submit the snapshot. Check the Web App URL, private key and internet connection.';
 }
 
