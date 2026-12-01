@@ -6822,7 +6822,12 @@ async function ftEmailReportPublishSnapshot(){
   ftEmailReportSaveLocal(cfg);
   console.info('FinTrack report snapshots confirmed by Apps Script:',cfg.lastPublishAck);
   return true;
- }catch(err){console.error('FinTrack report snapshot publication was not confirmed:',err);return false;}
+ }catch(err){
+  const message=String(err&&err.message||err||'Unknown publication error');
+  window.__ftEmailReportLastPublishError=message;
+  console.error('FinTrack report snapshot publication was not confirmed:',err);
+  return false;
+ }
 }
 
 function ftEmailReportFormatDate(value){
@@ -6911,9 +6916,14 @@ async function ftEmailReportSaveSettings(event){
 
 async function ftEmailReportRefreshSnapshot(){
  const status=document.getElementById('ftEmailReportStatus');if(status)status.textContent='Preparing and submitting the latest financial snapshot…';
+ window.__ftEmailReportLastPublishError='';
  const ok=await ftEmailReportPublishSnapshot();
  if(ok){if(status)status.textContent='Apps Script confirmed both daily and historical snapshots. Latest transactions are published.';}
- else if(status)status.textContent='Could not submit the snapshot. Check the Web App URL, private key and internet connection.';
+ else {
+  const reason=String(window.__ftEmailReportLastPublishError||'No acknowledgement was received.');
+  if(status)status.textContent='Snapshot submission failed: '+reason;
+  notify('Snapshot submission failed: '+reason);
+ }
 }
 
 function openBudgetInsights(periodOverride){
