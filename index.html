@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- FinTrack v63: acknowledged report publishing and complete recent transaction detail; v62 behavior preserved. -->
+  <!-- FinTrack v64: independent acknowledged schedule saving; v63 snapshot publishing preserved. -->
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#030712">
@@ -6879,6 +6879,12 @@ function ftOpenEmailReportSettings(editing=false, notice=''){
   <div class="ft-profile-panel p-3"><b class="text-xs">How the reports differ</b><ul class="list-disc pl-4 mt-2 space-y-1 text-[11px] text-slate-400"><li>Daily: existing cash, spending, budget and attention snapshot.</li><li>Weekly: what went well, what changed, budget pressure and next-week actions.</li><li>Biweekly: first-half progress, month-end trajectory and corrections for the remaining days.</li><li>Monthly: what worked, what missed expectations, category and debt position, and next-month priorities.</li></ul><p class="text-[10px] text-amber-300 mt-3">The Apps Script project timezone should remain Asia/Kolkata. Delivery time may vary slightly around the selected hour.</p></div>`);
  document.getElementById('ftProfilePage').dataset.view='email-edit';
 }
+async function ftEmailReportSaveSchedulePreferences(endpoint,secret,schedules){
+ const requestId=ftEmailReportMakeRequestId();
+ const payload={action:'saveSchedules',requestId,secret,schedules};
+ await fetch(endpoint,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(payload)});
+ return await ftEmailReportAwaitServerAck(endpoint,requestId);
+}
 async function ftEmailReportSaveSettings(event){
  event.preventDefault();
  const button=document.getElementById('ftEmailSaveButton'),status=document.getElementById('ftEmailReportStatus');
@@ -6897,22 +6903,23 @@ async function ftEmailReportSaveSettings(event){
  const endpoint=document.getElementById('ftEmailEndpoint')?.value.trim()||'';
  const secret=document.getElementById('ftEmailSecret')?.value.trim()||'';
  if(anyEnabled&&(!endpoint||!secret)){alert('To enable scheduled emails, enter the Apps Script Web App URL and existing private setup key.');return;}
+ if((endpoint&&!secret)||(!endpoint&&secret)){alert('Enter both the deployed Web App URL and its matching private setup key, or clear both.');return;}
  if(endpoint&&!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec$/.test(endpoint)){alert('Enter the deployed Google Apps Script Web App URL ending in /exec.');return;}
- const cfg=ftEmailReportSaveLocal({schedules,endpoint,secret,lastPublished:ftEmailReportLoad().lastPublished});
+ const previous=ftEmailReportLoad();
  if(button){button.disabled=true;button.textContent='Saving…';button.classList.add('opacity-60');}
- if(status)status.textContent='Saving recipient lists and submitting schedule configuration to Google Apps Script…';
+ if(status)status.textContent=endpoint&&secret?'Saving schedule preferences directly to Google Apps Script…':'Saving disabled/local schedule preferences…';
  window.__ftEmailReportLastPublishError='';
- let submitted=false;
- if(cfg.endpoint&&cfg.secret)submitted=await ftEmailReportPublishSnapshot();
- else if(!anyEnabled)submitted=true;
- if(submitted){
-  ftOpenEmailReportSettings(false,'Email schedules saved locally and confirmed by Apps Script.');
+ try{
+  if(endpoint&&secret) await ftEmailReportSaveSchedulePreferences(endpoint,secret,schedules);
+  ftEmailReportSaveLocal({schedules,endpoint,secret,lastPublished:previous.lastPublished});
+  ftOpenEmailReportSettings(false,endpoint&&secret?'Email schedules saved and confirmed by Apps Script.':'Email preferences saved on this device.');
   notify('Financial email schedules saved.');
- }else{
-  const reason=String(window.__ftEmailReportLastPublishError||'No server acknowledgement was received.');
+ }catch(err){
+  const reason=String(err&&err.message||err||'Unknown schedule submission error');
+  window.__ftEmailReportLastPublishError=reason;
   if(button){button.disabled=false;button.textContent='Save email schedules';button.classList.remove('opacity-60');}
-  if(status)status.textContent='Your URL, setup key and schedule preferences are saved on this device, but Apps Script did not confirm the update. Details: '+reason;
-  notify('Local preferences saved; Apps Script update failed: '+reason);
+  if(status)status.textContent='Schedule changes were not committed locally because Apps Script did not confirm them. Your entries remain in this editor. Details: '+reason;
+  notify('Schedule save failed: '+reason);
  }
 }
 
