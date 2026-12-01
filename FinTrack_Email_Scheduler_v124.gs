@@ -1081,12 +1081,9 @@ function buildDashboardImages_(model) {
         1,
         ...topCats.map(entry => {
           const subcategories = findCategoryBucket(subcategoryData, entry[0]);
-          return Math.min(
-            5,
-            Object.keys(subcategories || {}).filter(
-              key => Number(subcategories[key]) > 0
-            ).length
-          );
+          return Object.keys(subcategories || {}).filter(
+            key => Number(subcategories[key]) > 0
+          ).length;
         })
       )
     : 1;
@@ -1094,7 +1091,7 @@ function buildDashboardImages_(model) {
   let heroRowH = 146;
   let accRowH = 30;
   let catRowH = 32;
-  let subRowH = 28;
+  let subRowH = 36;
   let ddHeadH = 68;
   let deepDiveH = panelHdrH + ddHeadH + maxSubCount * subRowH + 10;
   let tkRowH = 27;
@@ -1112,7 +1109,7 @@ function buildDashboardImages_(model) {
     heroRowH = Math.max(108, Math.floor(heroRowH * scale));
     accRowH = Math.max(19, Math.floor(accRowH * scale));
     catRowH = Math.max(21, Math.floor(catRowH * scale));
-    subRowH = Math.max(18, Math.floor(subRowH * scale));
+    subRowH = Math.max(25, Math.floor(subRowH * scale));
     tkRowH = Math.max(18, Math.floor(tkRowH * scale));
     ddHeadH = Math.max(52, Math.floor(ddHeadH * scale));
     deepDiveH = panelHdrH + ddHeadH + maxSubCount * subRowH + 8;
@@ -1289,8 +1286,7 @@ function buildDashboardImages_(model) {
         findCategoryBucket(subcategoryData, cat)
       )
         .filter(entry => Number(entry[1]) > 0)
-        .sort((a, b) => Number(b[1]) - Number(a[1]))
-        .slice(0, 5);
+        .sort((a, b) => Number(b[1]) - Number(a[1]));
 
       const catComments = findCategoryBucket(subcategoryCommentData, cat);
       const matchedBudget = budgets.find(b => String(b.category || '').trim().toLowerCase() === key);
@@ -1335,8 +1331,6 @@ function buildDashboardImages_(model) {
             .slice(0, 2)
             .map(x => x[0]);
 
-          const hasCmt = subCmtList.length > 0;
-
           // Subcategory row background
           bar(cx + 4, sy, ddColW - 8, subRowH - 2, '#f3eee6');
 
@@ -1345,9 +1339,9 @@ function buildDashboardImages_(model) {
             cx + 6,
             sy + 1,
             ddColW * 0.52,
-            Math.max(12, subRowH - 3),
+            13,
             (si + 1) + '. ' + trimText(sub[0], 15),
-            fs(8.5),
+            fs(8.2),
             '#292524',
             true,
             SlidesApp.ParagraphAlignment.START
@@ -1358,12 +1352,25 @@ function buildDashboardImages_(model) {
             cx + ddColW * 0.52,
             sy + 1,
             ddColW * 0.46 - 12,
-            Math.max(12, subRowH - 3),
+            13,
             moneyText(subAmount) + ' (' + subShare + '%)',
-            fs(8.5),
+            fs(8.2),
             '#1c1917',
             true,
             SlidesApp.ParagraphAlignment.END
+          );
+
+          // Surface real transaction comments/notes for each subcategory.
+          txt(
+            cx + 8,
+            sy + 15,
+            ddColW - 16,
+            Math.max(9, subRowH - 16),
+            subCmtList.length ? '↳ ' + trimText(subCmtList.join(' · '), 62) : '↳ No comment / note recorded',
+            fs(6.7),
+            '#78716c',
+            false,
+            SlidesApp.ParagraphAlignment.START
           );
         });
       }
