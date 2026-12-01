@@ -4338,8 +4338,8 @@ body { overscroll-behavior-y: none !important; }
       const weekLabels = [];
       const weeklyTotals = [];
       for (let w = 5; w >= 0; w--) {
-        const start = new Date(now.getTime() - ((w * 7 + 6) * 24 * 60 * 60 * 1000)).toISOString().slice(0, 10);
-        const end = new Date(now.getTime() - (w * 7 * 24 * 60 * 60 * 1000)).toISOString().slice(0, 10);
+        const start = ftDateKeyInTimezone(new Date(now.getTime() - ((w * 7 + 6) * 24 * 60 * 60 * 1000)));
+        const end = ftDateKeyInTimezone(new Date(now.getTime() - (w * 7 * 24 * 60 * 60 * 1000)));
         weekLabels.push(`W-${w === 0 ? 'Curr' : w}`);
         weeklyTotals.push(expenseRecords.filter(r => r.date >= start && r.date <= end && isTrendExpense(r)).reduce((s, it) => s + (parseFloat(it.amount) || 0), 0));
       }
@@ -4386,7 +4386,7 @@ body { overscroll-behavior-y: none !important; }
         }
       });
 
-      const currentYearMonth = document.getElementById('dailyDashMonthSelector').value || now.toISOString().slice(0, 7);
+      const currentYearMonth = document.getElementById('dailyDashMonthSelector').value || ftMonthKeyInTimezone(now);
       const catMap = {};
       expenseRecords.filter(r => r.type === 'Expense' && r.date && r.date.startsWith(currentYearMonth)).forEach(i => catMap[i.category] = (catMap[i.category] || 0) + (parseFloat(i.amount) || 0));
 
@@ -5396,7 +5396,7 @@ body { overscroll-behavior-y: none !important; }
     function resetDebtFormToNew() {
       document.getElementById('editEntryId').value = '';
       document.getElementById('debtForm').reset();
-      document.getElementById('fMonth').value = new Date().toISOString().slice(0, 7);
+      document.getElementById('fMonth').value = ftMonthKeyInTimezone();
     }
 
     function handleDebtSubmission(e) {
@@ -5446,7 +5446,7 @@ body { overscroll-behavior-y: none !important; }
       history.pushState({ modal: 'editDebt' }, '');
       if (document.getElementById('debtModalTitle')) document.getElementById('debtModalTitle').innerText = `Edit: ${item.metric}`;
       document.getElementById('editEntryId').value = item.id;
-      document.getElementById('fMonth').value = item.month || new Date().toISOString().slice(0, 7);
+      document.getElementById('fMonth').value = item.month || ftMonthKeyInTimezone();
       document.getElementById('fMetric').value = item.metric;
       document.getElementById('fCategory').value = item.category;
       document.getElementById('fBalance').value = item.balance;
@@ -6302,7 +6302,7 @@ body { overscroll-behavior-y: none !important; }
 
     function exportJSONBackup() {
       const jsonStr = JSON.stringify(makePortfolioBackup(), null, 2);
-      const fileName = `FinTrack_Full_Backup_${new Date().toISOString().slice(0, 10)}.json`;
+      const fileName = `FinTrack_Full_Backup_${ftDateKeyInTimezone()}.json`;
       downloadBlobWithFallback(jsonStr, fileName, 'application/json;charset=utf-8;');
     }
 
@@ -6317,11 +6317,11 @@ body { overscroll-behavior-y: none !important; }
       try { renderHubOverview(); } catch (startupRenderError) { console.warn('Initial summary tile render:', startupRenderError); }
       history.replaceState({ page: 'hub' }, '');
 
-      const currentMonth = new Date().toISOString().slice(0, 7);
+      const currentMonth = ftMonthKeyInTimezone();
       const fMonth = document.getElementById('fMonth');
       if (fMonth) fMonth.value = currentMonth;
       const expDate = document.getElementById('expDate');
-      if (expDate) expDate.value = new Date().toISOString().slice(0, 10);
+      if (expDate) expDate.value = ftDateKeyInTimezone();
       const planM = document.getElementById('plannerMonthSelector');
       if (planM) planM.value = currentMonth;
       const planDM = document.getElementById('plannerDashMonthSelector');
@@ -6663,7 +6663,7 @@ function ftEmailReportSaveLocal(cfg){
 function ftEmailReportBuildSnapshot(){
  const now=new Date(),pad=n=>String(n).padStart(2,'0'),reportTimezone=ftGetDefaultTimezone(),todayKey=ftDateKeyInTimezone(now,reportTimezone),monthKey=todayKey.slice(0,7),dayOfMonth=Number(todayKey.slice(8,10));
  const key=d=>ftDateKeyInTimezone(d,reportTimezone);
- const dayOffset=(dateKey,n)=>{const p=String(dateKey).split('-').map(Number),d=new Date(Date.UTC(p[0],p[1]-1,p[2]+12));d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};
+ const dayOffset=(dateKey,n)=>{const p=String(dateKey).split('-').map(Number),d=new Date(Date.UTC(p[0],p[1]-1,p[2]+12));d.setUTCDate(d.getUTCDate()+n);return ftDateKeyInTimezone(d);};
  const monthOffset=(dateKey,n)=>{const p=String(dateKey).split('-').map(Number),d=new Date(Date.UTC(p[0],p[1]-1+n,1,12));return d.toISOString().slice(0,7);};
  const firstNonEmpty=(...values)=>{for(const value of values){if(value==null)continue;const text=String(value).trim();if(text)return text;}return '';};
  const records=(Array.isArray(expenseRecords)?expenseRecords:[]).filter(Boolean),type=r=>String(r.type||r.kind||r.transactionType||'').trim().toLowerCase(),isExpense=r=>['expense','spent','outflow'].includes(type(r)),isIncome=r=>['income','inflow'].includes(type(r)),amount=r=>Math.max(0,Number(r.amount)||0),date=r=>{const raw=r.date??r.transactionDate??r.dateTime??r.timestamp??r.createdAt??'';if(raw instanceof Date&&!isNaN(raw.getTime()))return ftDateKeyInTimezone(raw,reportTimezone);const value=String(raw||'').trim();if(/^\d{4}-\d{2}-\d{2}/.test(value))return value.slice(0,10);if(/^\d{10,13}$/.test(value)){const n=Number(value),d=new Date(n<100000000000?n*1000:n);return isNaN(d.getTime())?'':ftDateKeyInTimezone(d,reportTimezone);}const parsed=new Date(value);return value&& !isNaN(parsed.getTime())?ftDateKeyInTimezone(parsed,reportTimezone):'';},sum=arr=>arr.reduce((n,r)=>n+amount(r),0);
@@ -6804,22 +6804,26 @@ async function ftEmailReportPublishSnapshot(){
   const byteLength=value=>new TextEncoder().encode(JSON.stringify(value)).length;
   while(byteLength(dailySnapshot)>8000&&dailySnapshot.transactionDetails.length)dailySnapshot.transactionDetails.shift();
   if(byteLength(dailySnapshot)>8500)throw new Error('Daily snapshot core data exceeds the Apps Script storage limit; no data was submitted.');
-  const dailyPayload={action:'publish',secret:cfg.secret,enabled:!!cfg.enabled,
+  const dailyRequestId=ftEmailReportMakeRequestId();
+  const dailyPayload={action:'publish',requestId:dailyRequestId,secret:cfg.secret,enabled:!!cfg.enabled,
    recipients:Array.isArray(cfg.recipients)?cfg.recipients:[],time:cfg.time||'08:00',
    snapshot:cfg.enabled?dailySnapshot:null};
-  // Preserve the original compatible POST flow. no-cors responses are opaque by design;
-  // awaiting fetch confirms transport completion without requiring a newly deployed ack endpoint.
+  // A completed no-cors fetch only confirms transport. Require the Apps Script's
+  // request-specific acknowledgement before treating the daily snapshot as stored.
   await fetch(cfg.endpoint,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(dailyPayload)});
+  await ftEmailReportAwaitServerAck(cfg.endpoint,dailyRequestId,30000);
   const multiSchedules={};
   ['weekly','biweekly','monthly'].forEach(k=>{
    const x=cfg.schedules?.[k]||{};
    multiSchedules[k]={enabled:!!x.enabled,recipients:ftEmailParseRecipients(x.recipients),time:x.time||'08:00'};
   });
-  const multiPayload={action:'publishMulti',secret:cfg.secret,schedules:multiSchedules,snapshot};
+  const multiRequestId=ftEmailReportMakeRequestId();
+  const multiPayload={action:'publishMulti',requestId:multiRequestId,secret:cfg.secret,schedules:multiSchedules,snapshot};
   await fetch(cfg.endpoint,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(multiPayload)});
+  await ftEmailReportAwaitServerAck(cfg.endpoint,multiRequestId,30000);
   cfg.lastPublished=snapshot.generatedAt;
   ftEmailReportSaveLocal(cfg);
-  console.info('FinTrack report snapshot POSTs completed:',{generatedAt:snapshot.generatedAt,dailyTransactionDetails:dailySnapshot.transactionDetails.length,historicalTransactions:(historyRecords||[]).length});
+  console.info('FinTrack report snapshots server-confirmed:',{generatedAt:snapshot.generatedAt,reportTimezone:snapshot.reportTimezone,dailyTransactionDetails:dailySnapshot.transactionDetails.length,historicalTransactions:(historyRecords||[]).length,dailyReceipt:'confirmed',historicalReceipt:'confirmed'});
   return true;
  }catch(err){
   const message=String(err&&err.message||err||'Unknown publication error');
@@ -6936,7 +6940,7 @@ function openBudgetInsights(periodOverride){
  const now=new Date(),month=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0'),all=(expenseRecords||[]).filter(Boolean);
  const periodStart=new Date(now);periodStart.setHours(0,0,0,0);if(selectedPeriod==='7D')periodStart.setDate(periodStart.getDate()-6);else if(selectedPeriod==='30D')periodStart.setDate(periodStart.getDate()-29);else if(selectedPeriod==='3M')periodStart.setMonth(periodStart.getMonth()-3);else if(selectedPeriod==='1Y')periodStart.setFullYear(periodStart.getFullYear()-1);else periodStart.setTime(0);
  const periodStartKey=periodStart.getFullYear()+'-'+String(periodStart.getMonth()+1).padStart(2,'0')+'-'+String(periodStart.getDate()).padStart(2,'0');
- const periodRecords=all.filter(r=>{const d=String(r.date||'').slice(0,10);return d&&d<=now.toISOString().slice(0,10)&&d>=periodStartKey;});
+ const periodRecords=all.filter(r=>{const d=String(r.date||'').slice(0,10);return d&&d<=ftDateKeyInTimezone(now)&&d>=periodStartKey;});
  const startOfWeek=new Date(now);startOfWeek.setHours(0,0,0,0);startOfWeek.setDate(startOfWeek.getDate()-6);
  const dateKey=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
  const todayKey=dateKey(now),weekStartKey=dateKey(startOfWeek),typeOf=r=>String(r.type||'').toLowerCase();
@@ -6984,7 +6988,7 @@ function openBudgetInsights(periodOverride){
  window.scrollTo({top:0,behavior:'smooth'});
 
  const periodButtons=['7D','30D','3M','1Y','All'].map(k=>`<button type="button" onclick="openBudgetInsights('${k}')" class="rounded-xl px-3 py-2 text-xs font-bold ${selectedPeriod===k?'bg-blue-600 text-white':'bg-slate-900 border border-white/10 text-slate-300'}">${k}</button>`).join('');
- page.insertAdjacentHTML('afterbegin',`<div class="grid grid-cols-5 gap-2 mb-3">${periodButtons}</div><p class="text-[10px] text-slate-500 mb-3">Showing ${selectedPeriod} transaction-based insights (${periodStartKey} to ${now.toISOString().slice(0,10)}). Budget targets remain the current month's targets.</p>`);
+ page.insertAdjacentHTML('afterbegin',`<div class="grid grid-cols-5 gap-2 mb-3">${periodButtons}</div><p class="text-[10px] text-slate-500 mb-3">Showing ${selectedPeriod} transaction-based insights (${periodStartKey} to ${ftDateKeyInTimezone(now)}). Budget targets remain the current month's targets.</p>`);
  const priorStart=new Date(startOfWeek);priorStart.setDate(priorStart.getDate()-7);const priorStartKey=dateKey(priorStart),priorEnd=new Date(startOfWeek);priorEnd.setDate(priorEnd.getDate()-1);const priorEndKey=dateKey(priorEnd);
  const priorWeek=all.filter(r=>{const d=String(r.date||'').slice(0,10);return d>=priorStartKey&&d<=priorEndKey;});const priorSpend=sum(priorWeek,isExpense),delta=weekSpent-priorSpend,deltaPct=priorSpend>0?delta/priorSpend*100:null;
  page.insertAdjacentHTML('beforeend',`<div class="ft-home-card p-4"><div class="flex items-center gap-3 mb-3"><span class="w-9 h-9 rounded-xl bg-cyan-500/15 text-cyan-300 flex items-center justify-center"><i class="fa-solid fa-calendar-week"></i></span><div><h3 class="font-extrabold">Week-on-week comparison</h3><p class="text-xs text-slate-400">Last 7 days vs the preceding 7 days</p></div></div><div class="grid grid-cols-2 gap-3"><div class="rounded-xl bg-white/5 p-3"><p class="text-xs text-slate-400">Current 7 days</p><strong class="text-lg">${fmt(weekSpent)}</strong></div><div class="rounded-xl bg-white/5 p-3"><p class="text-xs text-slate-400">Previous 7 days</p><strong class="text-lg">${fmt(priorSpend)}</strong></div></div><p class="text-xs mt-3 ${delta<=0?'text-emerald-300':'text-amber-200'}">${priorSpend===0?'Not enough previous-week data for a percentage comparison.':`${delta>0?'Spending increased':'Spending decreased'} by ${fmt(Math.abs(delta))} (${Math.abs(deltaPct).toFixed(1)}%).`}</p><p class="text-[10px] text-slate-500 mt-1">Only dated expense transactions are included. Transfers are excluded.</p></div>`);
@@ -7144,7 +7148,7 @@ function ft42SetEmergencyMonths(months){localStorage.setItem('ft42_emergency_mon
 function ft42CheckPurchase(){const amount=Math.max(0,Number(document.getElementById('ftPurchaseAmount')?.value)||0),date=document.getElementById('ftPurchaseDate')?.value||'',b=ft42Balances(),total=Object.values(b).reduce((a,v)=>a+(Number(v)||0),0),rec=ft42Load(FT42_KEY.recurring),futureBills=rec.filter(r=>String(r.type).toLowerCase()==='expense').reduce((s,r)=>s+(Number(r.amount)||0),0),result=document.getElementById('ftPurchaseResult');if(!result)return;const after=total-amount-futureBills;result.innerHTML=`<div class="rounded-xl ${after<0?'bg-rose-500/10 text-rose-200':'bg-emerald-500/10 text-emerald-200'} p-3"><strong>${after<0?'Potentially unaffordable':'Appears affordable on this simplified balance check'}</strong><p class="mt-1">Current combined balance ${ft42Money(total)} − purchase ${ft42Money(amount)} − listed recurring expenses ${ft42Money(futureBills)} = ${ft42Money(after)} estimated before other future spending.${date?' Purchase date: '+escapeHTML(date)+'.':''}</p><p class="text-[10px] mt-1">This is not a full account-by-account cash forecast; preserve emergency funds and verify payment timing.</p></div>`;}
 function ft42ToggleGoalPause(i){const a=ft42Load(FT42_KEY.goals);if(!a[i])return;a[i].paused=!a[i].paused;ft42Save(FT42_KEY.goals,a);ft42RenderGoals();}
 function ft42EditGoal(i){const a=ft42Load(FT42_KEY.goals),g=a[i];if(!g)return;const target=prompt('Update target amount (₹)',String(g.target));if(target===null)return;const date=prompt('Update target date (YYYY-MM-DD)',String(g.targetDate||''));if(date===null)return;const contribution=prompt('Planned monthly contribution (₹)',String(g.monthlyContribution||0));if(contribution===null)return;const t=Number(target),c=Number(contribution);if(!Number.isFinite(t)||t<=0||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(c)||c<0){alert('Please enter a valid target, date and contribution.');return;}a[i]={...g,target:t,targetDate:date,monthlyContribution:c};ft42Save(FT42_KEY.goals,a);ft42RenderGoals();}
-function ft42RecordGoalContribution(i){const a=ft42Load(FT42_KEY.goals),g=a[i];if(!g)return;const val=prompt('Enter the total amount actually saved toward this goal (₹). This updates goal progress only; it does not alter account balances or create a transaction.',String(g.saved||0));if(val===null)return;const n=Number(val);if(!Number.isFinite(n)||n<0){alert('Enter a valid non-negative amount.');return;}g.saved=n;g.contributionHistory=Array.isArray(g.contributionHistory)?g.contributionHistory:[];g.contributionHistory.push({date:new Date().toISOString().slice(0,10),saved:n});ft42Save(FT42_KEY.goals,a);ft42RenderGoals();}
+function ft42RecordGoalContribution(i){const a=ft42Load(FT42_KEY.goals),g=a[i];if(!g)return;const val=prompt('Enter the total amount actually saved toward this goal (₹). This updates goal progress only; it does not alter account balances or create a transaction.',String(g.saved||0));if(val===null)return;const n=Number(val);if(!Number.isFinite(n)||n<0){alert('Enter a valid non-negative amount.');return;}g.saved=n;g.contributionHistory=Array.isArray(g.contributionHistory)?g.contributionHistory:[];g.contributionHistory.push({date:ftDateKeyInTimezone(),saved:n});ft42Save(FT42_KEY.goals,a);ft42RenderGoals();}
 
 function ft42AddGoal(e){e.preventDefault();const a=ft42Load(FT42_KEY.goals);a.push({name:document.getElementById('ftGoalName').value.trim(),target:Number(document.getElementById('ftGoalTarget').value)||0,saved:Number(document.getElementById('ftGoalSaved').value)||0,targetDate:document.getElementById('ftGoalDate').value,account:document.getElementById('ftGoalAccount').value.trim(),priority:document.getElementById('ftGoalPriority')?.value||'Normal',monthlyContribution:Number(document.getElementById('ftGoalContribution')?.value)||0,inflationAdjusted:!!document.getElementById('ftGoalInflation')?.checked,paused:false,contributionHistory:[],createdAt:new Date().toISOString()});ft42Save(FT42_KEY.goals,a);ft42RenderGoals();}
 function ft42DeleteGoal(i){const a=ft42Load(FT42_KEY.goals);a.splice(i,1);ft42Save(FT42_KEY.goals,a);ft42RenderGoals();}
@@ -7156,7 +7160,7 @@ function ft42ShowScoreDetails(){ft42ToggleScoreDetails();}
 <script id="fintrack-v50-enhancements">
 const FT50_KEYS={receipts:'fintrack_receipt_register_v1'};
 const ft50Esc=v=>escapeHTML(String(v??''));
-function ft50DateNow(){return new Date().toISOString().slice(0,10)}
+function ft50DateNow(){return ftDateKeyInTimezone()}
 function ft50SavePlannerKey(key,rows){localStorage.setItem(key,JSON.stringify(rows));if(firebaseUser&&firestoreDB&&navigator.onLine!==false)pushAllDataToCloud(firebaseUser.uid).then(ok=>{if(!ok)notify('Saved locally; cloud sync pending.')});}
 function ft50UpdateRecurringFields(){
  const type=document.getElementById('ft50RecType')?.value||'expense',cat=document.getElementById('ft50RecCategory');if(!cat)return;const items=type==='income'?incomeCategories:expenseCategories;const old=cat.value;cat.innerHTML=(items||[]).map(c=>`<option value="${ft50Esc(c)}">${ft50Esc(c)}</option>`).join('');if(old&&[...cat.options].some(o=>o.value===old))cat.value=old;
@@ -7170,7 +7174,7 @@ function ft50RenderRecurring(){
 }
 function ft50AddRecurring(e){e.preventDefault();const rows=ft42Load(FT42_KEY.recurring),name=document.getElementById('ft50RecName').value.trim(),amount=Number(document.getElementById('ft50RecAmount').value),date=document.getElementById('ft50RecDate').value;if(!name||!Number.isFinite(amount)||amount<=0||!/^\d{4}-\d{2}-\d{2}$/.test(date)){notify('Enter a name, positive amount and valid due date.');return;}rows.push({id:'rec_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,8),name,type:document.getElementById('ft50RecType').value,amount,frequency:document.getElementById('ft50RecFrequency').value,nextDate:date,category:document.getElementById('ft50RecCategory').value||'',account:document.getElementById('ft50RecAccount').value||'',variable:document.getElementById('ft50RecVariable').checked,paidOccurrences:[],createdAt:new Date().toISOString()});ft50SavePlannerKey(FT42_KEY.recurring,rows);document.getElementById('ft50RecurringForm').reset();document.getElementById('ft50RecDate').value=ft50DateNow();ft50RenderRecurring();notify('Recurring schedule saved. No transaction was created.');}
 function ft50DeleteRecurring(i){if(!confirm('Delete this recurring schedule? Past transactions will remain.'))return;const rows=ft42Load(FT42_KEY.recurring);rows.splice(i,1);ft50SavePlannerKey(FT42_KEY.recurring,rows);ft50RenderRecurring();}
-function ft50NextDue(r){const d=new Date(String(r.nextDate||'')+'T12:00:00');if(Number.isNaN(d.getTime()))return null;const f=String(r.frequency||'Monthly').toLowerCase();if(f==='daily')d.setDate(d.getDate()+1);else if(f==='weekly')d.setDate(d.getDate()+7);else if(f==='quarterly')d.setMonth(d.getMonth()+3);else if(f==='annual')d.setFullYear(d.getFullYear()+1);else d.setMonth(d.getMonth()+1);return d.toISOString().slice(0,10)}
+function ft50NextDue(r){const d=new Date(String(r.nextDate||'')+'T12:00:00');if(Number.isNaN(d.getTime()))return null;const f=String(r.frequency||'Monthly').toLowerCase();if(f==='daily')d.setDate(d.getDate()+1);else if(f==='weekly')d.setDate(d.getDate()+7);else if(f==='quarterly')d.setMonth(d.getMonth()+3);else if(f==='annual')d.setFullYear(d.getFullYear()+1);else d.setMonth(d.getMonth()+1);return ftDateKeyInTimezone(d)}
 function ft50ConfirmOccurrence(i){const rows=ft42Load(FT42_KEY.recurring),r=rows[i];if(!r)return;const due=String(r.nextDate||'');if(!due){notify('Add a valid due date first.');return;}r.paidOccurrences=Array.isArray(r.paidOccurrences)?r.paidOccurrences:[];const occurrenceId=String(r.id||('rec_'+i))+'@'+due;if(r.paidOccurrences.includes(due)||expenseRecords.some(x=>String(x.recurringOccurrenceId||'')===occurrenceId)){notify('This occurrence has already been recorded.');return;}if(!confirm(`Confirm this ${String(r.type).toLowerCase()==='income'?'income':'expense'}?\n${r.name}\n${due}\n${formatINR(Number(r.amount)||0)}\n\nThis will create one actual transaction.`))return;const type=String(r.type).toLowerCase()==='income'?'Income':'Expense';const record={id:'ftrec_'+occurrenceId.replace(/[^a-zA-Z0-9_-]/g,'_'),type,date:due,amount:Number(r.amount)||0,category:r.category|| (type==='Income'?'Other Income':'Other'),account:r.account||((accountsList[0]&&(typeof accountsList[0]==='string'?accountsList[0]:accountsList[0].name))||''),note:`Recurring: ${r.name}`,recurringOccurrenceId:occurrenceId};expenseRecords.push(record);r.paidOccurrences.push(due);r.lastRecordedDate=due;r.nextDate=ft50NextDue(r)||due;ft50SavePlannerKey(FT42_KEY.recurring,rows);saveExpenseStorage();renderExpenseHistoryTable();renderDailySummary();renderHubOverview();ft50RenderRecurring();notify('Confirmed payment recorded once.');}
 function ft50ReportRows(){const period=document.getElementById('ft50ReportPeriod')?.value||'month',now=new Date(),month=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0'),qStart=now.getFullYear()+'-'+String(Math.floor(now.getMonth()/3)*3+1).padStart(2,'0'),year=String(now.getFullYear());return (expenseRecords||[]).filter(r=>{const d=String(r.date||r.transactionDate||'').slice(0,10);if(!d)return period==='all';if(period==='month')return d.slice(0,7)===month;if(period==='quarter')return d.slice(0,7)>=qStart&&d.slice(0,7)<=month;if(period==='year')return d.slice(0,4)===year;return true;});}
 function ft50RenderReports(){const dateInput=document.getElementById('ft50ReceiptDate');if(dateInput&&!dateInput.value)dateInput.value=ft50DateNow();const out=document.getElementById('ft50ReportSummary');if(!out)return;const rows=ft50ReportRows(),type=r=>String(r.type||'').toLowerCase(),income=rows.filter(r=>['income','inflow'].includes(type(r))).reduce((s,r)=>s+(Number(r.amount)||0),0),expense=rows.filter(r=>['expense','spent','outflow'].includes(type(r))).reduce((s,r)=>s+(Number(r.amount)||0),0),transfers=rows.filter(r=>type(r)==='transfer').reduce((s,r)=>s+(Number(r.amount)||0),0),cats={};rows.filter(r=>['expense','spent','outflow'].includes(type(r))).forEach(r=>{const c=String(r.category||'Uncategorised');cats[c]=(cats[c]||0)+(Number(r.amount)||0)});out.innerHTML=`<div class="grid grid-cols-2 gap-2"><div class="rounded-xl bg-emerald-500/10 p-3"><span class="text-[10px] text-slate-400">Income</span><strong class="block text-base text-emerald-300">${formatINR(income)}</strong></div><div class="rounded-xl bg-rose-500/10 p-3"><span class="text-[10px] text-slate-400">Expenses</span><strong class="block text-base text-rose-300">${formatINR(expense)}</strong></div><div class="rounded-xl bg-white/5 p-3"><span class="text-[10px] text-slate-400">Net cash flow</span><strong class="block text-base ${income-expense>=0?'text-emerald-300':'text-rose-300'}">${formatINR(income-expense)}</strong></div><div class="rounded-xl bg-white/5 p-3"><span class="text-[10px] text-slate-400">Transfers (excluded)</span><strong class="block text-base">${formatINR(transfers)}</strong></div></div><div class="rounded-xl border border-white/10 p-3"><h4 class="text-xs font-bold mb-2">Expenses by category</h4>${Object.entries(cats).sort((a,b)=>b[1]-a[1]).map(([c,v])=>`<div class="flex justify-between gap-3 py-2 border-b border-white/5 text-xs"><span>${ft50Esc(c)}</span><strong>${formatINR(v)}</strong></div>`).join('')||'<p class="text-xs text-slate-500">No expenses in this period.</p>'}<p class="text-[10px] text-slate-500 mt-2">${rows.length} transactions included. Transfers are reported separately and excluded from income/expense totals.</p></div>`;const recs=ft42Load(FT42_KEY.receipts);const list=document.getElementById('ft50ReceiptList');if(list)list.innerHTML=recs.map((r,i)=>`<div class="flex justify-between gap-2 rounded-lg bg-white/5 p-2 text-xs"><div><strong>${ft50Esc(r.title)}</strong><p class="text-slate-400">${ft50Esc(r.date)} · ${ft50Esc(r.category||'No category')} · ${r.amount?formatINR(r.amount):'amount not set'}</p>${r.note?`<p class="text-[10px] text-slate-500">${ft50Esc(r.note)}</p>`:''}</div><button type="button" onclick="ft50DeleteReceiptRef(${i})" class="text-rose-300">Delete</button></div>`).join('')||'<p class="text-xs text-slate-500">No receipt references saved.</p>';const cat=document.getElementById('ft50ReceiptCategory');if(cat){const old=cat.value;cat.innerHTML='<option value="">Choose category</option>'+[...new Set([...(expenseCategories||[]),...(incomeCategories||[])])].map(c=>`<option>${ft50Esc(c)}</option>`).join('');if(old)cat.value=old;}}
