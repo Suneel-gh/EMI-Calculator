@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- FinTrack v64: independent acknowledged schedule saving; v63 snapshot publishing preserved. -->
+  <!-- FinTrack v65: restore compatible snapshot POST flow; keep five-day transaction details. -->
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#030712">
@@ -6792,40 +6792,39 @@ async function ftEmailReportPublishSnapshot(){
  if(!cfg.endpoint||!cfg.secret)return false;
  try{
   const snapshot=ftEmailReportBuildSnapshot();
-  const dailyRequestId=ftEmailReportMakeRequestId();
-  const multiRequestId=ftEmailReportMakeRequestId();
   const {historyRecords,budgetHistory,debtPosition,historyTruncated,...dailySnapshot}=snapshot;
-  // Daily reports cover the latest five calendar days. Keep every available transaction
-  // in that window, not an arbitrary last-18 records drawn from the entire year.
+  // Keep the daily payload below the Apps Script per-property limit using UTF-8 byte size,
+  // not JavaScript character count (transaction notes may contain multi-byte characters).
   const asOf=String(snapshot.accountBalancesAsOf||'').slice(0,10);
   const cutoffDate=/^\d{4}-\d{2}-\d{2}$/.test(asOf)?new Date(asOf+'T12:00:00Z'):new Date();
   cutoffDate.setUTCDate(cutoffDate.getUTCDate()-4);
   const dailyStart=cutoffDate.toISOString().slice(0,10);
   dailySnapshot.transactionDetails=(historyRecords||[]).filter(r=>String(r.date||'')>=dailyStart&&String(r.date||'')<=asOf)
    .map(r=>({date:r.date,kind:r.kind,amount:r.amount,category:r.category,subcategory:r.subcategory||'',comment:String(r.comment||'').slice(0,180),note:String(r.note||'').slice(0,180)}));
-  while(JSON.stringify(dailySnapshot).length>7800 && dailySnapshot.transactionDetails.length) dailySnapshot.transactionDetails.shift();
-  const dailyPayload={action:'publish',requestId:dailyRequestId,secret:cfg.secret,enabled:!!cfg.enabled,
+  const byteLength=value=>new TextEncoder().encode(JSON.stringify(value)).length;
+  while(byteLength(dailySnapshot)>8000&&dailySnapshot.transactionDetails.length)dailySnapshot.transactionDetails.shift();
+  if(byteLength(dailySnapshot)>8500)throw new Error('Daily snapshot core data exceeds the Apps Script storage limit; no data was submitted.');
+  const dailyPayload={action:'publish',secret:cfg.secret,enabled:!!cfg.enabled,
    recipients:Array.isArray(cfg.recipients)?cfg.recipients:[],time:cfg.time||'08:00',
    snapshot:cfg.enabled?dailySnapshot:null};
+  // Preserve the original compatible POST flow. no-cors responses are opaque by design;
+  // awaiting fetch confirms transport completion without requiring a newly deployed ack endpoint.
   await fetch(cfg.endpoint,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(dailyPayload)});
-  const dailyAck=await ftEmailReportAwaitServerAck(cfg.endpoint,dailyRequestId);
   const multiSchedules={};
   ['weekly','biweekly','monthly'].forEach(k=>{
    const x=cfg.schedules?.[k]||{};
    multiSchedules[k]={enabled:!!x.enabled,recipients:ftEmailParseRecipients(x.recipients),time:x.time||'08:00'};
   });
-  const multiPayload={action:'publishMulti',requestId:multiRequestId,secret:cfg.secret,schedules:multiSchedules,snapshot};
+  const multiPayload={action:'publishMulti',secret:cfg.secret,schedules:multiSchedules,snapshot};
   await fetch(cfg.endpoint,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(multiPayload)});
-  const multiAck=await ftEmailReportAwaitServerAck(cfg.endpoint,multiRequestId);
   cfg.lastPublished=snapshot.generatedAt;
-  cfg.lastPublishAck={generatedAt:snapshot.generatedAt,dailyTransactions:dailyAck.transactionCount||0,historyTransactions:multiAck.transactionCount||0,historyBytes:multiAck.storedBytes||0};
   ftEmailReportSaveLocal(cfg);
-  console.info('FinTrack report snapshots confirmed by Apps Script:',cfg.lastPublishAck);
+  console.info('FinTrack report snapshot POSTs completed:',{generatedAt:snapshot.generatedAt,dailyTransactionDetails:dailySnapshot.transactionDetails.length,historicalTransactions:(historyRecords||[]).length});
   return true;
  }catch(err){
   const message=String(err&&err.message||err||'Unknown publication error');
   window.__ftEmailReportLastPublishError=message;
-  console.error('FinTrack report snapshot publication was not confirmed:',err);
+  console.error('FinTrack email snapshot publish failed:',err);
   return false;
  }
 }
@@ -6879,12 +6878,6 @@ function ftOpenEmailReportSettings(editing=false, notice=''){
   <div class="ft-profile-panel p-3"><b class="text-xs">How the reports differ</b><ul class="list-disc pl-4 mt-2 space-y-1 text-[11px] text-slate-400"><li>Daily: existing cash, spending, budget and attention snapshot.</li><li>Weekly: what went well, what changed, budget pressure and next-week actions.</li><li>Biweekly: first-half progress, month-end trajectory and corrections for the remaining days.</li><li>Monthly: what worked, what missed expectations, category and debt position, and next-month priorities.</li></ul><p class="text-[10px] text-amber-300 mt-3">The Apps Script project timezone should remain Asia/Kolkata. Delivery time may vary slightly around the selected hour.</p></div>`);
  document.getElementById('ftProfilePage').dataset.view='email-edit';
 }
-async function ftEmailReportSaveSchedulePreferences(endpoint,secret,schedules){
- const requestId=ftEmailReportMakeRequestId();
- const payload={action:'saveSchedules',requestId,secret,schedules};
- await fetch(endpoint,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(payload)});
- return await ftEmailReportAwaitServerAck(endpoint,requestId);
-}
 async function ftEmailReportSaveSettings(event){
  event.preventDefault();
  const button=document.getElementById('ftEmailSaveButton'),status=document.getElementById('ftEmailReportStatus');
@@ -6906,26 +6899,21 @@ async function ftEmailReportSaveSettings(event){
  if((endpoint&&!secret)||(!endpoint&&secret)){alert('Enter both the deployed Web App URL and its matching private setup key, or clear both.');return;}
  if(endpoint&&!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec$/.test(endpoint)){alert('Enter the deployed Google Apps Script Web App URL ending in /exec.');return;}
  const previous=ftEmailReportLoad();
+ const cfg=ftEmailReportSaveLocal({schedules,endpoint,secret,lastPublished:previous.lastPublished});
  if(button){button.disabled=true;button.textContent='Saving…';button.classList.add('opacity-60');}
- if(status)status.textContent=endpoint&&secret?'Saving schedule preferences directly to Google Apps Script…':'Saving disabled/local schedule preferences…';
+ if(status)status.textContent=endpoint&&secret?'Saving preferences and publishing the latest financial snapshot…':'Saving disabled/local schedule preferences…';
  window.__ftEmailReportLastPublishError='';
- try{
-  if(endpoint&&secret) await ftEmailReportSaveSchedulePreferences(endpoint,secret,schedules);
-  ftEmailReportSaveLocal({schedules,endpoint,secret,lastPublished:previous.lastPublished});
-  // Preserve the previous save-time snapshot refresh as a best-effort follow-up.
-  // A snapshot failure must never roll back or block confirmed schedule preferences.
-  let snapshotPublished=true;
-  if(endpoint&&secret) snapshotPublished=await ftEmailReportPublishSnapshot();
-  const snapshotNotice=!snapshotPublished?' Schedule preferences are saved, but the latest financial snapshot still needs attention: '+String(window.__ftEmailReportLastPublishError||'No server acknowledgement was received.'):'';
-  ftOpenEmailReportSettings(false,(endpoint&&secret?'Email schedules saved and confirmed by Apps Script.':'Email preferences saved on this device.')+snapshotNotice);
+ let submitted=false;
+ if(cfg.endpoint&&cfg.secret)submitted=await ftEmailReportPublishSnapshot();
+ else if(!anyEnabled)submitted=true;
+ if(submitted){
+  ftOpenEmailReportSettings(false,endpoint&&secret?'Preferences saved and publishing requests sent to Apps Script.':'Email preferences saved on this device.');
   notify('Financial email schedules saved.');
-  if(!snapshotPublished)notify('Schedule preferences are saved. Snapshot refresh needs attention: '+String(window.__ftEmailReportLastPublishError||'No server acknowledgement was received.'));
- }catch(err){
-  const reason=String(err&&err.message||err||'Unknown schedule submission error');
-  window.__ftEmailReportLastPublishError=reason;
+ }else{
+  const reason=String(window.__ftEmailReportLastPublishError||'The request could not be sent. Check the Web App URL, setup key and internet connection.');
   if(button){button.disabled=false;button.textContent='Save email schedules';button.classList.remove('opacity-60');}
-  if(status)status.textContent='Schedule changes were not committed locally because Apps Script did not confirm them. Your entries remain in this editor. Details: '+reason;
-  notify('Schedule save failed: '+reason);
+  if(status)status.textContent='Preferences are saved on this device, but snapshot / schedule submission failed: '+reason;
+  notify('Preferences saved locally; Apps Script submission failed: '+reason);
  }
 }
 
@@ -6933,9 +6921,9 @@ async function ftEmailReportRefreshSnapshot(){
  const status=document.getElementById('ftEmailReportStatus');if(status)status.textContent='Preparing and submitting the latest financial snapshot…';
  window.__ftEmailReportLastPublishError='';
  const ok=await ftEmailReportPublishSnapshot();
- if(ok){if(status)status.textContent='Apps Script confirmed both daily and historical snapshots. Latest transactions are published.';}
+ if(ok){if(status)status.textContent='Latest daily and historical snapshot submissions completed. The existing Apps Script publishing endpoint was used.';}
  else {
-  const reason=String(window.__ftEmailReportLastPublishError||'No acknowledgement was received.');
+  const reason=String(window.__ftEmailReportLastPublishError||'The request could not be sent.');
   if(status)status.textContent='Snapshot submission failed: '+reason;
   notify('Snapshot submission failed: '+reason);
  }
