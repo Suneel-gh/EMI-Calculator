@@ -6770,27 +6770,45 @@ return {reportSnapshotVersion:3,generatedAt:now.toISOString(),reportTimezone,acc
 function ftEmailReportMakeRequestId(){
  return (typeof crypto!=='undefined'&&crypto.randomUUID)?crypto.randomUUID():('ft_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2)+'_'+Math.random().toString(36).slice(2));
 }
-function ftEmailReportAwaitServerAck(endpoint,requestId,timeoutMs=20000){
+function ftEmailReportAwaitServerAck(endpoint,requestId,timeoutMs=30000){
  return new Promise((resolve,reject)=>{
-  const callback='__ftReportAck_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2);
-  const script=document.createElement('script');
-  let settled=false,timer=null;
-  const cleanup=()=>{
-   if(settled)return;settled=true;
-   if(timer)clearTimeout(timer);
-   try{delete window[callback];}catch(_){window[callback]=undefined;}
-   if(script.parentNode)script.parentNode.removeChild(script);
+  const started=Date.now();
+  let finished=false;
+  const finish=(error,result)=>{
+   if(finished)return;finished=true;
+   if(error)reject(error);else resolve(result);
   };
-  timer=setTimeout(()=>{cleanup();reject(new Error('Apps Script did not confirm receipt for request '+requestId+'. Check the deployed Web App version and its Executions log.'));},timeoutMs);
-  window[callback]=(result)=>{
-   cleanup();
-   if(result&&result.ok===true&&result.requestId===requestId)resolve(result);
-   else reject(new Error(result&&result.error?result.error:'Apps Script did not confirm the published snapshot.'));
+  const poll=()=>{
+   if(finished)return;
+   if(Date.now()-started>=timeoutMs){
+    finish(new Error('Apps Script did not confirm that snapshot '+requestId+' was stored within '+Math.round(timeoutMs/1000)+' seconds. The app has not marked this snapshot as published. Check Apps Script Executions.'));
+    return;
+   }
+   const callback='__ftReportAck_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2);
+   const script=document.createElement('script');
+   let callbackHandled=false;
+   const cleanup=()=>{
+    try{delete window[callback];}catch(_){window[callback]=undefined;}
+    if(script.parentNode)script.parentNode.removeChild(script);
+   };
+   window[callback]=(result)=>{
+    if(callbackHandled||finished)return;callbackHandled=true;cleanup();
+    if(result&&result.ok===true&&result.requestId===requestId){finish(null,result);return;}
+    if(result&&result.requestId===requestId&&result.pending===true){
+     setTimeout(poll,800);
+     return;
+    }
+    finish(new Error(result&&result.error?result.error:'Apps Script did not confirm storage of the submitted snapshot.'));
+   };
+   script.onerror=()=>{
+    if(callbackHandled||finished)return;callbackHandled=true;cleanup();
+    finish(new Error('Could not read the Apps Script receipt endpoint. Confirm that the saved Web App URL points to the deployed scheduler.'));
+   };
+   const separator=String(endpoint).includes('?')?'&':'?';
+   script.src=endpoint+separator+'action=ack&requestId='+encodeURIComponent(requestId)+'&callback='+encodeURIComponent(callback)+'&_='+Date.now();
+   (document.head||document.documentElement).appendChild(script);
   };
-  script.onerror=()=>{cleanup();reject(new Error('Could not read the Apps Script acknowledgement. Confirm that the endpoint is the deployed Web App URL.'));};
-  const separator=String(endpoint).includes('?')?'&':'?';
-  script.src=endpoint+separator+'action=ack&requestId='+encodeURIComponent(requestId)+'&callback='+encodeURIComponent(callback)+'&_='+Date.now();
-  (document.head||document.documentElement).appendChild(script);
+  poll();
  });
 }
 async function ftEmailReportPublishSnapshot(){
@@ -6810,22 +6828,32 @@ async function ftEmailReportPublishSnapshot(){
   const byteLength=value=>new TextEncoder().encode(JSON.stringify(value)).length;
   while(byteLength(dailySnapshot)>8000&&dailySnapshot.transactionDetails.length)dailySnapshot.transactionDetails.shift();
   if(byteLength(dailySnapshot)>8500)throw new Error('Daily snapshot core data exceeds the Apps Script storage limit; no data was submitted.');
-  const dailyPayload={action:'publish',secret:cfg.secret,enabled:!!cfg.enabled,
+  const dailyRequestId=ftEmailReportMakeRequestId();
+  const dailyPayload={action:'publish',requestId:dailyRequestId,secret:cfg.secret,enabled:!!cfg.enabled,
    recipients:Array.isArray(cfg.recipients)?cfg.recipients:[],time:cfg.time||'08:00',
    snapshot:cfg.enabled?dailySnapshot:null};
-  // Preserve the original compatible POST flow. no-cors responses are opaque by design;
-  // awaiting fetch confirms transport completion without requiring a newly deployed ack endpoint.
+  // A no-cors POST cannot expose the server response. Wait for a request-specific
+  // Apps Script receipt before treating the daily snapshot as stored.
   await fetch(cfg.endpoint,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(dailyPayload)});
+  const dailyReceipt=await ftEmailReportAwaitServerAck(cfg.endpoint,dailyRequestId,30000);
+  if(dailyReceipt.action!=='publish')throw new Error('Apps Script acknowledged the wrong action for the daily snapshot.');
+  if(cfg.enabled&&(dailyReceipt.generatedAt!==snapshot.generatedAt||Number(dailyReceipt.transactionCount)!==dailySnapshot.transactionDetails.length))
+   throw new Error('Daily snapshot was acknowledged, but its stored timestamp or transaction-detail count does not match the submission.');
   const multiSchedules={};
   ['weekly','biweekly','monthly'].forEach(k=>{
    const x=cfg.schedules?.[k]||{};
    multiSchedules[k]={enabled:!!x.enabled,recipients:ftEmailParseRecipients(x.recipients),time:x.time||'08:00'};
   });
-  const multiPayload={action:'publishMulti',secret:cfg.secret,schedules:multiSchedules,snapshot};
+  const multiRequestId=ftEmailReportMakeRequestId();
+  const multiPayload={action:'publishMulti',requestId:multiRequestId,secret:cfg.secret,schedules:multiSchedules,snapshot};
   await fetch(cfg.endpoint,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(multiPayload)});
+  const multiReceipt=await ftEmailReportAwaitServerAck(cfg.endpoint,multiRequestId,30000);
+  if(multiReceipt.action!=='publishMulti')throw new Error('Apps Script acknowledged the wrong action for the historical snapshot.');
+  if(multiReceipt.generatedAt!==snapshot.generatedAt||Number(multiReceipt.transactionCount)!==(historyRecords||[]).length)
+   throw new Error('Historical snapshot was acknowledged, but its stored timestamp or transaction count does not match the submission.');
   cfg.lastPublished=snapshot.generatedAt;
   ftEmailReportSaveLocal(cfg);
-  console.info('FinTrack report snapshot POSTs completed:',{generatedAt:snapshot.generatedAt,dailyTransactionDetails:dailySnapshot.transactionDetails.length,historicalTransactions:(historyRecords||[]).length});
+  console.info('FinTrack snapshots confirmed stored by Apps Script:',{generatedAt:snapshot.generatedAt,reportTimezone:snapshot.reportTimezone,dailyTransactionDetails:dailySnapshot.transactionDetails.length,historicalTransactions:(historyRecords||[]).length,dailyReceipt:'confirmed',historicalReceipt:'confirmed'});
   return true;
  }catch(err){
   const message=String(err&&err.message||err||'Unknown publication error');
