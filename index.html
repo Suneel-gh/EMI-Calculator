@@ -3458,7 +3458,7 @@ body { overscroll-behavior-y: none !important; }
         };
         await firestoreDB.collection('users').doc(targetUid).collection('portfolio').doc('main').set(payload, { merge: true });
         // Optional email bridge: publish only after the existing cloud save succeeds.
-        try { const emailCfg=ftEmailReportLoad(); if (emailCfg.enabled || Object.values(emailCfg.schedules||{}).some(x=>x&&x.enabled)) { const published=await ftEmailReportPublishSnapshot(); if(!published) console.warn('FinTrack cloud data saved, but the financial report snapshot was not accepted by the publication request.'); } } catch (emailBridgeError) { console.warn('Financial email snapshot publish skipped:', emailBridgeError); }
+        try { if (typeof ftEmailReportRequestPublish === 'function') ftEmailReportRequestPublish('cloud-save'); } catch (emailBridgeError) { console.warn('Financial email snapshot publish skipped:', emailBridgeError); }
         if (updateStatus) updateCloudStatusUI(true, firebaseUser?.email || '', 'Connected');
         return true;
       } catch (err) {
@@ -4074,6 +4074,7 @@ body { overscroll-behavior-y: none !important; }
       localStorage.setItem('income_categories', JSON.stringify(incomeCategories));
       localStorage.setItem('expense_accounts', JSON.stringify(accountsList));
       localStorage.setItem('expense_records', JSON.stringify(expenseRecords));
+      try { if (typeof ftEmailReportMarkDirty === 'function') ftEmailReportMarkDirty(); } catch (_) {}
       if (pushCloud) pushAllDataToCloud();
     }
 
@@ -5306,6 +5307,7 @@ body { overscroll-behavior-y: none !important; }
     function saveDebtStorage(pushCloud = true) {
       localStorage.setItem('debt_categories', JSON.stringify(categories));
       localStorage.setItem('debt_records', JSON.stringify(debtRecords));
+      try { if (typeof ftEmailReportMarkDirty === 'function') ftEmailReportMarkDirty(); } catch (_) {}
       if (pushCloud) pushAllDataToCloud();
     }
 
@@ -6796,55 +6798,135 @@ function ftEmailReportAwaitServerAck(endpoint,requestId,timeoutMs=12000){
   poll();
  });
 }
-async function ftEmailReportPublishSnapshot(){
+const FT_EMAIL_PUBLISH_STATUS_KEY='fintrack_email_publish_status_v1';
+const FT_EMAIL_MIN_AUTO_INTERVAL_MS=60000,FT_EMAIL_STALE_AFTER_MS=6*3600*1000;
+let ftEmailPublishInFlight=null,ftEmailDirtySeq=0,ftEmailPublishedSeq=0,ftEmailPublishTimer=null,ftEmailLastToastAt=0,ftEmailRetryCount=0,ftEmailLastAttemptMs=0;
+function ftEmailReportStatusLoad(){try{return JSON.parse(localStorage.getItem(FT_EMAIL_PUBLISH_STATUS_KEY)||'{}')||{};}catch(_){return {};}}
+function ftEmailReportStatusSave(patch){try{const s=Object.assign(ftEmailReportStatusLoad(),patch);localStorage.setItem(FT_EMAIL_PUBLISH_STATUS_KEY,JSON.stringify(s));return s;}catch(_){return patch;}}
+function ftEmailReportIsEnabled(){const c=ftEmailReportLoad();return !!(c.endpoint&&c.secret&&(c.enabled||Object.values(c.schedules||{}).some(x=>x&&x.enabled)));}
+// Any transaction/loan change marks the snapshot dirty and schedules a publish. This does NOT depend on
+// Firestore or sign-in, so local-mode users and failed cloud saves still refresh the email data.
+function ftEmailReportMarkDirty(){ftEmailDirtySeq++;ftEmailReportRequestPublish('data-change');}
+function ftEmailReportRequestPublish(reason,delayMs){
+ try{
+  if(!ftEmailReportIsEnabled())return;
+  clearTimeout(ftEmailPublishTimer);
+  const wait=delayMs!=null?delayMs:Math.max(4000,ftEmailLastAttemptMs+FT_EMAIL_MIN_AUTO_INTERVAL_MS-Date.now());
+  ftEmailPublishTimer=setTimeout(()=>{
+   if(navigator.onLine===false)return; // the 'online' listener retries
+   ftEmailReportPublishSnapshot(reason).then(ok=>{if(!ok)ftEmailReportHandleAutoFailure();}).catch(()=>{});
+  },wait);
+ }catch(_){}
+}
+function ftEmailReportHandleAutoFailure(){
+ const now=Date.now();
+ if(now-ftEmailLastToastAt>600000){ftEmailLastToastAt=now;try{notify('Email report data was not published: '+String(window.__ftEmailReportLastPublishError||'unknown error')+' Open Profile → Email for details.');}catch(_){}}
+ if(ftEmailRetryCount<3){ftEmailRetryCount++;ftEmailReportRequestPublish('retry-'+ftEmailRetryCount,60000*ftEmailRetryCount);}
+}
+// App open / return to foreground / back online: publish if data changed or the last snapshot is old.
+function ftEmailReportPublishIfNeeded(reason){
+ try{
+  if(!ftEmailReportIsEnabled()||navigator.onLine===false)return;
+  const last=Date.parse(ftEmailReportLoad().lastPublished||'')||0;
+  if(ftEmailDirtySeq>ftEmailPublishedSeq||!last||Date.now()-last>=FT_EMAIL_STALE_AFTER_MS||ftEmailReportStatusLoad().ok===false)ftEmailReportRequestPublish(reason,1500);
+ }catch(_){}
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')ftEmailReportPublishIfNeeded('resume');});
+window.addEventListener('online',()=>ftEmailReportPublishIfNeeded('online'));
+window.addEventListener('pageshow',()=>ftEmailReportPublishIfNeeded('pageshow'));
+setTimeout(()=>ftEmailReportPublishIfNeeded('app-open'),3500);
+
+// One publish at a time. Callers that arrive while one is running share its result; if data changed while it
+// was running, one more publish is queued so the stored snapshot is never older than the latest change.
+function ftEmailReportPublishSnapshot(reason){
+ if(ftEmailPublishInFlight)return ftEmailPublishInFlight;
+ const seqAtStart=ftEmailDirtySeq;
+ ftEmailPublishInFlight=ftEmailReportPublishSnapshotCore(reason||'manual').then(ok=>{
+  if(ok){ftEmailPublishedSeq=seqAtStart;ftEmailRetryCount=0;}
+  return ok;
+ }).finally(()=>{
+  ftEmailPublishInFlight=null;
+  if(ftEmailDirtySeq>seqAtStart)ftEmailReportRequestPublish('changed-during-publish');
+ });
+ return ftEmailPublishInFlight;
+}
+async function ftEmailReportPublishSnapshotCore(reason){
  const cfg=ftEmailReportLoad();
  if(!cfg.endpoint||!cfg.secret)return false;
+ ftEmailLastAttemptMs=Date.now();
+ ftEmailReportStatusSave({attemptedAt:new Date().toISOString(),reason:String(reason||''),ok:null,error:''});
+ window.__ftEmailReportLastPublishError='';
+ const errors=[];
+ let snapshot=null,historyRecords=[];
+ const byteLength=value=>new TextEncoder().encode(JSON.stringify(value)).length;
+ const post=async payload=>{await fetch(cfg.endpoint,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(payload)});};
+ let dailySnapshot=null;
  try{
-  const snapshot=ftEmailReportBuildSnapshot();
-  const {historyRecords,budgetHistory,debtPosition,historyTruncated,...dailySnapshot}=snapshot;
+  snapshot=ftEmailReportBuildSnapshot();
+  const {historyRecords:hist,budgetHistory,debtPosition,historyTruncated,...core}=snapshot;
+  historyRecords=hist||[];dailySnapshot=core;
   const asOf=String(snapshot.accountBalancesAsOf||'').slice(0,10);
-  const cutoffDate=/^\\d{4}-\\d{2}-\\d{2}$/.test(asOf)?new Date(asOf+'T12:00:00Z'):new Date();
+  const cutoffDate=/^\d{4}-\d{2}-\d{2}$/.test(asOf)?new Date(asOf+'T12:00:00Z'):new Date();
   cutoffDate.setUTCDate(cutoffDate.getUTCDate()-4);
   const dailyStart=cutoffDate.toISOString().slice(0,10);
-  dailySnapshot.transactionDetails=(historyRecords||[]).filter(r=>String(r.date||'')>=dailyStart&&String(r.date||'')<=asOf)
+  dailySnapshot.transactionDetails=historyRecords.filter(r=>String(r.date||'')>=dailyStart&&String(r.date||'')<=asOf)
    .map(r=>({date:r.date,kind:r.kind,amount:r.amount,category:r.category,subcategory:r.subcategory||'',comment:String(r.comment||'').slice(0,180),note:String(r.note||'').slice(0,180)}));
-  const byteLength=value=>new TextEncoder().encode(JSON.stringify(value)).length;
   while(byteLength(dailySnapshot)>8000&&dailySnapshot.transactionDetails.length)dailySnapshot.transactionDetails.shift();
-  if(byteLength(dailySnapshot)>8500)throw new Error('Daily snapshot core data exceeds the Apps Script storage limit; no data was submitted.');
+  // Last resort before giving up: trim optional narrative/list fields so the daily snapshot still fits.
+  if(byteLength(dailySnapshot)>8500){dailySnapshot.insights=[];}
+  if(byteLength(dailySnapshot)>8500&&Array.isArray(dailySnapshot.categories))dailySnapshot.categories=dailySnapshot.categories.slice(0,10);
+  if(byteLength(dailySnapshot)>8500&&Array.isArray(dailySnapshot.recurringReview))dailySnapshot.recurringReview=dailySnapshot.recurringReview.slice(0,4);
+  if(byteLength(dailySnapshot)>8500)throw new Error('Daily snapshot core data exceeds the Apps Script storage limit ('+byteLength(dailySnapshot)+' bytes).');
+ }catch(err){
+  errors.push('Daily snapshot: '+String(err&&err.message||err));dailySnapshot=null;
+ }
+ if(!snapshot){
+  const message=errors.join(' | ')||'Could not build the snapshot.';
+  window.__ftEmailReportLastPublishError=message;
+  ftEmailReportStatusSave({ok:false,error:message,failedAt:new Date().toISOString()});
+  console.error('FinTrack email snapshot build failed:',message);
+  return false;
+ }
 
-  const dailyRequestId=ftEmailReportMakeRequestId();
-  const dailyPayload={action:'publish',requestId:dailyRequestId,secret:cfg.secret,enabled:!!cfg.enabled,
-   recipients:Array.isArray(cfg.recipients)?cfg.recipients:[],time:cfg.time||'08:00',
-   snapshot:cfg.enabled?dailySnapshot:null};
-  await fetch(cfg.endpoint,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(dailyPayload)});
-  const dailyReceipt=await ftEmailReportAwaitServerAck(cfg.endpoint,dailyRequestId,12000);
-  if(dailyReceipt.action!=='publish')throw new Error('Apps Script acknowledged the wrong action for the daily snapshot.');
-  if(cfg.enabled&&(dailyReceipt.generatedAt!==snapshot.generatedAt||Number(dailyReceipt.transactionCount)!==dailySnapshot.transactionDetails.length))
-   throw new Error('Daily snapshot receipt does not match the submitted timestamp or transaction-detail count.');
+ // Stage 1: daily snapshot. A failure here must NOT stop the weekly/biweekly/monthly history from being published.
+ if(dailySnapshot){
+  try{
+   const dailyRequestId=ftEmailReportMakeRequestId();
+   await post({action:'publish',requestId:dailyRequestId,secret:cfg.secret,enabled:!!cfg.enabled,
+    recipients:Array.isArray(cfg.recipients)?cfg.recipients:[],time:cfg.time||'08:00',snapshot:cfg.enabled?dailySnapshot:null});
+   const receipt=await ftEmailReportAwaitServerAck(cfg.endpoint,dailyRequestId,12000);
+   if(receipt.action!=='publish')throw new Error('Apps Script acknowledged the wrong action.');
+   if(cfg.enabled&&(receipt.generatedAt!==snapshot.generatedAt||Number(receipt.transactionCount)!==dailySnapshot.transactionDetails.length))
+    throw new Error('Receipt does not match the submitted timestamp or transaction-detail count.');
+  }catch(err){errors.push('Daily publish: '+String(err&&err.message||err));}
+ }
 
+ // Stage 2: full history for weekly / biweekly / monthly.
+ try{
   const multiSchedules={};
   ['weekly','biweekly','monthly'].forEach(k=>{
    const x=cfg.schedules?.[k]||{};
    multiSchedules[k]={enabled:!!x.enabled,recipients:ftEmailParseRecipients(x.recipients),time:x.time||'08:00'};
   });
   const multiRequestId=ftEmailReportMakeRequestId();
-  const multiPayload={action:'publishMulti',requestId:multiRequestId,secret:cfg.secret,schedules:multiSchedules,snapshot};
-  await fetch(cfg.endpoint,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(multiPayload)});
-  const multiReceipt=await ftEmailReportAwaitServerAck(cfg.endpoint,multiRequestId,12000);
-  if(multiReceipt.action!=='publishMulti')throw new Error('Apps Script acknowledged the wrong action for the historical snapshot.');
-  if(multiReceipt.generatedAt!==snapshot.generatedAt||Number(multiReceipt.transactionCount)!==(historyRecords||[]).length)
-   throw new Error('Historical snapshot receipt does not match the submitted timestamp or transaction count.');
+  await post({action:'publishMulti',requestId:multiRequestId,secret:cfg.secret,schedules:multiSchedules,snapshot});
+  const receipt=await ftEmailReportAwaitServerAck(cfg.endpoint,multiRequestId,12000);
+  if(receipt.action!=='publishMulti')throw new Error('Apps Script acknowledged the wrong action.');
+  if(receipt.generatedAt!==snapshot.generatedAt||Number(receipt.transactionCount)!==historyRecords.length)
+   throw new Error('Receipt does not match the submitted timestamp or transaction count.');
+ }catch(err){errors.push('Historical publish: '+String(err&&err.message||err));}
 
-  cfg.lastPublished=snapshot.generatedAt;
-  ftEmailReportSaveLocal(cfg);
-  console.info('FinTrack snapshots confirmed stored by Apps Script:',{generatedAt:snapshot.generatedAt,dailyTransactionDetails:dailySnapshot.transactionDetails.length,historicalTransactions:(historyRecords||[]).length});
-  return true;
- }catch(err){
-  const message=String(err&&err.message||err||'Unknown publication error');
+ if(errors.length){
+  const message=errors.join(' | ');
   window.__ftEmailReportLastPublishError=message;
-  console.error('FinTrack email snapshot publish failed:',err);
+  ftEmailReportStatusSave({ok:false,error:message,failedAt:new Date().toISOString()});
+  console.error('FinTrack email snapshot publish failed:',message);
   return false;
  }
+ const latest=ftEmailReportLoad();latest.lastPublished=snapshot.generatedAt;ftEmailReportSaveLocal(latest);
+ ftEmailReportStatusSave({ok:true,error:'',succeededAt:new Date().toISOString(),generatedAt:snapshot.generatedAt,transactions:historyRecords.length});
+ console.info('FinTrack snapshots confirmed stored by Apps Script:',{generatedAt:snapshot.generatedAt,dailyTransactionDetails:dailySnapshot?dailySnapshot.transactionDetails.length:0,historicalTransactions:historyRecords.length});
+ return true;
 }
 function ftEmailReportFormatDate(value){
  if(!value)return 'Not published yet';
@@ -6873,9 +6955,9 @@ function ftOpenEmailReportSettings(editing=false, notice=''){
    <div class="ft-profile-panel p-4 mb-3"><div class="flex items-center gap-3"><span class="ft-profile-icon !w-11 !h-11"><i class="fa-solid fa-envelope"></i></span><div><h3 class="font-black text-base">Financial Intelligence Emails</h3><p class="ft-profile-sub">Daily, weekly, mid-month and monthly reviews</p></div></div>
    ${notice?`<p role="status" class="mt-3 rounded-xl bg-white/5 p-3 text-[11px] text-emerald-200">${ftProfileEscape(notice)}</p>`:''}
    <div class="mt-3">${rows}</div>
-   <p class="text-[10px] text-slate-500 mt-3">Last snapshot: ${ftProfileEscape(ftEmailReportFormatDate(cfg.lastPublished))}</p>
+   <p class="text-[10px] text-slate-500 mt-3">Last snapshot: ${ftProfileEscape(ftEmailReportFormatDate(cfg.lastPublished))}</p>${(()=>{const s=ftEmailReportStatusLoad(),age=cfg.lastPublished?(Date.now()-Date.parse(cfg.lastPublished))/3600000:null;let h='';if(s.ok===false&&s.error)h+=`<p class="text-[10px] mt-1 text-rose-300">Last attempt ${ftProfileEscape(ftEmailReportFormatDate(s.attemptedAt))} failed: ${ftProfileEscape(s.error)}</p>`;if(age===null||!isFinite(age)||age>24)h+=`<p class="text-[10px] mt-1 text-amber-300">${age===null||!isFinite(age)?'No snapshot has been published yet':'Snapshot is '+Math.round(age)+' h old'} — scheduled emails use this data until a publish succeeds. Tap “Refresh snapshot” to retry.</p>`;return h;})()}
    <div class="mt-4 flex flex-col gap-2"><button type="button" onclick="ftOpenEmailReportSettings(true)" class="w-full rounded-xl bg-violet-600 px-4 py-3 text-sm font-bold text-white"><i class="fa-solid fa-pen-to-square mr-2"></i>Edit schedules & recipients</button><button type="button" onclick="ftEmailReportRefreshSnapshot()" class="w-full rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-xs font-bold text-slate-200">Refresh financial snapshot now</button></div>
-   <p id="ftEmailReportStatus" role="status" class="mt-3 text-[10px] text-slate-400">Schedules are managed by Google Apps Script. FinTrack publishes fresh data when opened or when you refresh manually.</p></div>
+   <p id="ftEmailReportStatus" role="status" class="mt-3 text-[10px] text-slate-400">Schedules are managed by Google Apps Script. FinTrack publishes fresh data when you add or change transactions or loans, when the app is opened or resumed (if the last snapshot is over 6 hours old), and when you refresh manually.</p></div>
    <div class="ft-profile-panel p-3"><b class="text-xs">Report coverage</b><ul class="list-disc pl-4 mt-2 space-y-1 text-[11px] text-slate-400"><li>Daily: existing financial check-in, unchanged.</li><li>Weekly: previous completed Monday–Sunday week.</li><li>Biweekly: first 14 days of the month, delivered on the 15th.</li><li>Monthly: previous completed calendar month, delivered on the 1st.</li></ul><p class="text-[10px] text-amber-300 mt-3">Email reports contain personal financial information. Only select recipients you trust.</p></div>`);
   document.getElementById('ftProfilePage').dataset.view='email';return;
  }
