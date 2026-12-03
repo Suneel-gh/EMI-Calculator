@@ -1007,7 +1007,7 @@ function ftSlidesTarget_(slide, k, offX) {
       const sh = slide.insertTextBox(String(str == null ? '' : str), X(x - 7.2), Y(y - 3.6), S(w + 14.4), S(h + 7.2));
       sh.setContentAlignment(top ? SA.ContentAlignment.TOP : SA.ContentAlignment.MIDDLE);
       const t = sh.getText(), st = t.getTextStyle();
-      st.setFontFamily(FT_FONT); st.setFontSize(Math.max(4, (size || 10) * k)); st.setForegroundColor(color || FT_THEME.text); st.setBold(!!bold);
+      st.setFontFamily(FT_FONT); st.setFontSize(Math.max(4, Math.max(size || 10, 8.2) * k)); st.setForegroundColor(color || FT_THEME.text); st.setBold(!!bold);
       if (align) { const PA = SA.ParagraphAlignment; t.getParagraphStyle().setParagraphAlignment(align === 'END' ? PA.END : align === 'CENTER' ? PA.CENTER : PA.START); }
       return sh;
     }
@@ -1015,7 +1015,7 @@ function ftSlidesTarget_(slide, k, offX) {
 }
 function ftNullTarget_() { const n = () => null; return { rect: n, ell: n, line: n, text: n }; }
 
-const FT_W = 720;
+const FT_W = 480;
 function measureDashboard_(m) { return Math.ceil(paintDashboard_(ftNullTarget_(), m)); }
 
 function drawDashboard_(slide, pageW, pageH, m) {
@@ -1052,9 +1052,9 @@ function paintDashboard_(P, m) {
   for (let i = 0; i < N; i++) P.rect(i * W / N, 0, W / N + 0.8, HDR, ftMix_('#4c1d95', '#0e7490', i / (N - 1)));
   P.rect(0, HDR, W, 3, T.amber);
   P.text(M, 14, 360, 14, '📊  FINTRACK', 8.6, '#c7d2fe', true, A.S);
-  P.text(M, 30, 440, 34, m.title, 23, '#ffffff', true, A.S);
-  P.text(M, 62, 440, 14, 'Updated ' + m.generatedLabel + ' IST', 8, '#c7d2fe', false, A.S);
-  chip(W - M - 222, 26, 222, 24, '#1e1b4b', '🗓️  ' + m.rangeLabel, '#ffffff', 8.6);
+  P.text(M, 26, 450, 32, m.title, 21, '#ffffff', true, A.S);
+  P.text(M, 62, 200, 14, 'Updated ' + m.generatedLabel + ' IST', 8, '#c7d2fe', false, A.S);
+  chip(W - M - 236, 60, 236, 18, '#1e1b4b', '🗓️  ' + m.rangeLabel, '#ffffff', 8.6);
   y = HDR + 3 + G + 2;
 
   /* ---------- 1. alert ---------- */
@@ -1083,8 +1083,8 @@ function paintDashboard_(P, m) {
     const x = M + i * (tw + G);
     panel(x, y, tw, th, t.col);
     P.text(x + 12, y + 12, tw - 24, 12, t.label, 7.6, T.muted, true, A.S);
-    P.text(x + 12, y + 27, tw - 24, 30, t.val, 20, t.col, true, A.S);
-    if (t.d !== null && t.d !== undefined) { deltaChip(x + 12, y + 64, 60, t.d, t.upBad); P.text(x + 76, y + 63, tw - 84, 16, 'vs ' + trim(m.ranges.comparisonLabel, 14), 7, T.dim, false, A.S); }
+    P.text(x + 12, y + 27, tw - 24, 30, t.val, 16.5, t.col, true, A.S);
+    if (t.d !== null && t.d !== undefined) { deltaChip(x + 12, y + 64, 60, t.d, t.upBad); }
     else P.text(x + 12, y + 63, tw - 24, 16, t.sub, 7.8, T.muted, false, A.S);
   });
   y += th + G;
@@ -1092,7 +1092,7 @@ function paintDashboard_(P, m) {
   /* ---------- trend chart + month-to-date ---------- */
   const chH = 196, cw = Math.round(UW * 0.63), mw = UW - cw - G;
   panel(M, y, cw, chH, T.sky);
-  head(M, y, cw, '📈  ' + m.trendTitle.replace('INCOME VS SPENT · ', 'Income vs spent · '), T.text);
+  head(M, y, cw, '📈  ' + 'Income vs spent', T.text);
   P.rect(M + cw - 150, y + 14, 8, 8, T.inc, { round: true }); P.text(M + cw - 138, y + 10, 44, 16, 'Income', 7.6, T.muted, false, A.S);
   P.rect(M + cw - 92, y + 14, 8, 8, T.exp, { round: true }); P.text(M + cw - 80, y + 10, 40, 16, 'Spent', 7.6, T.muted, false, A.S);
   P.line(M + cw - 44, y + 18, M + cw - 32, y + 18, T.amber, 1.6); P.text(M + cw - 28, y + 10, 30, 16, 'Trend', 7.6, T.muted, false, A.S);
@@ -1121,7 +1121,7 @@ function paintDashboard_(P, m) {
   // month-to-date card
   const mx = M + cw + G, mt = m.mtd, mtRate = mt.income > 0 ? mt.net / mt.income * 100 : null;
   panel(mx, y, mw, chH, T.net);
-  head(mx, y, mw, '🗓️  MONTH TO DATE', T.text, ftFmtDate_(m.ranges.monthKey + '-01', 'MMM') + ' 1–' + Number(m.ranges.end.slice(8, 10)));
+  head(mx, y, mw, '🗓️  This month', T.text, ftFmtDate_(m.ranges.monthKey + '-01', 'MMM') + ' 1–' + Number(m.ranges.end.slice(8, 10)));
   [['Income', mt.income, T.inc], ['Expenses', mt.expense, T.exp], ['Net', mt.net, mt.net >= 0 ? T.inc : T.exp]].forEach((r, i) => {
     const ry = y + 36 + i * 24;
     P.text(mx + 12, ry, 70, 18, r[0], 8.8, T.muted, false, A.S); P.text(mx + 70, ry, mw - 82, 18, money(r[1]), 11, r[2], true, A.E);
@@ -1140,7 +1140,7 @@ function paintDashboard_(P, m) {
 
   /* ---------- 3. accounts ---------- */
   const MAX_ACC = 18, accounts = m.accounts, accShown = accounts.slice(0, MAX_ACC), accHidden = accounts.length - accShown.length;
-  const aCols = 3, aRows = Math.max(1, Math.ceil(accShown.length / aCols)), aH = 42 + aRows * 40 + (accHidden > 0 ? 14 : 0);
+  const aCols = 2, aRows = Math.max(1, Math.ceil(accShown.length / aCols)), aH = 42 + aRows * 40 + (accHidden > 0 ? 14 : 0);
   const total = accounts.reduce((s, a) => s + a.balance, 0);
   panel(M, y, UW, aH, T.inc);
   head(M, y, UW, '🏦  ACCOUNT BALANCES  (' + accounts.length + ')', T.text);
@@ -1150,7 +1150,7 @@ function paintDashboard_(P, m) {
   accShown.forEach((a, i) => {
     const ax = M + 12 + (i % aCols) * (aw + 8), ay = y + 40 + Math.floor(i / aCols) * 40, ic = accountIcon_(a.name);
     P.rect(ax, ay, aw, 34, T.card2, { round: true, border: T.line }); P.rect(ax, ay + 6, 3, 22, ic[1]);
-    P.text(ax + 10, ay + 1, aw * 0.58, 32, ic[0] + ' ' + trim(a.name, 15), 8.8, T.text, true, A.S);
+    P.text(ax + 10, ay + 1, aw * 0.58, 32, ic[0] + ' ' + trim(a.name, 20), 8.8, T.text, true, A.S);
     P.text(ax + aw * 0.5, ay + 1, aw * 0.5 - 8, 32, money(a.balance), 9.4, a.balance < 0 ? T.exp : T.text, true, A.E);
   });
   if (accHidden > 0) P.text(M + 12, y + aH - 16, UW - 24, 12, '+ ' + accHidden + ' more accounts included in the consolidated balance', 7, T.muted, false, A.E);
@@ -1161,7 +1161,7 @@ function paintDashboard_(P, m) {
     const D = m.debt, MAXD = 10, dr = D.rows.slice(0, MAXD), dHidden = D.rows.length - dr.length;
     const dH = 40 + 74 + dr.length * 46 + (dHidden > 0 ? 16 : 0) + 8;
     panel(M, y, UW, dH, T.orange);
-    head(M, y, UW, '🧾  DEBT OVERVIEW · PENDING BALANCE & MONTHS LEFT', T.text, 'as of ' + D.asOf);
+    head(M, y, UW, '🧾  DEBT OVERVIEW', T.text, 'as of ' + D.asOf);
     const kw = (UW - 24 - 24) / 4;
     [['TOTAL PENDING', money(D.total), T.exp], ['MONTHLY EMIs', money(D.emi), T.amber], ['AVG INTEREST', D.wRate.toFixed(1) + '%', T.text], ['DEBT-FREE BY', D.freeBy || '—', T.inc]].forEach((k, i) => {
       const kx = M + 12 + i * (kw + 8);
@@ -1173,7 +1173,7 @@ function paintDashboard_(P, m) {
     D.cats.forEach((c, i) => { const w = Math.max(2, IWd * c.balance / D.total); P.rect(sx, y + 84, w, 12, FT_PALETTE[Math.min(i, FT_PALETTE.length - 1)]); sx += w; });
     D.cats.slice(0, 4).forEach((c, i) => {
       const lx = M + 12 + i * (IWd / 4);
-      P.ell(lx + 4, y + 108, 3.5, FT_PALETTE[i]); P.text(lx + 11, y + 102, IWd / 4 - 12, 12, trim(c.name, 14) + ' ' + short(c.balance) + ' · ' + (c.months || 0) + ' mo', 7.2, T.muted, false, A.S);
+      P.ell(lx + 4, y + 108, 3.5, FT_PALETTE[i]); P.text(lx + 11, y + 102, IWd / 4 - 12, 12, trim(c.name, 10) + ' ' + short(c.balance), 7.6, T.muted, false, A.S);
     });
     const maxMo = Math.max(1, D.longest);
     dr.forEach((r, i) => {
@@ -1181,13 +1181,11 @@ function paintDashboard_(P, m) {
       P.rect(M + 12, ry, UW - 24, 42, T.card2, { round: true, border: T.line });
       P.text(M + 22, ry + 4, UW * 0.42, 15, trim(r.name, 26), 9.4, T.text, true, A.S);
       chip(M + 22, ry + 22, 78, 13, T.track, trim(r.category, 14), T.sky, 6.8);
-      P.text(M + 106, ry + 21, 250, 14, 'EMI ' + money(r.emi) + ' · ' + r.rate + '% interest' + (hot ? ' 🔥' : ''), 7.8, hot ? T.amber : T.muted, false, A.S);
-      P.text(M + UW - 190, ry + 4, 168, 16, money(r.balance), 11, T.exp, true, A.E);
-      P.text(M + UW * 0.5, ry + 4, 190, 15, r.noPayoff ? 'EMI below interest' : (r.estimated ? '≈ ' : '') + r.months + ' months left', 9, r.noPayoff ? T.exp : T.text, true, A.E);
-      const bx = M + UW * 0.5 + 40, bwid = UW * 0.5 - 226;
-      P.rect(bx, ry + 28, bwid, 5, T.track, { round: true });
-      if (!r.noPayoff) P.rect(bx, ry + 28, Math.max(5, bwid * r.months / maxMo), 5, hot ? T.amber : T.sky, { round: true });
-      P.text(M + UW - 190, ry + 22, 168, 14, Math.round(r.balance / D.total * 100) + '% of total debt', 7.2, T.muted, false, A.E);
+      P.text(M + 106, ry + 21, 170, 14, 'EMI ' + money(r.emi) + ' · ' + r.rate + '% interest' + (hot ? ' 🔥' : ''), 7.8, hot ? T.amber : T.muted, false, A.S);
+      P.text(M + UW - 142, ry + 4, 120, 16, money(r.balance), 11, T.exp, true, A.E);
+      P.text(M + UW - 190, ry + 21, 168, 14, (r.noPayoff ? 'EMI below interest' : (r.estimated ? '≈ ' : '') + r.months + ' mo left') + ' · ' + Math.round(r.balance / D.total * 100) + '%', 8.2, r.noPayoff ? T.exp : T.text, true, A.E);
+      P.rect(M + 22, ry + 37, UW - 44, 3, T.track, { round: true });
+      if (!r.noPayoff) P.rect(M + 22, ry + 37, Math.max(4, (UW - 44) * r.months / maxMo), 3, hot ? T.amber : T.sky, { round: true });
     });
     if (dHidden > 0) P.text(M + 12, y + dH - 22, UW - 24, 12, '+ ' + dHidden + ' smaller loans included in the totals above', 7, T.muted, false, A.E);
     y += dH + G;
@@ -1216,7 +1214,7 @@ function paintDashboard_(P, m) {
   const top3 = dd.reduce((s, c) => s + c.amount, 0);
   const ddH = 40 + 62 + cardH + 12 + 178 + 12;
   panel(M, y, UW, ddH, '#a78bfa');
-  head(M, y, UW, '🔎  DEEP DIVE · TOP 3 CATEGORIES & THEIR SUBCATEGORIES', T.text, dd.length && cur.expense > 0 ? 'Top 3 = ' + Math.round(top3 / cur.expense * 100) + '% of period spend' : '');
+  head(M, y, UW, '🔎  DEEP DIVE · TOP 3 CATEGORIES', T.text, dd.length && cur.expense > 0 ? 'Top 3 = ' + Math.round(top3 / cur.expense * 100) + '% of period spend' : '');
   let dy = y + 40;
   // where every rupee went (stacked share bar)
   P.text(M + 12, dy, 300, 12, 'WHERE EVERY RUPEE WENT', 7.4, T.muted, true, A.S);
@@ -1254,7 +1252,7 @@ function paintDashboard_(P, m) {
       last = { x: px2, y: py };
       if (j === sp.length - 1) P.ell(px2, py, 2.6, col, T.card2);
     });
-    P.text(spx, spy + sph + 2, spw, 11, 'trend ' + trim(c.sparkFrom, 8) + ' → ' + trim(c.sparkTo, 8) + ' · ' + Math.round(c.share) + '% of spend', 6.8, T.dim, false, A.S);
+    P.text(spx, spy + sph + 2, spw, 11, Math.round(c.share) + '% of spend', 6.8, T.dim, false, A.S);
     P.rect(bx + 10, by + 104, dw - 20, 5, T.track, { round: true }); P.rect(bx + 10, by + 104, Math.max(5, (dw - 20) * Math.min(1, c.share / 100)), 5, col, { round: true });
     P.text(bx + 10, by + 113, dw - 20, 12, 'TOP SUBCATEGORIES', 6.8, T.muted, true, A.S);
     if (!c.subs.length) P.text(bx + 10, by + 128, dw - 20, 16, 'No subcategory recorded.', 8, T.muted, false, A.S);
@@ -1263,7 +1261,7 @@ function paintDashboard_(P, m) {
       P.text(bx + 10, sy, dw * 0.5, 13, (si + 1) + '. ' + trim(s.name, 15), 8.4, T.text, true, A.S);
       P.text(bx + dw * 0.4, sy, dw * 0.6 - 10, 13, money(s.amount) + '  ' + Math.round(s.share) + '%', 8.4, T.text, true, A.E);
       P.rect(bx + 10, sy + 15, dw - 20, 3, T.track); P.rect(bx + 10, sy + 15, Math.max(2, (dw - 20) * Math.min(1, s.share / 100)), 3, col);
-      const sub2 = (s.isNew ? 'new this period' : s.deltaPct !== null ? ftArrow_(s.deltaPct) + ' vs prior' : '') + (s.note ? (s.isNew || s.deltaPct !== null ? ' · ' : '') + '“' + s.note + '”' : '');
+      const sub2 = (s.isNew ? 'new this period' : s.deltaPct !== null ? ftArrow_(s.deltaPct) + ' vs prior' : '');
       P.text(bx + 10, sy + 18, dw - 20, 11, sub2 ? trim(sub2, 40) : '', 6.8, s.deltaPct !== null && s.deltaPct > 30 ? T.exp : T.dim, false, A.S);
     });
     if (c.otherCount) {
@@ -1288,9 +1286,9 @@ function paintDashboard_(P, m) {
   });
   const stat = (sx, label, val, col) => { P.rect(sx, dy + 138, (hw - 28) / 3, 34, T.card, { round: true }); P.text(sx + 6, dy + 140, (hw - 28) / 3 - 12, 12, label, 6.6, T.muted, true, A.S); P.text(sx + 6, dy + 152, (hw - 28) / 3 - 12, 16, val, 9, col, true, A.S); };
   const sw3 = (hw - 28) / 3;
-  stat(M + 18, 'AVG PER DAY', money(ins.avgDay), T.text);
+  stat(M + 18, 'AVG / DAY', money(ins.avgDay), T.text);
   stat(M + 18 + sw3 + 4, 'VS PRIOR', ins.avgDelta === null ? '—' : ftArrow_(ins.avgDelta), ins.avgDelta !== null && ins.avgDelta > 5 ? T.exp : ins.avgDelta !== null && ins.avgDelta < -5 ? T.inc : T.text);
-  stat(M + 18 + (sw3 + 4) * 2, 'NO-SPEND DAYS', ins.noSpendDays + ' of ' + ins.observedDays, T.inc);
+  stat(M + 18 + (sw3 + 4) * 2, 'NO-SPEND', ins.noSpendDays + ' of ' + ins.observedDays, T.inc);
   const rx2 = M + 12 + hw + 8;
   P.rect(rx2, dy, hw, bh, T.card2, { border: T.line }); P.rect(rx2, dy, hw, 3, T.exp);
   P.text(rx2 + 10, dy + 8, hw - 20, 14, '💸  BIGGEST TRANSACTIONS', 9, T.text, true, A.S);
@@ -1309,8 +1307,8 @@ function paintDashboard_(P, m) {
   const lk = m.leaks, items = lk.items, lH = 74 + Math.max(1, items.length) * 42;
   P.rect(M, y, UW, lH, '#24101c', { border: '#7a2742' }); P.rect(M, y, UW, 3, T.exp);
   P.text(M + 12, y + 9, UW * 0.55, 18, '🕳️  WHERE YOU’RE LOSING MONEY', 11, T.exp, true, A.S);
-  chip(M + UW - 300, y + 10, 140, 20, T.exp, 'Avoidable ≈ ' + money(lk.recoverable), '#0a0f1f', 8);
-  chip(M + UW - 154, y + 10, 142, 20, T.amber, 'Optional ≈ ' + money(lk.discretionary), '#0a0f1f', 8);
+  chip(M + UW - 236, y + 10, 114, 20, T.exp, 'Avoidable ≈ ' + money(lk.recoverable), '#0a0f1f', 8);
+  chip(M + UW - 116, y + 10, 104, 20, T.amber, 'Optional ≈ ' + money(lk.discretionary), '#0a0f1f', 8);
   P.text(M + 12, y + 34, UW - 24, 28, 'Avoidable = fees, double charges and spend above plan or above your usual level. Optional = eating out, subscriptions, small repeat spends and categories you marked avoidable. Estimates from recorded data; optional items can overlap.', 7, T.muted, false, A.S, true);
   const lmax = Math.max(1, ...items.map(x => x.amount));
   if (!items.length) P.text(M + 12, y + 72, UW - 24, 20, '✅ No clear leaks found in this period’s records. Keep it up.', 9.4, T.inc, true, A.S);
