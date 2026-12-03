@@ -570,83 +570,100 @@ const FT_SUBS_RE = /subscription|membership|netflix|prime video|amazon prime|hot
 const FT_PROTECTED_RE = /\b(emi|loan|rent|insurance|tax|tuition|school|mortgage)\b/i;
 
 function buildLeaks_(m) {
-  const money = m.money, cur = m.current, prev = m.previousValid ? m.previous : null, rows = cur.expenseRows || [];
+  const money = m.money, cur = m.current, prev = m.previousValid ? m.previous : null, rows = cur.expenseRows || [], mrows = (m.mtd && m.mtd.expenseRows) || [];
   const natureOf = name => { const r = m.categoryRows.find(x => x.category.toLowerCase() === String(name).toLowerCase()); return r ? r.nature : 'flexible'; };
   const isProtected = name => ['positive', 'saving', 'savings', 'goal'].indexOf(natureOf(name)) >= 0 || FT_PROTECTED_RE.test(String(name));
   const text = r => [r.category, r.subcategory, r.note].join(' ');
+  const shortM = v => { const n = Math.abs(Number(v) || 0); return '₹' + (n >= 1e5 ? (n / 1e5).toFixed(1) + 'L' : n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + 'k' : Math.round(n)); };
+  const dom = Math.max(1, Number(m.ranges.end.slice(8, 10))), dim = Number(ftMonthEnd_(m.ranges.monthKey + '-01').slice(8, 10));
+  // Biggest sub-spends inside one category: "Groceries ₹15k (57%), Eating out ₹9.5k"
+  const drivers = (list, cat, n) => {
+    const by = {}; let tot = 0;
+    list.forEach(r => { if (String(r.category).toLowerCase() !== String(cat).toLowerCase()) return; const k = r.subcategory || r.note || 'Other'; by[k] = (by[k] || 0) + r.amount; tot += r.amount; });
+    const top = Object.keys(by).map(k => ({ name: k, amt: by[k] })).sort((a, b) => b.amt - a.amt).slice(0, n);
+    return { tot: tot, top: top, text: top.map(t => t.name + ' ' + shortM(t.amt) + (tot > 0 && top.length > 1 ? ' (' + Math.round(t.amt / tot * 100) + '%)' : '')).join(', ') };
+  };
   const hard = [], soft = [], byCatExcess = {};
   const bumpCat = (cat, amount, item) => { if (!byCatExcess[cat] || byCatExcess[cat].amount < amount) byCatExcess[cat] = Object.assign({ amount: amount }, item); };
 
-  // Hard 1: penalties / fees you chose not to avoid
-  const fees = rows.map((r, i) => ({ r: r, i: i })).filter(x => FT_PENALTY_RE.test(text(x.r)) && !isProtected(x.r.category));
+  // 1) Fees & penalties: money paid for nothing
+  const fees = rows.filter(r => FT_PENALTY_RE.test(text(r)) && !isProtected(r.category));
   if (fees.length) {
-    const amt = fees.reduce((s, x) => s + x.r.amount, 0), top = fees.slice().sort((a, b) => b.r.amount - a.r.amount)[0].r;
-    hard.push({ kind: 'hard', icon: '💸', title: 'Fees & penalties', amount: amt, detail: fees.length + ' charge' + (fees.length > 1 ? 's' : '') + ', largest ' + money(top.amount) + (top.note ? ' (' + top.note + ')' : ''), action: 'Set reminders or auto-pay for due dates and ask the bank to waive the fee' });
+    const amt = fees.reduce((s, r) => s + r.amount, 0), names = fees.slice().sort((a, b) => b.amount - a.amount).slice(0, 2).map(r => (r.note || r.subcategory || r.category) + ' ' + shortM(r.amount)).join(', ');
+    hard.push({ kind: 'hard', icon: '💸', title: 'Paid ' + money(amt) + ' in fees & penalties', amount: amt, detail: names + (fees.length > 2 ? ' +' + (fees.length - 2) + ' more' : ''), action: 'Set auto-pay or reminders; ask the bank to waive it' });
   }
-  // Hard 2: possible double charges (same day, amount, category and note)
+  // 2) Possible double charges
   const dup = {};
   rows.forEach(r => { if (r.amount >= 100 && r.note) { const k = [r.date, r.amount, r.category.toLowerCase(), r.note.toLowerCase()].join('|'); (dup[k] = dup[k] || []).push(r); } });
   const dups = Object.keys(dup).filter(k => dup[k].length > 1).map(k => dup[k]);
   if (dups.length) {
-    const amt = dups.reduce((s, g) => s + g[0].amount * (g.length - 1), 0);
-    hard.push({ kind: 'hard', icon: '🔁', title: 'Possible double charges', amount: amt, detail: dups.length + ' repeat entr' + (dups.length > 1 ? 'ies' : 'y') + ' with the same day, amount and note, e.g. ' + (dups[0][0].note || dups[0][0].category) + ' ' + money(dups[0][0].amount) + ' ×' + dups[0].length, action: 'Check your statement for double charges and dispute any duplicate' });
+    const amt = dups.reduce((s, g) => s + g[0].amount * (g.length - 1), 0), g0 = dups[0][0];
+    hard.push({ kind: 'hard', icon: '🔁', title: 'Possible double charge: ' + trimLk_(g0.note || g0.category, 22), amount: amt, detail: dups.length > 1 ? dups.length + ' repeats, e.g. ' + shortM(g0.amount) + ' ×' + dup[[g0.date, g0.amount, g0.category.toLowerCase(), g0.note.toLowerCase()].join('|')].length + ' on ' + ftFmtDate_(g0.date, 'd MMM') : shortM(g0.amount) + ' entered ' + dups[0].length + ' times on ' + ftFmtDate_(g0.date, 'd MMM'), action: 'Check the statement; delete or dispute the repeat' });
   }
-  // Hard 3: non-protected categories over their monthly plan (month-to-date)
+  // 3) Categories over their monthly plan (month to date) with a month-end projection
   m.categoryRows.filter(c => !c.positive && c.target > 0 && c.actual > c.target && !FT_PROTECTED_RE.test(c.category)).forEach(c => {
-    bumpCat(c.category, c.actual - c.target, { kind: 'hard', icon: '🎯', title: c.category + ' over plan', detail: 'Used ' + Math.round(c.pct) + '% of the ' + money(c.target) + ' plan this month (' + money(c.actual) + ' spent)', action: 'Pause non-essential ' + c.category + ' spending until the plan resets' });
+    const d = drivers(mrows, c.category, 2), proj = c.actual / dom * dim, weekly = c.target / dim * 7;
+    bumpCat(c.category, c.actual - c.target, { kind: 'hard', icon: '🎯', title: c.category + ' is ' + money(c.actual - c.target) + ' over plan',
+      detail: 'This month: ' + (d.text || money(c.actual)),
+      action: 'Pace ' + shortM(proj) + ' vs ' + shortM(c.target) + ' plan' + (d.top.length ? '. Cap ' + trimLk_(d.top[0].name, 16) + ' first' : '') });
   });
-  // Hard 4: category running well above its own recent average
+  // 4) Category running well above its own usual level (this period vs recent average)
   const base = name => {
     if (m.ranges.period === 'daily') return prev ? Number((prev.categories || {})[name]) || 0 : null;
     const hist = m.trend.slice(0, -1).filter(b => !b.missing).map(b => Number((b.categories || {})[name]) || 0);
     return hist.length >= 2 ? hist.reduce((s, x) => s + x, 0) / hist.length : (prev ? Number((prev.categories || {})[name]) || 0 : null);
   };
   Object.keys(cur.categories).forEach(name => {
-    if (isProtected(name)) return;
+    if (isProtected(name) || byCatExcess[name]) return;
     const b = base(name), amt = cur.categories[name];
     if (b === null || !(b > 0)) return;
     const excess = amt - b;
     if (amt >= b * 1.4 && excess >= cur.expense * 0.04) {
-      bumpCat(name, excess, { kind: 'hard', icon: '📈', title: name + ' spiked', detail: money(amt) + ' against a usual ' + money(b) + ' (' + ftArrow_(ftPct_(amt, b)) + ')', action: 'Check whether this was a one-off; if it repeats, set a weekly cap' });
+      const d = drivers(rows, name, 2);
+      bumpCat(name, excess, { kind: 'hard', icon: '📈', title: name + ' ran ' + shortM(excess) + ' above usual', detail: 'This period ' + shortM(amt) + ' vs usual ' + shortM(b) + (d.text ? ' · ' + d.text : ''), action: 'One-off? If not, hold it near ' + shortM(b) + ' next period' });
     }
   });
   Object.keys(byCatExcess).forEach(k => hard.push(byCatExcess[k]));
+  const flagged = {}; Object.keys(byCatExcess).forEach(k => { flagged[k.toLowerCase()] = 1; });
 
-  // Soft: optional spending (rows may belong to several themes, so the total counts each row once)
-  const softRows = new Set();
+  // Optional spend. Categories already shown above are skipped, so nothing is counted twice.
+  const softRows = new Set(), periodDays = Math.max(1, ftDaysBetween_(m.ranges.start, m.ranges.end).length);
+  const trimNote = amt => 'Trim 30% to save ≈ ' + shortM(amt * 0.3) + ' (≈ ' + shortM(amt * 0.3 / periodDays * 365) + ' a year)';
   const theme = (icon, title, pick, detailFn, action) => {
-    const idx = []; rows.forEach((r, i) => { if (pick(r, i)) idx.push(i); });
+    const idx = []; rows.forEach((r, i) => { if (!flagged[String(r.category).toLowerCase()] && pick(r, i)) idx.push(i); });
     if (!idx.length) return;
     const amt = idx.reduce((s, i) => s + rows[i].amount, 0);
     if (amt < Math.max(300, cur.expense * 0.015)) return;
     idx.forEach(i => softRows.add(i));
-    soft.push({ kind: 'soft', icon: icon, title: title, amount: amt, detail: detailFn(idx, amt), action: action });
+    soft.push({ kind: 'soft', icon: icon, title: title.replace('%A', money(amt)), amount: amt, detail: detailFn(idx, amt), action: action(amt) });
   };
-  theme('🍔', 'Eating out & delivery', r => FT_EATOUT_RE.test(text(r)) && !isProtected(r.category),
-    (idx, amt) => idx.length + ' orders · avg ' + money(amt / idx.length) + ' · ' + Math.round(amt / cur.expense * 100) + '% of spend', 'Cap eating out to a fixed number of times a week and cook the rest');
-  theme('📺', 'Subscriptions & memberships', r => FT_SUBS_RE.test(text(r)) && !isProtected(r.category),
-    (idx, amt) => idx.length + ' payment' + (idx.length > 1 ? 's' : '') + ' · check which you used this month', 'Cancel anything you have not used in the last 30 days');
-  theme('🛍️', 'Avoidable-category spending', r => natureOf(r.category) === 'avoidable',
-    (idx, amt) => Math.round(amt / cur.expense * 100) + '% of spend went to categories you marked avoidable', 'Trim this by about a quarter next period');
-  // Small repeated spends
+  theme('🍔', 'Eating out & delivery: %A', r => FT_EATOUT_RE.test(text(r)) && !isProtected(r.category),
+    (idx, amt) => idx.length + ' orders · avg ' + shortM(amt / idx.length) + ' · ' + Math.round(amt / cur.expense * 100) + '% of spend', trimNote);
+  theme('📺', 'Subscriptions: %A', r => FT_SUBS_RE.test(text(r)) && !isProtected(r.category),
+    (idx, amt) => idx.length + ' payment' + (idx.length > 1 ? 's' : '') + ': ' + idx.slice(0, 3).map(i => trimLk_(rows[i].note || rows[i].subcategory || rows[i].category, 14)).join(', '),
+    amt => 'Cancel what you did not use in 30 days (up to ≈ ' + shortM(amt / periodDays * 365) + ' a year)');
+  theme('🛍️', 'Avoidable-category spend: %A', r => natureOf(r.category) === 'avoidable',
+    (idx, amt) => Math.round(amt / cur.expense * 100) + '% of spend is in categories you marked avoidable', trimNote);
   const micro = {};
-  rows.forEach((r, i) => { if (r.amount <= 500 && !isProtected(r.category)) { const k = r.category + '|' + (r.subcategory || r.note.toLowerCase().slice(0, 24)); (micro[k] = micro[k] || []).push(i); } });
+  rows.forEach((r, i) => { if (r.amount <= 500 && !isProtected(r.category) && !flagged[String(r.category).toLowerCase()] && !softRows.has(i)) { const k = r.category + '|' + (r.subcategory || r.note.toLowerCase().slice(0, 24)); (micro[k] = micro[k] || []).push(i); } });
   Object.keys(micro).map(k => micro[k]).filter(g => g.length >= 4).forEach(g => {
     const amt = g.reduce((s, i) => s + rows[i].amount, 0);
     if (amt < Math.max(400, cur.expense * 0.015)) return;
     const r0 = rows[g[0]];
     g.forEach(i => softRows.add(i));
-    soft.push({ kind: 'soft', icon: '🪙', title: 'Small spends add up: ' + (r0.subcategory || r0.note || r0.category), amount: amt, detail: g.length + ' purchases of about ' + money(amt / g.length) + ' each in ' + r0.category, action: 'Set a weekly cap for this; small spends are the easiest to lose track of' });
+    soft.push({ kind: 'soft', icon: '🪙', title: trimLk_(r0.subcategory || r0.note || r0.category, 20) + ' adds up: ' + money(amt), amount: amt, detail: g.length + ' small purchases, about ' + shortM(amt / g.length) + ' each', action: 'Give it a weekly cap; ' + trimNote(amt).toLowerCase().replace('trim 30% to save', 'saves') });
   });
 
-  // Specific, certain items (fees, double charges) always lead; then the biggest overshoots; then optional spend.
-  const specific = hard.filter(x => x.title === 'Fees & penalties' || x.title === 'Possible double charges');
+  const specific = hard.filter(x => /^Paid |^Possible double/.test(x.title));
   const general = hard.filter(x => specific.indexOf(x) < 0).sort((a, b) => b.amount - a.amount);
   soft.sort((a, b) => b.amount - a.amount);
-  const items = specific.concat(general.slice(0, Math.max(1, 3 - specific.length)), soft).slice(0, 5);
+  const items = specific.concat(general.slice(0, Math.max(2, 4 - specific.length)), soft).slice(0, 5);
   let discretionary = 0; softRows.forEach(i => { discretionary += rows[i].amount; });
-  return { items: items, recoverable: hard.reduce((s, x) => s + x.amount, 0), discretionary: discretionary, hardCount: hard.length, softCount: soft.length };
+  const fixNow = hard.reduce((s, x) => s + x.amount, 0), trim = discretionary * 0.3;
+  return { items: items, recoverable: fixNow, discretionary: discretionary, trimSave: trim, hardCount: hard.length, softCount: soft.length,
+    totalSave: fixNow + trim, shareOfSpend: cur.expense > 0 ? (fixNow + trim) / cur.expense * 100 : null };
 }
+function trimLk_(s, n) { s = String(s == null ? '' : s).trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
 
 /* ---------- debt overview (monthly report) ---------- */
 function ftMonthsToPayoff_(balance, emi, ratePct) {
@@ -802,7 +819,7 @@ function buildTakeaways_(m) {
     else if (cur.net > 0) out.push('Allocate the ' + money(cur.net) + ' surplus on purpose: emergency reserve first, then the highest-rate loan or a named goal.');
   }
   const lk = (m.leaks && m.leaks.items || [])[0];
-  if (lk) out.unshift('Biggest leak: ' + lk.title + ' (' + money(lk.amount) + '). ' + lk.action + '.');
+  if (lk) out.unshift('Biggest leak: ' + lk.title + '. ' + lk.action + '.');
   return out.filter(Boolean).slice(0, p === 'monthly' ? 5 : 4);
 }
 
@@ -1068,34 +1085,14 @@ function paintDashboard_(P, m) {
   });
   y += alH + G;
 
-  /* ---------- 2. KPI tiles ---------- */
-  const tw = (UW - G * 3) / 4, th = 96, has = cur.count > 0;
   const dInc = prev ? ftPct_(cur.income, prev.income) : null, dExp = prev ? ftPct_(cur.expense, prev.expense) : null;
-  const rate = cur.income > 0 ? cur.net / cur.income * 100 : null;
-  const netCol = cur.net >= 0 ? T.inc : T.exp;
-  const tiles = [
-    { label: 'INCOME', val: has ? money(cur.income) : '—', col: T.inc, d: dInc, upBad: false, sub: 'excl. transfers' },
-    { label: 'EXPENSES', val: has ? money(cur.expense) : '—', col: T.exp, d: dExp, upBad: true, sub: 'excl. transfers' },
-    { label: 'NET CASH FLOW', val: has ? money(cur.net) : '—', col: netCol, d: null, sub: cur.net >= 0 ? 'Surplus this period' : 'Deficit this period' },
-    { label: 'SAVINGS RATE', val: rate === null ? '—' : Math.round(rate) + '%', col: T.amber, d: null, sub: cur.count + ' transactions' }
-  ];
-  tiles.forEach((t, i) => {
-    const x = M + i * (tw + G);
-    panel(x, y, tw, th, t.col);
-    P.text(x + 12, y + 12, tw - 24, 12, t.label, 7.6, T.muted, true, A.S);
-    P.text(x + 12, y + 27, tw - 24, 30, t.val, 16.5, t.col, true, A.S);
-    if (t.d !== null && t.d !== undefined) { deltaChip(x + 12, y + 64, 60, t.d, t.upBad); }
-    else P.text(x + 12, y + 63, tw - 24, 16, t.sub, 7.8, T.muted, false, A.S);
-  });
-  y += th + G;
-
+  const has = cur.count > 0;
   /* ---------- trend chart + month-to-date ---------- */
-  const chH = 196, cw = Math.round(UW * 0.63), mw = UW - cw - G;
+  const chH = 212, cw = Math.round(UW * 0.57), mw = UW - cw - G;
   panel(M, y, cw, chH, T.sky);
-  head(M, y, cw, '📈  ' + 'Income vs spent', T.text);
-  P.rect(M + cw - 150, y + 14, 8, 8, T.inc, { round: true }); P.text(M + cw - 138, y + 10, 44, 16, 'Income', 7.6, T.muted, false, A.S);
-  P.rect(M + cw - 92, y + 14, 8, 8, T.exp, { round: true }); P.text(M + cw - 80, y + 10, 40, 16, 'Spent', 7.6, T.muted, false, A.S);
-  P.line(M + cw - 44, y + 18, M + cw - 32, y + 18, T.amber, 1.6); P.text(M + cw - 28, y + 10, 30, 16, 'Trend', 7.6, T.muted, false, A.S);
+  head(M, y, cw, '📈  Cash flow', T.text);
+  P.rect(M + cw - 104, y + 14, 8, 8, T.inc, { round: true }); P.text(M + cw - 92, y + 10, 44, 16, 'Income', 7.6, T.muted, false, A.S);
+  P.rect(M + cw - 52, y + 14, 8, 8, T.exp, { round: true }); P.text(M + cw - 40, y + 10, 40, 16, 'Spent', 7.6, T.muted, false, A.S);
   const tr = m.trend, px = M + 14, pw = cw - 28, baseY = y + chH - 36, plotH = chH - 36 - 46;
   const maxV = Math.max(1, ...tr.map(r => Math.max(r.income, r.expense)));
   [0, 0.5, 1].forEach(f => P.rect(px, baseY - plotH * f, pw, 0.6, f === 0 ? T.dim : T.line));
@@ -1118,29 +1115,30 @@ function paintDashboard_(P, m) {
   pts.forEach(p => P.ell(p.x, p.y, 2.6, T.amber, T.card));
   P.text(M + 12, y + chH - 17, 60, 12, 'Net', 6.8, T.dim, true, A.S);
 
-  // month-to-date card
-  const mx = M + cw + G, mt = m.mtd, mtRate = mt.income > 0 ? mt.net / mt.income * 100 : null;
+  // period summary card (replaces the separate KPI tiles)
+  const mx = M + cw + G, mt = m.mtd, isMonthly = m.ranges.period === 'monthly';
+  const pr = cur.income > 0 ? cur.net / cur.income * 100 : null;
   panel(mx, y, mw, chH, T.net);
-  head(mx, y, mw, '🗓️  This month', T.text, ftFmtDate_(m.ranges.monthKey + '-01', 'MMM') + ' 1–' + Number(m.ranges.end.slice(8, 10)));
-  [['Income', mt.income, T.inc], ['Expenses', mt.expense, T.exp], ['Net', mt.net, mt.net >= 0 ? T.inc : T.exp]].forEach((r, i) => {
-    const ry = y + 36 + i * 24;
-    P.text(mx + 12, ry, 70, 18, r[0], 8.8, T.muted, false, A.S); P.text(mx + 70, ry, mw - 82, 18, money(r[1]), 11, r[2], true, A.E);
-    if (i < 2) P.rect(mx + 12, ry + 21, mw - 24, 0.6, T.line);
+  head(mx, y, mw, '🗓️  This ' + ({ daily: 'window', weekly: 'week', biweekly: 'fortnight', monthly: 'month' }[m.ranges.period] || 'period'), T.text);
+  [['Income', cur.income, T.inc, dInc, false], ['Spent', cur.expense, T.exp, dExp, true], ['Net', cur.net, cur.net >= 0 ? T.inc : T.exp, null, false]].forEach((r, i) => {
+    const ry = y + 34 + i * 30;
+    P.text(mx + 12, ry, 70, 16, r[0], 8.8, T.muted, false, A.S); P.text(mx + 50, ry, mw - 62, 16, has ? money(r[1]) : '—', 11, r[2], true, A.E);
+    if (r[3] !== null && r[3] !== undefined) P.text(mx + 12, ry + 14, mw - 24, 12, ftArrow_(r[3]) + ' vs ' + trim(m.ranges.comparisonLabel, 18), 7.4, (r[4] ? r[3] > 0 : r[3] < 0) ? T.exp : T.inc, false, A.E);
+    if (i < 2) P.rect(mx + 12, ry + 27, mw - 24, 0.6, T.line);
   });
-  const spentPct = mt.income > 0 ? Math.min(100, mt.expense / mt.income * 100) : (mt.expense > 0 ? 100 : 0);
-  P.text(mx + 12, y + 112, mw - 24, 12, mt.income > 0 ? 'Spent ' + Math.round(mt.expense / mt.income * 100) + '% of income' : 'No income recorded yet', 7.8, T.muted, false, A.S);
-  P.rect(mx + 12, y + 127, mw - 24, 7, T.track, { round: true });
-  if (spentPct > 0) P.rect(mx + 12, y + 127, Math.max(6, (mw - 24) * spentPct / 100), 7, mt.expense > mt.income ? T.exp : spentPct > 80 ? T.amber : T.inc, { round: true });
-  if (m.lastDay) P.text(mx + 12, y + 140, mw - 24, 14, 'Last day: ' + money(m.lastDay.expense) + ' spent · ' + money(m.lastDay.income) + ' in', 7.6, T.text, false, A.S);
-  const tf = m.transfers;
-  P.text(mx + 12, y + 156, mw - 24, 14, '🔁 ' + (tf.count ? tf.count + ' transfer' + (tf.count > 1 ? 's' : '') + ' (' + money(tf.amount) + ') kept out of totals' : 'No transfers in this period'), 7.4, T.muted, false, A.S);
-  const rc = m.recon;
-  P.text(mx + 12, y + 172, mw - 24, 14, rc ? (rc.ok ? '✓ Totals match your FinTrack app' : '⚠ Totals differ from app by ' + money(Math.abs(rc.incomeDiff) + Math.abs(rc.expenseDiff))) : 'Totals not cross-checked (older snapshot)', 7.4, rc ? (rc.ok ? T.inc : T.amber) : T.dim, true, A.S);
+  const spentPct = cur.income > 0 ? Math.min(100, cur.expense / cur.income * 100) : (cur.expense > 0 ? 100 : 0);
+  P.text(mx + 12, y + 126, mw - 24, 12, cur.income > 0 ? 'Saved ' + Math.round(pr) + '% · spent ' + Math.round(cur.expense / cur.income * 100) + '% of income' : 'No income in this window', 7.8, T.muted, false, A.S);
+  P.rect(mx + 12, y + 141, mw - 24, 7, T.track, { round: true });
+  if (spentPct > 0) P.rect(mx + 12, y + 141, Math.max(6, (mw - 24) * spentPct / 100), 7, cur.expense > cur.income ? T.exp : spentPct > 80 ? T.amber : T.inc, { round: true });
+  if (!isMonthly) P.text(mx + 12, y + 154, mw - 24, 26, 'Month so far: ' + short(mt.income) + ' in · ' + short(mt.expense) + ' out · net ' + sgn(mt.net), 7.8, T.text, false, A.S);
+  const tf = m.transfers, rc = m.recon;
+  P.text(mx + 12, y + 181, mw - 24, 12, '🔁 ' + (tf.count ? tf.count + ' transfer' + (tf.count > 1 ? 's' : '') + ' (' + short(tf.amount) + ') excluded' : 'No transfers in this window'), 7.2, T.muted, false, A.S);
+  P.text(mx + 12, y + 195, mw - 24, 12, rc ? (rc.ok ? '✓ Matches your FinTrack app' : '⚠ Differs from app by ' + money(Math.abs(rc.incomeDiff) + Math.abs(rc.expenseDiff))) : 'Not cross-checked (older snapshot)', 7.2, rc ? (rc.ok ? T.inc : T.amber) : T.dim, true, A.S);
   y += chH + G;
 
   /* ---------- 3. accounts ---------- */
   const MAX_ACC = 18, accounts = m.accounts, accShown = accounts.slice(0, MAX_ACC), accHidden = accounts.length - accShown.length;
-  const aCols = 2, aRows = Math.max(1, Math.ceil(accShown.length / aCols)), aH = 42 + aRows * 40 + (accHidden > 0 ? 14 : 0);
+  const aCols = 3, aRows = Math.max(1, Math.ceil(accShown.length / aCols)), aH = 42 + aRows * 44 + (accHidden > 0 ? 14 : 0);
   const total = accounts.reduce((s, a) => s + a.balance, 0);
   panel(M, y, UW, aH, T.inc);
   head(M, y, UW, '🏦  ACCOUNT BALANCES  (' + accounts.length + ')', T.text);
@@ -1148,10 +1146,10 @@ function paintDashboard_(P, m) {
   if (!accShown.length) P.text(M + 12, y + 42, UW - 24, 20, 'No account balances in the snapshot.', 9, T.muted, false, A.S);
   const aw = (UW - 24 - (aCols - 1) * 8) / aCols;
   accShown.forEach((a, i) => {
-    const ax = M + 12 + (i % aCols) * (aw + 8), ay = y + 40 + Math.floor(i / aCols) * 40, ic = accountIcon_(a.name);
-    P.rect(ax, ay, aw, 34, T.card2, { round: true, border: T.line }); P.rect(ax, ay + 6, 3, 22, ic[1]);
-    P.text(ax + 10, ay + 1, aw * 0.58, 32, ic[0] + ' ' + trim(a.name, 20), 8.8, T.text, true, A.S);
-    P.text(ax + aw * 0.5, ay + 1, aw * 0.5 - 8, 32, money(a.balance), 9.4, a.balance < 0 ? T.exp : T.text, true, A.E);
+    const ax = M + 12 + (i % aCols) * (aw + 8), ay = y + 40 + Math.floor(i / aCols) * 44, ic = accountIcon_(a.name);
+    P.rect(ax, ay, aw, 38, T.card2, { round: true, border: T.line }); P.rect(ax, ay + 6, 3, 26, ic[1]);
+    P.text(ax + 9, ay + 2, aw - 12, 15, ic[0] + ' ' + trim(a.name, 16), 8.4, T.muted, true, A.S);
+    P.text(ax + 9, ay + 17, aw - 14, 19, money(a.balance), 10.5, a.balance < 0 ? T.exp : T.text, true, A.S);
   });
   if (accHidden > 0) P.text(M + 12, y + aH - 16, UW - 24, 12, '+ ' + accHidden + ' more accounts included in the consolidated balance', 7, T.muted, false, A.E);
   y += aH + G;
@@ -1192,18 +1190,19 @@ function paintDashboard_(P, m) {
   }
 
   /* ---------- 4. category status ---------- */
-  const MAX_CAT = 16, cats = m.categoryRows.slice(0, MAX_CAT), cCols = 2, cRows = Math.max(1, Math.ceil(cats.length / cCols)), cH = 44 + cRows * 38;
+  const MAX_CAT = 18, cats = m.categoryRows.slice(0, MAX_CAT), cCols = 3, cRows = Math.max(1, Math.ceil(cats.length / cCols)), cH = 44 + cRows * 46;
   panel(M, y, UW, cH, T.amber);
-  head(M, y, UW, '🎯  CATEGORY SPEND STATUS · ' + ftFmtDate_(m.ranges.monthKey + '-01', 'MMM yyyy') + ' vs plan' + (m.categoryRows.carriedFrom ? ' (plan from ' + ftFmtDate_(m.categoryRows.carriedFrom + '-01', 'MMM') + ')' : ''), T.text, '🟢 On track   🟠 ≥80%   🔴 Over');
+  head(M, y, UW, '🎯  CATEGORY SPEND STATUS · ' + ftFmtDate_(m.ranges.monthKey + '-01', 'MMM yyyy') + ' vs plan', T.text, '🟢 ok  🟠 ≥80%  🔴 over');
   if (!cats.length) P.text(M + 12, y + 44, UW - 24, 20, 'No category spending or budget data for this month.', 9, T.muted, false, A.S);
-  const cw2 = (UW - 24 - 16) / 2;
+  const cw3 = (UW - 24 - 2 * 12) / 3;
   cats.forEach((c, i) => {
-    const bx = M + 12 + (i % 2) * (cw2 + 16), by = y + 40 + Math.floor(i / 2) * 38, ic = categoryIcon_(c.category), pct = c.pct;
+    const bx = M + 12 + (i % 3) * (cw3 + 12), by = y + 40 + Math.floor(i / 3) * 46, ic = categoryIcon_(c.category), pct = c.pct;
     const col = pct === null ? T.muted : c.positive ? (pct >= 100 ? T.inc : T.amber) : pct > 100 ? T.exp : pct >= 80 ? T.amber : T.inc;
-    P.text(bx, by, cw2 * 0.5, 16, ic[0] + ' ' + trim(c.category, 17), 9, T.text, true, A.S);
-    P.text(bx + cw2 * 0.4, by, cw2 * 0.6, 16, pct === null ? money(c.actual) + ' · no plan' : Math.round(pct) + '%   ' + short(c.actual) + ' / ' + short(c.target), 8.4, col, true, A.E);
-    P.rect(bx, by + 20, cw2, 6, T.track, { round: true });
-    if (pct !== null && pct > 0) P.rect(bx, by + 20, Math.max(6, cw2 * Math.min(1, pct / 100)), 6, col, { round: true });
+    P.text(bx, by, cw3, 14, ic[0] + ' ' + trim(c.category, 15), 8.4, T.text, true, A.S);
+    P.text(bx, by + 14, cw3 * 0.4, 14, pct === null ? 'no plan' : Math.round(pct) + '%', 9.4, col, true, A.S);
+    P.text(bx + cw3 * 0.3, by + 14, cw3 * 0.7, 14, pct === null ? short(c.actual) : short(c.actual) + ' / ' + short(c.target), 8.2, T.muted, false, A.E);
+    P.rect(bx, by + 31, cw3, 5, T.track, { round: true });
+    if (pct !== null && pct > 0) P.rect(bx, by + 31, Math.max(5, cw3 * Math.min(1, pct / 100)), 5, col, { round: true });
   });
   y += cH + G;
 
@@ -1304,23 +1303,24 @@ function paintDashboard_(P, m) {
   y += ddH + G;
 
   /* ---------- 6. where you are losing money + action plan ---------- */
-  const lk = m.leaks, items = lk.items, lH = 74 + Math.max(1, items.length) * 42;
+  const lk = m.leaks, items = lk.items, lH = 84 + Math.max(1, items.length) * 62;
   P.rect(M, y, UW, lH, '#24101c', { border: '#7a2742' }); P.rect(M, y, UW, 3, T.exp);
-  P.text(M + 12, y + 9, UW * 0.55, 18, '🕳️  WHERE YOU’RE LOSING MONEY', 11, T.exp, true, A.S);
-  chip(M + UW - 236, y + 10, 114, 20, T.exp, 'Avoidable ≈ ' + money(lk.recoverable), '#0a0f1f', 8);
-  chip(M + UW - 116, y + 10, 104, 20, T.amber, 'Optional ≈ ' + money(lk.discretionary), '#0a0f1f', 8);
-  P.text(M + 12, y + 34, UW - 24, 28, 'Avoidable = fees, double charges and spend above plan or above your usual level. Optional = eating out, subscriptions, small repeat spends and categories you marked avoidable. Estimates from recorded data; optional items can overlap.', 7, T.muted, false, A.S, true);
+  P.text(M + 12, y + 9, UW * 0.5, 18, '🕳️  WHERE YOU’RE LOSING MONEY', 10.5, T.exp, true, A.S);
+  chip(M + UW - 236, y + 10, 114, 20, T.exp, 'Fix now ≈ ' + money(lk.recoverable), '#0a0f1f', 8);
+  if (lk.trimSave > 0) chip(M + UW - 116, y + 10, 104, 20, T.amber, 'Trim ≈ ' + money(lk.trimSave), '#0a0f1f', 8);
+  P.text(M + 12, y + 34, UW - 24, 28, items.length ? 'Acting on these keeps about ' + money(lk.totalSave) + (lk.shareOfSpend !== null && lk.shareOfSpend <= 100 ? ' (' + Math.round(lk.shareOfSpend) + '% of this window’s spend)' : '') + '. “Fix now” = fees, double charges and overshoots' + (lk.trimSave > 0 ? '; “Trim” = 30% of optional spend (eating out, subscriptions, avoidable categories).' : '.') : 'Nothing stands out as wasted in this window.', 7.6, T.muted, false, A.S, true);
   const lmax = Math.max(1, ...items.map(x => x.amount));
   if (!items.length) P.text(M + 12, y + 72, UW - 24, 20, '✅ No clear leaks found in this period’s records. Keep it up.', 9.4, T.inc, true, A.S);
   items.forEach((it, i) => {
-    const ly = y + 68 + i * 42, col = it.kind === 'hard' ? T.exp : T.amber;
-    P.rect(M + 12, ly, UW - 24, 38, '#2e1523', { round: true, border: '#4a2236' });
-    P.ell(M + 30, ly + 19, 11, col); P.text(M + 19, ly + 10, 22, 18, String(i + 1), 9.4, '#0a0f1f', true, A.C);
-    P.text(M + 50, ly + 4, UW * 0.62, 16, it.icon + ' ' + trim(it.title, 44), 9.8, T.text, true, A.S);
-    P.text(M + 50, ly + 20, UW - 200, 14, trim(it.detail, 104), 7.8, T.muted, false, A.S);
-    P.text(M + UW - 150, ly + 4, 130, 18, money(it.amount), 12, col, true, A.E);
-    P.rect(M + UW - 150, ly + 26, 130, 4, T.track, { round: true }); P.rect(M + UW - 150, ly + 26, Math.max(4, 130 * it.amount / lmax), 4, col, { round: true });
-    chip(M + UW - 212, ly + 6, 54, 13, it.kind === 'hard' ? '#45192a' : '#3a2f10', it.kind === 'hard' ? 'AVOIDABLE' : 'OPTIONAL', col, 6.2);
+    const ly = y + 72 + i * 62, col = it.kind === 'hard' ? T.exp : T.amber;
+    P.rect(M + 12, ly, UW - 24, 58, '#2e1523', { round: true, border: '#4a2236' });
+    P.ell(M + 30, ly + 16, 10, col); P.text(M + 20, ly + 8, 20, 16, String(i + 1), 9, '#0a0f1f', true, A.C);
+    P.text(M + 48, ly + 4, UW - 170, 15, it.icon + ' ' + trim(it.title, 44), 9.4, T.text, true, A.S);
+    P.text(M + 48, ly + 20, UW - 168, 14, trim(it.detail, 68), 8.2, T.muted, false, A.S);
+    P.text(M + 48, ly + 36, UW - 168, 14, '→ ' + trim(it.action, 60), 8.2, it.kind === 'hard' ? '#fda4af' : '#fcd34d', true, A.S);
+    P.text(M + UW - 118, ly + 4, 96, 16, money(it.amount), 11.5, col, true, A.E);
+    P.rect(M + UW - 118, ly + 26, 96, 4, T.track, { round: true }); P.rect(M + UW - 118, ly + 26, Math.max(4, 96 * it.amount / lmax), 4, col, { round: true });
+    chip(M + UW - 84, ly + 36, 62, 13, it.kind === 'hard' ? '#45192a' : '#3a2f10', it.kind === 'hard' ? 'FIX NOW' : 'TRIM', col, 6.2);
   });
   y += lH + G;
 
