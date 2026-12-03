@@ -6763,9 +6763,12 @@ function ftEmailReportBuildSnapshot(){
    nature:String(b.nature||'essential').toLowerCase()
   }))});
  }
- const debtPosition=latestDebts.map(d=>({
-  name:String(d.metric||d.category||'Loan'),
-  balance:Number(d.balance)||0,emi:Number(d.emi)||0,rate:Number(d.rate)||0
+ // Debt as of the current month, using the same projection the Debts screen uses (balance and months left roll forward).
+ let posItems=latestDebts;try{if(typeof getDebtDatasetForMonth==='function'){const cur=(getDebtDatasetForMonth(monthKey,'ALL').items||[]).filter(d=>(Number(d.balance)||0)>0);if(cur.length)posItems=cur;}}catch(_){}
+ const debtPosition=posItems.map(d=>({
+  name:String(d.metric||d.category||'Loan'),category:String(d.category||'Other'),
+  balance:Number(d.balance)||0,emi:Number(d.emi)||0,rate:Number(d.rate)||0,
+  monthsLeft:Math.max(0,Number(d.monthsLeft)||0),asOf:String(d.month||monthKey),projected:!!d.isAutoProjected
  }));
 const transferRecords=records.filter(r=>isTransferLike(r)&&date(r)>=dayOffset(todayKey,-120)&&date(r)<=todayKey).map(r=>({date:date(r),amount:amount(r),from:ftTxSource(r),to:ftTxDestination(r),lookalike:!isTransferType(r)})).slice(-400);
  const reconciliation={month:monthKey,through:todayKey,income:monthIncome,expense:monthExpense,count:monthIncomes.length+monthExpenses.length};

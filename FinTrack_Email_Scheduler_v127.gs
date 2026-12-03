@@ -648,6 +648,33 @@ function buildLeaks_(m) {
   return { items: items, recoverable: hard.reduce((s, x) => s + x.amount, 0), discretionary: discretionary, hardCount: hard.length, softCount: soft.length };
 }
 
+/* ---------- debt overview (monthly report) ---------- */
+function ftMonthsToPayoff_(balance, emi, ratePct) {
+  if (!(balance > 0) || !(emi > 0)) return null;
+  const r = (Number(ratePct) || 0) / 1200;
+  if (r === 0) return Math.ceil(balance / emi);
+  if (emi <= balance * r) return null;                       // EMI does not even cover interest
+  return Math.ceil(-Math.log(1 - balance * r / emi) / Math.log(1 + r));
+}
+function buildDebt_(m) {
+  const list = (m.snapshot.debtPosition || []).filter(d => d && Number(d.balance) > 0);
+  if (!list.length) return null;
+  const rows = list.map(d => {
+    const stated = Number(d.monthsLeft) > 0 ? Number(d.monthsLeft) : null, est = ftMonthsToPayoff_(Number(d.balance), Number(d.emi), Number(d.rate));
+    const months = stated !== null ? stated : est;
+    return { name: String(d.name || 'Loan'), category: String(d.category || 'Other'), balance: Number(d.balance) || 0, emi: Number(d.emi) || 0, rate: Number(d.rate) || 0,
+      months: months, estimated: stated === null && est !== null, noPayoff: months === null };
+  }).sort((a, b) => b.balance - a.balance);
+  const total = rows.reduce((s, r) => s + r.balance, 0), emi = rows.reduce((s, r) => s + r.emi, 0);
+  const wRate = total > 0 ? rows.reduce((s, r) => s + r.rate * r.balance, 0) / total : 0;
+  const byCat = {}; rows.forEach(r => { const c = byCat[r.category] || (byCat[r.category] = { name: r.category, balance: 0, emi: 0, count: 0, months: 0 }); c.balance += r.balance; c.emi += r.emi; c.count++; c.months = Math.max(c.months, r.months || 0); });
+  const cats = Object.keys(byCat).map(k => byCat[k]).sort((a, b) => b.balance - a.balance);
+  const longest = rows.reduce((mx, r) => Math.max(mx, r.months || 0), 0);
+  const freeBy = longest > 0 ? ftFmtDate_(ftMonthStart_(m.today.slice(0, 7), longest), 'MMM yyyy') : '';
+  const priciest = rows.slice().sort((a, b) => b.rate - a.rate)[0];
+  return { rows: rows, total: total, emi: emi, wRate: wRate, cats: cats, longest: longest, freeBy: freeBy, priciest: priciest, asOf: m.generatedLabel };
+}
+
 /* ---------- extra analytics for the deep dive ---------- */
 function ftDaysBetween_(a, b) { const out = []; let k = a, guard = 0; while (k <= b && guard++ < 400) { out.push(k); k = ftAddDays_(k, 1); } return out; }
 
@@ -771,11 +798,12 @@ function buildTakeaways_(m) {
     else if (planTotal > 0) out.push('Every planned category finished within plan (' + Math.round(planUsed / planTotal * 100) + '% of ' + money(planTotal) + ' used). Carry the plan forward.');
     const debts = (m.snapshot.debtPosition || []).filter(d => Number(d.balance) > 0), emi = debts.reduce((s, d) => s + (Number(d.emi) || 0), 0);
     if (emi > 0 && cur.income > 0) out.push('EMIs total ' + money(emi) + ' a month, ' + Math.round(emi / cur.income * 100) + '% of this month’s income' + (emi / cur.income > 0.4 ? ' — above the common 40% guideline, so avoid new EMIs.' : '.'));
-    if (cur.net > 0) out.push('Allocate the ' + money(cur.net) + ' surplus on purpose: emergency reserve first, then the highest-rate loan or a named goal.');
+    if (m.debt && m.debt.priciest && m.debt.priciest.rate > 0) out.push('Debt: ' + money(m.debt.total) + ' is pending across ' + m.debt.rows.length + ' loan' + (m.debt.rows.length > 1 ? 's' : '') + (m.debt.freeBy ? ', debt-free by about ' + m.debt.freeBy : '') + '. Any extra cash is best used on ' + m.debt.priciest.name + ' (' + m.debt.priciest.rate + '% interest).');
+    else if (cur.net > 0) out.push('Allocate the ' + money(cur.net) + ' surplus on purpose: emergency reserve first, then the highest-rate loan or a named goal.');
   }
   const lk = (m.leaks && m.leaks.items || [])[0];
   if (lk) out.unshift('Biggest leak: ' + lk.title + ' (' + money(lk.amount) + '). ' + lk.action + '.');
-  return out.filter(Boolean).slice(0, 4);
+  return out.filter(Boolean).slice(0, p === 'monthly' ? 5 : 4);
 }
 
 /* ---------- model ---------- */
@@ -849,6 +877,7 @@ function buildReportModel_(period, snapshot, now) {
   model.alert = buildAlert_(model);
   model.leaks = buildLeaks_(model);
   model.insights = buildInsights_(model);
+  model.debt = period === 'monthly' ? buildDebt_(model) : null;
   model.deepDive = buildDeepDive_(model);
   model.takeaways = buildTakeaways_(model);
   model.footer = 'Data as of ' + (generated.getTime() ? Utilities.formatDate(generated, FT_TZ, 'd MMM, hh:mm a') + ' IST' : 'unknown time') +
@@ -1126,6 +1155,43 @@ function paintDashboard_(P, m) {
   });
   if (accHidden > 0) P.text(M + 12, y + aH - 16, UW - 24, 12, '+ ' + accHidden + ' more accounts included in the consolidated balance', 7, T.muted, false, A.E);
   y += aH + G;
+
+  /* ---------- 3b. debt overview (monthly only) ---------- */
+  if (m.debt) {
+    const D = m.debt, MAXD = 10, dr = D.rows.slice(0, MAXD), dHidden = D.rows.length - dr.length;
+    const dH = 40 + 74 + dr.length * 46 + (dHidden > 0 ? 16 : 0) + 8;
+    panel(M, y, UW, dH, T.orange);
+    head(M, y, UW, '🧾  DEBT OVERVIEW · PENDING BALANCE & MONTHS LEFT', T.text, 'as of ' + D.asOf);
+    const kw = (UW - 24 - 24) / 4;
+    [['TOTAL PENDING', money(D.total), T.exp], ['MONTHLY EMIs', money(D.emi), T.amber], ['AVG INTEREST', D.wRate.toFixed(1) + '%', T.text], ['DEBT-FREE BY', D.freeBy || '—', T.inc]].forEach((k, i) => {
+      const kx = M + 12 + i * (kw + 8);
+      P.rect(kx, y + 38, kw, 38, T.card2, { round: true, border: T.line });
+      P.text(kx + 8, y + 41, kw - 16, 11, k[0], 6.6, T.muted, true, A.S); P.text(kx + 8, y + 53, kw - 16, 20, k[1], 12, k[2], true, A.S);
+    });
+    // pending balance by loan category
+    let sx = M + 12; const IWd = UW - 24;
+    D.cats.forEach((c, i) => { const w = Math.max(2, IWd * c.balance / D.total); P.rect(sx, y + 84, w, 12, FT_PALETTE[Math.min(i, FT_PALETTE.length - 1)]); sx += w; });
+    D.cats.slice(0, 4).forEach((c, i) => {
+      const lx = M + 12 + i * (IWd / 4);
+      P.ell(lx + 4, y + 108, 3.5, FT_PALETTE[i]); P.text(lx + 11, y + 102, IWd / 4 - 12, 12, trim(c.name, 14) + ' ' + short(c.balance) + ' · ' + (c.months || 0) + ' mo', 7.2, T.muted, false, A.S);
+    });
+    const maxMo = Math.max(1, D.longest);
+    dr.forEach((r, i) => {
+      const ry = y + 122 + i * 46, hot = r.rate >= 12;
+      P.rect(M + 12, ry, UW - 24, 42, T.card2, { round: true, border: T.line });
+      P.text(M + 22, ry + 4, UW * 0.42, 15, trim(r.name, 26), 9.4, T.text, true, A.S);
+      chip(M + 22, ry + 22, 78, 13, T.track, trim(r.category, 14), T.sky, 6.8);
+      P.text(M + 106, ry + 21, 250, 14, 'EMI ' + money(r.emi) + ' · ' + r.rate + '% interest' + (hot ? ' 🔥' : ''), 7.8, hot ? T.amber : T.muted, false, A.S);
+      P.text(M + UW - 190, ry + 4, 168, 16, money(r.balance), 11, T.exp, true, A.E);
+      P.text(M + UW * 0.5, ry + 4, 190, 15, r.noPayoff ? 'EMI below interest' : (r.estimated ? '≈ ' : '') + r.months + ' months left', 9, r.noPayoff ? T.exp : T.text, true, A.E);
+      const bx = M + UW * 0.5 + 40, bwid = UW * 0.5 - 226;
+      P.rect(bx, ry + 28, bwid, 5, T.track, { round: true });
+      if (!r.noPayoff) P.rect(bx, ry + 28, Math.max(5, bwid * r.months / maxMo), 5, hot ? T.amber : T.sky, { round: true });
+      P.text(M + UW - 190, ry + 22, 168, 14, Math.round(r.balance / D.total * 100) + '% of total debt', 7.2, T.muted, false, A.E);
+    });
+    if (dHidden > 0) P.text(M + 12, y + dH - 22, UW - 24, 12, '+ ' + dHidden + ' smaller loans included in the totals above', 7, T.muted, false, A.E);
+    y += dH + G;
+  }
 
   /* ---------- 4. category status ---------- */
   const MAX_CAT = 16, cats = m.categoryRows.slice(0, MAX_CAT), cCols = 2, cRows = Math.max(1, Math.ceil(cats.length / cCols)), cH = 44 + cRows * 38;
