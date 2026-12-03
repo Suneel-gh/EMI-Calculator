@@ -1008,7 +1008,7 @@ function ftSlidesTarget_(slide, k, offX) {
       sh.setContentAlignment(top ? SA.ContentAlignment.TOP : SA.ContentAlignment.MIDDLE);
       const t = sh.getText(), st = t.getTextStyle();
       st.setFontFamily(FT_FONT); st.setFontSize(Math.max(4, (size || 10) * k)); st.setForegroundColor(color || FT_THEME.text); st.setBold(!!bold);
-      if (align) t.getParagraphStyle().setParagraphAlignment(align);
+      if (align) { const PA = SA.ParagraphAlignment; t.getParagraphStyle().setParagraphAlignment(align === 'END' ? PA.END : align === 'CENTER' ? PA.CENTER : PA.START); }
       return sh;
     }
   };
