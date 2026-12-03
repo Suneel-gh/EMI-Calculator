@@ -927,9 +927,7 @@ button{transition:filter .16s ease,transform .16s ease}button:hover{filter:brigh
 
 <style id="ft-v114-primary-actions-money-insights-profile">
 /* Add Budget and Add Loan remain available from the central Plus menu only. */
-#plannerInputScreen button[onclick="openNewBudgetEditor()"].rounded-xl,
-#plannerInputScreen button[onclick="openNewBudgetEditor()"].shrink-0,
-#dashboardScreen button[onclick="openDebtPopupModal()"] { display:none !important; }
+/* Add Budget now lives in the Plan tab; the Plus menu shows Recurring instead. */
 
 /* Money Plan: present one clear safe-to-spend figure with a compact calculation breakdown. */
 #ftMoneyPlan .ftmp-safe-breakdown{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:10px}
@@ -1445,7 +1443,7 @@ body { overscroll-behavior-y: none !important; }
       <section id="dailyRecurringScreen" class="daily-screen hidden space-y-4">
         <div class="glass-card rounded-3xl p-4 space-y-3">
           <div><h2 class="text-base font-black"><i class="fa-solid fa-building-columns text-amber-300 mr-1"></i> Loans &amp; EMIs</h2><p class="text-xs text-slate-400 mt-1">Every loan from your Debts tab is listed here, and new loans appear automatically. Tap a button to record this month’s EMI as an expense (today’s date, category EMI).</p></div>
-          <label class="block text-[11px] text-slate-400">Paid from account<select id="ftEmiAccount" onchange="ftEmiAccountChanged()" class="mt-1 w-full rounded-xl bg-slate-900 border border-white/10 p-2.5 text-xs"></select></label>
+          <div id="ftEmiAccountWrapP"></div>
           <div id="ftLoanEmiList" class="space-y-2"></div>
         </div>
         <div class="glass-card rounded-3xl p-4 space-y-3">
@@ -1664,7 +1662,7 @@ body { overscroll-behavior-y: none !important; }
             <p class="text-xs text-slate-400">Active liabilities & reduction logs</p>
           </div>
           <select id="debtViewMonthSelector" onchange="onDebtViewMonthChanged()" class="bg-slate-900 border border-white/10 text-amber-300 font-bold rounded-xl px-2.5 py-1.5 text-xs outline-none cursor-pointer">
-            <option value="ALL" selected>All Active Loans</option>
+            <option value="ALL" selected>Today (live)</option>
           </select>
         </div>
 
@@ -1681,15 +1679,15 @@ body { overscroll-behavior-y: none !important; }
         <div id="historyTableContainer" class="space-y-2.5 pb-6"></div>
       </section>
 
-      <section id="dashboardScreen" class="debt-screen hidden space-y-4">
+      <section id="dashboardScreen" class="debt-screen hidden space-y-4"><span id="ftLoansRoot" class="hidden"></span>
         <div class="flex justify-end"><button type="button" onclick="openDebtPopupModal()" class="rounded-xl px-4 py-2.5 text-xs font-bold bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 shadow-lg"><i class="fa-solid fa-plus mr-1"></i> Add new loan</button></div>
         <div class="flex items-center justify-between px-1">
           <div>
-            <h2 class="text-base font-black text-white">Executive Debt Summary</h2>
-            <p class="text-xs text-slate-400">Total liabilities & burn rate</p>
+            <h2 class="text-base font-black text-white">Loans overview</h2>
+            <p class="text-xs text-slate-400">What you owe, what is due now, when you are free</p>
           </div>
           <select id="debtDashMonthSelector" onchange="onDebtDashMonthChanged()" class="bg-slate-900 border border-white/10 text-amber-300 font-bold rounded-xl px-2.5 py-1.5 text-xs outline-none cursor-pointer">
-            <option value="ALL" selected>All Active Loans</option>
+            <option value="ALL" selected>Today (live)</option>
           </select>
         </div>
 
@@ -1707,7 +1705,7 @@ body { overscroll-behavior-y: none !important; }
           
           <div class="grid grid-cols-2 gap-3 mt-4 pt-4 border-t border-white/10">
             <div class="bg-black/35 p-3 rounded-2xl border border-white/[0.06]">
-              <span class="text-[9px] text-slate-400 uppercase font-semibold block">Monthly EMI Outflow</span>
+              <span class="text-[9px] text-slate-400 uppercase font-semibold block">Total EMI / month</span>
               <span id="kpiTotalEmi" class="text-base font-black text-slate-100 mt-0.5 block font-mono-val">₹0</span>
             </div>
             <div class="bg-black/35 p-3 rounded-2xl border border-white/[0.06]">
@@ -1717,6 +1715,7 @@ body { overscroll-behavior-y: none !important; }
           </div>
         </div>
 
+        <div id="ftLoansSummary"></div>
         <div class="space-y-1.5">
           <div class="flex items-center justify-between text-xs text-slate-400 px-1 font-medium">
             <span>Filter Category</span>
@@ -1733,8 +1732,10 @@ body { overscroll-behavior-y: none !important; }
             <span id="activeListCount" class="text-[11px] font-semibold text-slate-500 font-mono-val">0 Items</span>
           </div>
           <div class="flex flex-wrap items-center gap-2" aria-label="Sort loans"><label for="ftEmiSortBy" class="text-[10px] text-slate-400">Sort loans by</label><select id="ftEmiSortBy" onchange="ftApplyCardSort('liabilitiesListContainer','ftEmiSortBy','ftEmiSortDir')" class="flex-1 min-w-0 rounded-lg bg-slate-900 border border-white/10 p-2 text-xs text-white"><option value="alpha">Alphabetical</option><option value="emi">EMI amount</option><option value="outstanding">Outstanding</option><option value="months">Pending months</option></select><select id="ftEmiSortDir" onchange="ftApplyCardSort('liabilitiesListContainer','ftEmiSortBy','ftEmiSortDir')" aria-label="Sort direction" class="rounded-lg bg-slate-900 border border-white/10 p-2 text-xs text-white"><option value="asc">Ascending ↑</option><option value="desc">Descending ↓</option></select><button type="button" onclick="ftApplyCardSort('liabilitiesListContainer','ftEmiSortBy','ftEmiSortDir')" class="rounded-lg bg-violet-600 px-3 py-2 text-xs font-bold text-white">Apply</button></div>
-          <div id="liabilitiesListContainer" class="grid grid-cols-2 gap-2.5"></div>
+          <div id="liabilitiesListContainer" class="space-y-3"></div>
         </div>
+        <div id="ftClosedLoans"></div>
+        <p id="ftLoanHowTo" class="hidden text-[10px] text-slate-500 px-1 leading-relaxed">How this is calculated: balance is rolled forward every month with interest and your EMI. The current month’s EMI stays pending until you mark it paid (or auto-debit passes its due day). Months left = EMIs needed to clear the remaining balance at your rate; it drops by one each time an EMI is paid.</p>
       </section>
 
       <section id="trendsScreen" class="debt-screen hidden space-y-4">
@@ -2386,10 +2387,15 @@ body { overscroll-behavior-y: none !important; }
             <input type="number" id="fEmi" step="any" min="0" placeholder="5000" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-2 py-2 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none font-mono-val">
           </div>
           <div>
-            <label class="block text-[11px] font-semibold text-indigo-300 mb-1">Months Left</label>
-            <input type="number" id="fMonthsLeft" min="1" max="600" placeholder="12" class="w-full bg-slate-900 border border-indigo-500/40 rounded-xl px-2 py-2 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none font-semibold font-mono-val">
+            <label class="block text-[11px] font-semibold text-indigo-300 mb-1">Months Left <span class="font-normal text-slate-500">(auto)</span></label>
+            <input type="number" id="fMonthsLeft" min="0" max="600" placeholder="Auto from balance &amp; EMI" class="w-full bg-slate-900 border border-indigo-500/40 rounded-xl px-2 py-2 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none font-semibold font-mono-val">
           </div>
         </div>
+        <div class="grid grid-cols-2 gap-3 mt-3">
+          <div><label class="block text-[11px] font-semibold text-slate-400 mb-1">EMI due day <span class="font-normal text-slate-500">(optional)</span></label><input type="number" id="fDueDay" min="1" max="31" placeholder="e.g. 5" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-2 py-2 text-xs text-white placeholder-slate-500 font-mono-val"></div>
+          <label class="flex items-end gap-2 text-[11px] text-slate-300 pb-2"><input type="checkbox" id="fAutoPay" class="w-4 h-4"> Auto-debit (counts as paid after due day)</label>
+        </div>
+        <p class="text-[10px] text-slate-500 mt-2">Leave Months Left empty: it is calculated from balance, EMI and interest rate, and updates as you mark EMIs paid.</p>
 
         <button type="submit" id="formSubmitBtn" class="w-full bg-amber-600 hover:bg-amber-500 text-white font-semibold py-3 rounded-2xl text-xs tracking-wide transition shadow-lg flex items-center justify-center gap-2 active:scale-98 cursor-pointer">
           <i class="fa-solid fa-floppy-disk text-xs"></i> Save Commitment
@@ -3796,7 +3802,7 @@ body { overscroll-behavior-y: none !important; }
       const options=getSubcategoriesFor(category);
       sel.innerHTML='<option value="">No subcategory</option>';
       options.forEach(name=>{const o=document.createElement('option');o.value=name;o.textContent=name;sel.appendChild(o);});
-      if(selected&&!options.includes(selected)){const o=document.createElement('option');o.value=selected;o.textContent=selected+' (historical)';sel.appendChild(o);}
+      if(selected&&!options.includes(selected)){const o=document.createElement('option');o.value=selected;o.textContent=selected;sel.appendChild(o);}
       sel.value=selected||'';
     }
     function openSubcategoryManager(){
@@ -5334,7 +5340,12 @@ body { overscroll-behavior-y: none !important; }
       const source = (cat === 'ALL') ? debtRecords : debtRecords.filter(d => d.category === cat);
       if (source.length === 0) return { items: [], isProjected: false };
 
-      if (monthKey === 'ALL') {
+      if (monthKey === 'ALL' || monthKey === ftCurMonthKey()) {
+        const names = new Set(source.map(d => ftLoanKey(d)));
+        const items = ftLoanStates().filter(st => names.has(st.key) && st.active && st.balance >= 1).map(st => st.item);
+        return { items, isProjected: items.some(x => x.isAutoProjected) };
+      }
+      if (false) {
         const map = new Map();
         source.forEach(item => {
           if (!map.has(item.metric) || (item.month || '') > (map.get(item.metric).month || '')) {
@@ -5429,21 +5440,26 @@ body { overscroll-behavior-y: none !important; }
       const bal = parseFloat(document.getElementById('fBalance').value) || 0;
       const emi = parseFloat(document.getElementById('fEmi').value) || 0;
       const rate = parseFloat(document.getElementById('fRate').value) || 0;
-      const monthsLeft = parseInt(document.getElementById('fMonthsLeft').value) || 12;
+      const typedLeft = document.getElementById('fMonthsLeft').value;
+      const calcLeft = ftCalcMonthsLeft(bal, emi, rate);
+      const monthsLeft = typedLeft !== '' ? Math.max(0, parseInt(typedLeft) || 0) : (calcLeft === null ? 0 : calcLeft);
+      const dueDay = Math.max(0, Math.min(31, parseInt(document.getElementById('fDueDay').value) || 0));
+      const autoPay = !!document.getElementById('fAutoPay').checked;
+      const paidAck = (m === ftCurMonthKey()) ? ftEmiPaid(String(metric || cat).trim().toLowerCase(), m) : 0;
       const priority = document.getElementById('fPriority').value;
 
       if (editId) {
         const idx = debtRecords.findIndex(r => String(r.id) === String(editId));
         if (idx !== -1) {
-          debtRecords[idx] = { ...debtRecords[idx], month: m, metric, category: cat, balance: bal, emi, rate, monthsLeft, priority };
+          debtRecords[idx] = { ...debtRecords[idx], month: m, metric, category: cat, balance: bal, emi, rate, monthsLeft, priority, dueDay, autoPay, paidAck };
           notify(`Updated "${metric}"`);
         }
       } else {
         const existingIdx = debtRecords.findIndex(r => r.metric.toLowerCase() === metric.toLowerCase() && r.month === m);
         if (existingIdx !== -1) {
-          debtRecords[existingIdx] = { ...debtRecords[existingIdx], month: m, metric, category: cat, balance: bal, emi, rate, monthsLeft, priority };
+          debtRecords[existingIdx] = { ...debtRecords[existingIdx], month: m, metric, category: cat, balance: bal, emi, rate, monthsLeft, priority, dueDay, autoPay, paidAck };
         } else {
-          debtRecords.push({ id: Date.now(), month: m, metric, category: cat, balance: bal, emi, rate, monthsLeft, priority });
+          debtRecords.push({ id: Date.now(), month: m, metric, category: cat, balance: bal, emi, rate, monthsLeft, priority, dueDay, autoPay, paidAck });
         }
         notify(`Saved "${metric}"`);
       }
@@ -5473,7 +5489,9 @@ body { overscroll-behavior-y: none !important; }
       document.getElementById('fBalance').value = item.balance;
       document.getElementById('fEmi').value = item.emi;
       document.getElementById('fRate').value = item.rate || 0;
-      document.getElementById('fMonthsLeft').value = item.monthsLeft || 12;
+      document.getElementById('fMonthsLeft').value = '';
+      document.getElementById('fDueDay').value = item.dueDay || '';
+      document.getElementById('fAutoPay').checked = !!item.autoPay;
       document.getElementById('fPriority').value = item.priority || 'Normal';
       showModal('debtPopupModal');
     }
@@ -5526,46 +5544,70 @@ body { overscroll-behavior-y: none !important; }
       });
     }
 
+    function ftCloseLoan(i){
+      const st=(window.__ftLoanCtx.l||[])[i];if(!st)return;
+      if(!confirm(`Mark "${st.name}" as fully paid off? Its balance becomes ₹0 and it moves to Closed loans.`))return;
+      debtRecords.push({id:Date.now(),month:ftCurMonthKey(),metric:st.name,category:st.category,balance:0,emi:st.emi,rate:st.rate,monthsLeft:0,priority:st.priority,dueDay:st.dueDay,autoPay:st.autoPay,paidAck:0});
+      saveDebtStorage();renderDashboard();renderHistoryTable();try{renderHubOverview();}catch(_){}try{ft50RenderRecurring();}catch(_){}
+      notify(`${st.name} marked as paid off.`);
+    }
+    function ftLoanLeftText(s){
+      if(s.stuck)return '<span class="text-rose-300">EMI does not cover interest</span>';
+      if(s.monthsLeft===0)return 'Last EMI done';
+      return `<b class="text-white">${s.monthsLeft}</b> month${s.monthsLeft>1?'s':''} left${s.lastEmiLabel?` · ends ${s.lastEmiLabel}`:''}`;
+    }
     function renderDashboard() {
       const selectedMonth = document.getElementById('debtDashMonthSelector').value;
+      const cur = ftCurMonthKey();
+      const live = selectedMonth === 'ALL' || selectedMonth === cur;
+      const catSel = activeDashboardCategory;
+      const all = ftLoanStates();
+      const inCat = s => !catSel || catSel === 'ALL' || s.category === catSel;
+      const states = all.filter(s => s.active && s.balance >= 1 && inCat(s));
+      const closed = all.filter(s => (!s.active || s.balance < 1) && inCat(s));
       const { items } = getDebtDatasetForMonth(selectedMonth, activeDashboardCategory);
-      const totalBalance = items.reduce((s, it) => s + (parseFloat(it.balance) || 0), 0);
-      const totalEmi = items.reduce((s, it) => s + (parseFloat(it.emi) || 0), 0);
-
-      if (document.getElementById('kpiTotalDebt')) document.getElementById('kpiTotalDebt').innerText = formatINR(totalBalance);
-      if (document.getElementById('kpiTotalEmi')) document.getElementById('kpiTotalEmi').innerText = formatINR(totalEmi);
-      if (document.getElementById('kpiActiveCount')) document.getElementById('kpiActiveCount').innerText = `${items.length} Loans`;
-
-      const countEl = document.getElementById('activeListCount');
-      if (countEl) countEl.innerText = `${items.length} Items`;
+      const set = (id, v) => { const el = document.getElementById(id); if (el) el.innerHTML = v; };
       const listContainer = document.getElementById('liabilitiesListContainer');
+      const sumEl = document.getElementById('ftLoansSummary'), closedEl = document.getElementById('ftClosedLoans');
+      if (!live) {
+        const totalBalance = items.reduce((s, it) => s + (parseFloat(it.balance) || 0), 0);
+        set('kpiTotalDebt', formatINR(totalBalance)); set('kpiTotalEmi', formatINR(items.reduce((s, it) => s + (parseFloat(it.emi) || 0), 0))); set('kpiActiveCount', `${items.length} Loans`);
+        set('kpiReductionText', 'Snapshot for the selected month'); if (sumEl) sumEl.innerHTML = ''; if (closedEl) closedEl.innerHTML = '';
+        set('activeListCount', `${items.length} Items`);
+        if (!listContainer) return;
+        listContainer.className = 'grid grid-cols-2 gap-2.5';
+        listContainer.innerHTML = items.map(item => `<div class="glass-card rounded-2xl p-3 text-xs min-w-0" data-alpha="${ft50Esc(item.metric)}" data-emi="${Number(item.emi) || 0}" data-outstanding="${Number(item.balance) || 0}" data-months="${Number(item.monthsLeft) || 0}"><div class="font-bold text-white">${ft50Esc(item.metric)}</div><div class="text-[10px] text-slate-400">${ft50Esc(item.category)} • EMI ${formatINR(item.emi)} • ${item.monthsLeft} mos left</div><div class="flex items-center gap-2 mt-1"><span class="font-black font-mono-val">${formatINR(item.balance)}</span><button type="button" onclick="editDebtEntryDirect('${item.id}')" class="text-indigo-400 p-1"><i class="fa-solid fa-pen-to-square"></i></button><button type="button" onclick="deleteDebtEntry('${item.id}')" class="text-slate-500 p-1"><i class="fa-solid fa-trash-can"></i></button></div></div>`).join('');
+        return;
+      }
+      window.__ftLoanCtx.l = states;
+      const T = ftLoanTotals(states);
+      const monthName = ftMonthLabel(cur);
+      set('kpiTotalDebt', formatINR(T.balance));
+      set('kpiTotalEmi', formatINR(T.emi));
+      set('kpiActiveCount', `${states.length} Loan${states.length === 1 ? '' : 's'}`);
+      set('kpiReductionText', T.debtFree ? `Debt-free by <b>${ftMonthLabel(T.debtFree)}</b> at current EMIs · ${formatINR(T.interestLeft)} interest still to pay` : 'No active loans');
+      const unpaid = states.filter(s => !s.paidFull && s.emiDue > 0);
+      const pct = T.emiDue > 0 ? Math.min(100, T.paid / T.emiDue * 100) : 0;
+      const stuck = states.filter(s => s.stuck), mism = states.filter(s => s.mismatch);
+      if (sumEl) sumEl.innerHTML = `<div class="glass-card rounded-3xl p-4"><div class="flex justify-between items-end"><div><div class="text-[10px] font-extrabold tracking-widest text-slate-400 uppercase">${monthName} EMIs</div><div class="text-lg font-black mt-0.5">${formatINR(T.paid)} <span class="text-xs font-semibold text-slate-400">of ${formatINR(T.emiDue)} paid</span></div></div><div class="text-right text-[11px]">${unpaid.length ? `<div class="text-rose-300 font-bold">${unpaid.length} pending · ${formatINR(T.pending)}</div>` : '<div class="text-emerald-300 font-bold">All EMIs paid ✓</div>'}</div></div><div class="h-2 rounded-full bg-white/10 mt-3 overflow-hidden"><div class="h-full bg-emerald-400" style="width:${pct.toFixed(0)}%"></div></div>${unpaid.length ? `<div class="mt-3 space-y-1">${unpaid.slice(0, 6).map(s => `<div class="flex justify-between text-[11px]"><span class="text-slate-300">${ft50Esc(s.name)}${s.dueDay ? ` · due ${s.dueDay}${['th','st','nd','rd'][(s.dueDay % 10 < 4 && (s.dueDay < 11 || s.dueDay > 13)) ? s.dueDay % 10 : 0]}` : ''}</span><span class="font-mono-val text-amber-200">${formatINR(s.pending)}</span></div>`).join('')}</div>` : ''}${stuck.length ? `<p class="mt-3 text-[11px] text-rose-300">⚠ ${stuck.map(s => ft50Esc(s.name)).join(', ')}: EMI is not enough to cover interest, so the balance will never clear. Check EMI or rate.</p>` : ''}${mism.length ? `<p class="mt-2 text-[10px] text-amber-300/90">Months left was recalculated for ${mism.map(s => ft50Esc(s.name)).join(', ')} from balance, EMI and rate (the number typed earlier did not match).</p>` : ''}</div>`;
+      set('activeListCount', `${states.length} Active`);
       if (!listContainer) return;
-      listContainer.innerHTML = '';
-
-      items.forEach(item => {
-        const card = document.createElement('div');
-        card.className = "glass-card rounded-2xl p-3 flex flex-col justify-between gap-2 text-xs min-w-0";
-        card.dataset.alpha=String(item.metric||item.category||'');card.dataset.emi=String(Number(item.emi)||0);card.dataset.outstanding=String(Number(item.balance)||0);card.dataset.months=String(Number(item.monthsLeft)||0);
-        card.innerHTML = `
-          <div>
-            <div class="flex items-center gap-1.5">
-              <span class="font-bold text-white">${item.metric}</span>
-              ${item.isAutoProjected ? `<span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300">Auto</span>` : ''}
-            </div>
-            <span class="text-[10px] text-slate-400">${item.category} • EMI: ${formatINR(item.emi)} • ${item.monthsLeft} mos left</span>
-          </div>
-          <div class="flex items-center gap-2">
-            <span class="font-black text-slate-100 font-mono-val">${formatINR(item.balance)}</span>
-            <button type="button" onclick="editDebtEntryDirect('${item.id}')" class="text-indigo-400 hover:text-indigo-300 p-1 cursor-pointer">
-              <i class="fa-solid fa-pen-to-square"></i>
-            </button>
-            <button type="button" onclick="deleteDebtEntry('${item.id}')" class="text-slate-500 hover:text-rose-400 p-1 cursor-pointer">
-              <i class="fa-solid fa-trash-can"></i>
-            </button>
-          </div>
-        `;
-        listContainer.appendChild(card);
-      });
+      listContainer.className = 'space-y-3';
+      listContainer.innerHTML = states.map((s, i) => {
+        const full = s.paidFull, part = s.paid > 0 && !full;
+        const status = full ? `<span class="text-emerald-300">✓ ${monthName} EMI paid${s.autoPaid ? ' (auto-debit)' : ''}</span>` : part ? `<span class="text-amber-300">Partly paid · ${formatINR(s.pending)} pending</span>` : `<span class="text-rose-300">${monthName} EMI pending · ${formatINR(s.pending || s.emiDue)}</span>`;
+        return `<div class="glass-card rounded-2xl p-4 text-xs min-w-0" data-alpha="${ft50Esc(s.name)}" data-emi="${s.emi}" data-outstanding="${Math.round(s.balance)}" data-months="${s.monthsLeft || 0}">
+          <div class="flex justify-between gap-3"><div class="min-w-0"><div class="flex flex-wrap items-center gap-1.5"><strong class="text-sm text-white">${ft50Esc(s.name)}</strong><span class="rounded-full bg-sky-500/15 text-sky-300 text-[9px] font-bold px-2 py-0.5">${ft50Esc(s.category)}</span>${s.stale ? '<span class="rounded-full bg-amber-500/15 text-amber-300 text-[9px] font-bold px-2 py-0.5">Auto-updated</span>' : ''}</div><div class="mt-1 font-semibold">${status}</div></div><div class="text-right shrink-0"><div class="text-[9px] text-slate-400 uppercase">Outstanding</div><div class="text-base font-black font-mono-val">${formatINR(s.balance)}</div></div></div>
+          <div class="h-1.5 rounded-full bg-white/10 mt-3 overflow-hidden"><div class="h-full bg-gradient-to-r from-amber-400 to-emerald-400" style="width:${s.progress.toFixed(0)}%"></div></div>
+          <div class="flex justify-between text-[10px] text-slate-400 mt-1"><span>${s.progress.toFixed(0)}% repaid</span><span>${ftLoanLeftText(s)}</span></div>
+          <div class="grid grid-cols-3 gap-2 mt-3 text-center"><div class="rounded-xl bg-black/30 p-2"><div class="text-[9px] text-slate-400">EMI</div><div class="font-bold font-mono-val">${formatINR(s.emi)}</div></div><div class="rounded-xl bg-black/30 p-2"><div class="text-[9px] text-slate-400">Rate</div><div class="font-bold">${s.rate ? s.rate + '%' : '—'}</div></div><div class="rounded-xl bg-black/30 p-2"><div class="text-[9px] text-slate-400">Interest left</div><div class="font-bold font-mono-val">${formatINR(s.interestLeft)}</div></div></div>
+          ${s.emiDue > 0 && s.rate ? `<p class="text-[10px] text-slate-500 mt-2">This EMI: ${formatINR(s.principalThisEmi)} principal + ${formatINR(s.interestThisEmi)} interest</p>` : ''}
+          ${ftPayControls({ inputId: `ftEmiPart_l_${i}`, partId: `ftEmiPartBox_l_${i}`, fullLabel: 'EMI paid fully', partLabel: 'EMI paid partially', fullFn: `ftRecordEmi('l',${i},'full')`, partFn: `ftRecordEmi('l',${i},'part')`, undoFn: `ftUndoEmi('l',${i})`, done: full, disabled: !(s.emi > 0), paid: s.paid, pending: s.pending, total: s.emiDue })}
+          <div class="flex justify-between items-center mt-3 pt-2 border-t border-white/10 text-[11px]"><button type="button" onclick="ftCloseLoan(${i})" class="text-emerald-300 font-semibold"><i class="fa-solid fa-flag-checkered mr-1"></i>Fully paid off</button><span><button type="button" onclick="editDebtEntryDirect('${s.recId}')" class="text-indigo-400 p-1"><i class="fa-solid fa-pen-to-square"></i> Edit</button> <button type="button" onclick="deleteDebtEntry('${s.recId}')" class="text-slate-500 p-1"><i class="fa-solid fa-trash-can"></i></button></span></div>
+        </div>`;
+      }).join('') || '<p class="text-xs text-slate-400 px-1">No active loans. Tap “Add new loan” to add one.</p>';
+      if (closedEl) closedEl.innerHTML = closed.length ? `<details class="glass-card rounded-2xl p-3"><summary class="text-xs font-bold text-slate-300 cursor-pointer">Closed loans (${closed.length})</summary><div class="mt-2 space-y-1.5">${closed.map(s => `<div class="flex justify-between text-[11px]"><span class="text-slate-300">✓ ${ft50Esc(s.name)} <span class="text-slate-500">· ${ft50Esc(s.category)}</span></span><span class="text-emerald-300">Paid off</span></div>`).join('')}</div></details>` : '';
+      const note = document.getElementById('ftLoanHowTo'); if (note) note.classList.remove('hidden');
       ftApplyCardSort('liabilitiesListContainer','ftEmiSortBy','ftEmiSortDir');
     }
 
@@ -5605,6 +5647,8 @@ body { overscroll-behavior-y: none !important; }
       const latest = getDebtDatasetForMonth('ALL', 'ALL').items || [];
       const overrides = getDebtForecastOverrides();
       const rows = latest.map(item => ({...item, balance: Math.max(0, Number(item.balance) || 0), emi: Math.max(0, Number(item.emi) || 0), rate: Math.max(0, Number(item.rate) || 0)}));
+      // This month's EMI is still due for unpaid loans: assume it gets paid, so step 1 (next month) starts from the right balance.
+      rows.forEach(item => { const st = item._state; if (st && !st.paidFull && st.emiDue > 0 && item.balance > 0) { item.balance = Math.max(0, item.balance * (1 + item.rate / 1200) - item.emi); if (item.monthsLeft) item.monthsLeft = Math.max(0, item.monthsLeft - 1); } });
       const out = [];
       const now = new Date();
       for (let step = 1; step <= monthsAhead; step++) {
@@ -6360,7 +6404,7 @@ body { overscroll-behavior-y: none !important; }
       
       [debtVM, debtDM].forEach(sel => {
         if (!sel) return;
-        sel.innerHTML = '<option value="ALL" selected>All Active Loans</option>';
+        sel.innerHTML = '<option value="ALL" selected>Today (live)</option>';
         recordedMonths.forEach(m => {
           const opt = document.createElement('option');
           opt.value = m;
@@ -6427,7 +6471,7 @@ body { overscroll-behavior-y: none !important; }
  <button type="button" class="ft-quick-item ft-q-income" aria-label="Income" style="--delay:0ms" onclick="ftQuickAction('income')"><span class="ft-quick-orb"><i class="fa-solid fa-arrow-up"></i></span><span class="ft-quick-label">Income</span></button>
  <button type="button" class="ft-quick-item ft-q-spent" aria-label="Spent" style="--delay:35ms" onclick="ftQuickAction('expense')"><span class="ft-quick-orb"><i class="fa-solid fa-arrow-down"></i></span><span class="ft-quick-label">Spent</span></button>
  <button type="button" class="ft-quick-item ft-q-transfer" aria-label="Transfer" style="--delay:70ms" onclick="ftQuickAction('transfer')"><span class="ft-quick-orb"><i class="fa-solid fa-right-left"></i></span><span class="ft-quick-label">Transfer</span></button>
- <button type="button" class="ft-quick-item ft-q-budget" aria-label="Add budget" style="--delay:105ms" onclick="ftQuickAction('budget')"><span class="ft-quick-orb"><i class="fa-solid fa-wallet"></i></span><span class="ft-quick-label">Add Budget</span></button>
+ <button type="button" class="ft-quick-item ft-q-budget" aria-label="Recurring" style="--delay:105ms" onclick="ftQuickAction('recurring')"><span class="ft-quick-orb"><i class="fa-solid fa-repeat"></i></span><span class="ft-quick-label">Recurring</span></button>
  <button type="button" class="ft-quick-item ft-q-loan" aria-label="Add new loan" style="--delay:140ms" onclick="ftQuickAction('loan')"><span class="ft-quick-orb"><i class="fa-solid fa-scale-balanced"></i></span><span class="ft-quick-label">New Loan</span></button>
  <button type="button" class="ft-quick-close" onclick="ftToggleQuickActions(false)" aria-label="Close quick actions"><i class="fa-solid fa-xmark"></i></button>
 </div>
@@ -6783,7 +6827,7 @@ function ftEmailReportBuildSnapshot(){
   }))});
  }
  // Debt as of the current month, using the same projection the Debts screen uses (balance and months left roll forward).
- let posItems=latestDebts;try{if(typeof ftDebtLoansNow==='function'){const cur=ftDebtLoansNow();if(cur.length)posItems=cur;}}catch(_){}
+ let posItems=latestDebts;try{if(typeof ftLoanStates==='function'){const cur=ftLoanStates().filter(x=>x.active).map(x=>x.item);if(cur.length)posItems=cur;}}catch(_){}
  const debtPosition=posItems.map(d=>({
   name:String(d.metric||d.category||'Loan'),category:String(d.category||'Other'),
   balance:Number(d.balance)||0,emi:Number(d.emi)||0,rate:Number(d.rate)||0,
@@ -7285,72 +7329,154 @@ function ft50UpdateRecurringFields(){
  const type=document.getElementById('ft50RecType')?.value||'expense',cat=document.getElementById('ft50RecCategory');if(!cat)return;const items=type==='income'?incomeCategories:expenseCategories;const old=cat.value;cat.innerHTML=(items||[]).map(c=>`<option value="${ft50Esc(c)}">${ft50Esc(c)}</option>`).join('');if(old&&[...cat.options].some(o=>o.value===old))cat.value=old;
 }
 
-/* ===== Spend tab: Loans & EMIs + Recurring bills (paid fully / paid partially) ===== */
+/* ===== Loan engine: one place that decides balance, EMI due and pending months ===== */
+/* Convention (same as the Debts screen always used): a loan record's balance is the balance at the START of its month,
+   before that month's EMI. Each later month passed counts as one EMI paid on schedule. The current month's EMI stays
+   pending until it is marked paid (or the loan is on auto-debit and the due day has passed). */
 const FT_EMI_ACCOUNT_KEY='fintrack_emi_pay_account_v1';
 function ftCurMonthKey(){return ftDateKeyInTimezone().slice(0,7);}
 function ftLoanKey(d){return String(d&&(d.metric||d.category)||'Loan').trim().toLowerCase();}
-// Latest record per loan (up to this month), rolled forward to this month with the Debts screen's amortisation.
-function ftDebtLoansNow(){
- const mk=ftCurMonthKey(),latest=new Map();
- (Array.isArray(debtRecords)?debtRecords:[]).forEach(d=>{
-  if(!d||String(d.month||'')>mk)return;const k=ftLoanKey(d),cur=latest.get(k);
-  if(!cur||String(d.month||'')>String(cur.month||'')||(String(d.month||'')===String(cur.month||'')&&Number(d.id)>Number(cur.id)))latest.set(k,d);
- });
- return [...latest.values()].map(d=>{
-  if(String(d.month||'')>=mk)return d;
-  let bal=Number(d.balance)||0,left=Number(d.monthsLeft)||0;const r=(Number(d.rate)||0)/1200,p1=String(d.month||mk).split('-').map(Number),p2=mk.split('-').map(Number),el=(p2[0]-p1[0])*12+(p2[1]-p1[1]);
-  for(let s=0;s<el&&bal>0;s++){const i=bal*r,pr=Math.min(bal,Math.max(0,(Number(d.emi)||0)-i));bal=Math.max(0,bal-pr);left=Math.max(0,left-1);}
-  return {...d,month:mk,balance:Math.round(bal),monthsLeft:left,isAutoProjected:true};
- }).filter(d=>(Number(d.balance)||0)>0).sort((a,b)=>(Number(b.balance)||0)-(Number(a.balance)||0));
+function ftMonthsBetween(a,b){const p=String(a).split('-').map(Number),q=String(b).split('-').map(Number);return (q[0]-p[0])*12+(q[1]-p[1]);}
+function ftAddMonths(key,n){const p=String(key).split('-').map(Number),d=new Date(p[0],p[1]-1+n,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');}
+function ftMonthLabel(key){const p=String(key).split('-').map(Number);return new Date(p[0],p[1]-1,1).toLocaleDateString('en-IN',{month:'short',year:'numeric'});}
+// Number of EMIs needed to clear `balance`: null when it can never clear (EMI missing or not covering interest).
+function ftCalcMonthsLeft(balance,emi,ratePct){
+ balance=Number(balance)||0;emi=Number(emi)||0;if(balance<1)return 0;if(!(emi>0))return null;
+ const r=(Number(ratePct)||0)/1200;if(r===0)return Math.max(1,Math.ceil(balance/emi-1e-9));
+ if(emi<=balance*r+1e-9)return null;
+ return Math.max(1,Math.ceil(-Math.log(1-balance*r/emi)/Math.log(1+r)-1e-9));
+}
+function ftLoanSchedule(balance,emi,ratePct){
+ const r=(Number(ratePct)||0)/1200;let b=Number(balance)||0,interest=0,total=0,n=0;
+ if(b<1)return {months:0,interest:0,total:0};if(!(emi>0))return null;
+ while(b>=1&&n<720){const i=b*r;if(r>0&&emi<=i)return null;const pay=Math.min(emi,b+i);interest+=i;total+=pay;b=b+i-pay;n++;}
+ return {months:n,interest,total};
 }
 function ftEmiPaid(key,mk){return (expenseRecords||[]).filter(r=>r&&r.emiLoanKey===key&&r.emiMonth===mk&&String(r.type||'').toLowerCase()==='expense').reduce((s,r)=>s+(Number(r.amount)||0),0);}
+function ftLoanStates(){
+ const cur=ftCurMonthKey(),todayDay=Number(ftDateKeyInTimezone().slice(8,10)),groups=new Map();
+ (Array.isArray(debtRecords)?debtRecords:[]).forEach(d=>{if(!d||!(d.metric||d.category))return;const k=ftLoanKey(d);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(d);});
+ const out=[];
+ groups.forEach((recs,key)=>{
+  recs.sort((a,b)=>String(a.month||'').localeCompare(String(b.month||''))||(Number(a.id)||0)-(Number(b.id)||0));
+  const upto=recs.filter(d=>String(d.month||'')<=cur),R=upto.length?upto[upto.length-1]:recs[0];
+  const emi=Math.max(0,Number(R.emi)||0),rate=Math.max(0,Number(R.rate)||0),r=rate/1200,recMonth=String(R.month||cur);
+  const elapsed=Math.max(0,ftMonthsBetween(recMonth,cur));
+  let bal=Math.max(0,Number(R.balance)||0);
+  for(let n=0;n<elapsed&&bal>=1;n++)bal=Math.max(0,bal*(1+r)-emi);          // past months: EMI assumed paid on schedule
+  const startBal=bal,active=startBal>=1;
+  const emiDue=active?Math.min(emi,startBal*(1+r)):0;                          // the last EMI can be smaller
+  const ack=recMonth===cur?(Number(R.paidAck)||0):0;
+  const paidRaw=ftEmiPaid(key,cur);let paid=paidRaw,autoPaid=false;
+  const dueDay=Math.max(0,Math.min(31,Number(R.dueDay)||0));
+  if(active&&R.autoPay&&dueDay&&todayDay>=dueDay&&paid<emiDue-0.005){paid=emiDue;autoPaid=true;}
+  const applied=Math.max(0,(autoPaid?paid:paidRaw)-ack);
+  let balanceNow=startBal,paidFull=false;
+  if(active&&emiDue>0){
+   if(paid>=emiDue-0.005){paidFull=true;balanceNow=Math.max(0,startBal*(1+r)-Math.max(applied,autoPaid?emiDue:0));}
+   else if(applied>0){balanceNow=Math.max(0,startBal-Math.max(0,applied-startBal*r*(applied/Math.max(emiDue,1))));}
+  }
+  const leftIncl=active?ftCalcMonthsLeft(startBal,emi,rate):0;                   // EMIs still to pay, including this month's if unpaid
+  const monthsLeft=!active?0:(paidFull?ftCalcMonthsLeft(balanceNow,emi,rate):leftIncl);
+  const stuck=active&&monthsLeft===null;
+  const sched=active?ftLoanSchedule(paidFull?balanceNow:startBal,emi,rate):null;
+  const lastEmiMonth=(!stuck&&active&&monthsLeft>0)?ftAddMonths(cur,paidFull?monthsLeft:monthsLeft-1):'';
+  const stated=R.monthsLeft!==undefined&&R.monthsLeft!==null&&R.monthsLeft!==''?Math.max(0,Number(R.monthsLeft)||0):null;
+  const statedNow=stated===null?null:Math.max(0,stated-elapsed-(paidFull?1:0));
+  const peak=Math.max(...recs.map(x=>Number(x.balance)||0),0);
+  const interestNow=active?startBal*r:0;
+  const state={key,name:String(R.metric||R.category||'Loan'),category:String(R.category||'Other'),priority:String(R.priority||'Normal'),recId:R.id,recMonth,elapsed,stale:elapsed>0,
+   emi,rate,dueDay,autoPay:!!R.autoPay,startBalance:startBal,balance:balanceNow,active,closedThisMonth:active&&balanceNow<1,
+   emiDue:Math.round(emiDue*100)/100,paid:Math.round(paid*100)/100,paidFull,autoPaid,pending:active?Math.max(0,Math.round((emiDue-paid)*100)/100):0,
+   monthsLeft:stuck?null:monthsLeft,stuck,statedNow,mismatch:statedNow!==null&&monthsLeft!==null&&Math.abs(statedNow-monthsLeft)>=2,
+   lastEmiMonth,lastEmiLabel:lastEmiMonth?ftMonthLabel(lastEmiMonth):'',interestLeft:sched?sched.interest:0,totalLeft:sched?sched.total:0,
+   interestThisEmi:interestNow,principalThisEmi:Math.max(0,emiDue-interestNow),peak,progress:peak>0?Math.max(0,Math.min(100,(1-balanceNow/peak)*100)):0};
+  state.item={id:R.id,month:cur,metric:state.name,category:state.category,balance:Math.round(balanceNow),emi,rate,monthsLeft:monthsLeft===null?0:monthsLeft,priority:state.priority,isAutoProjected:elapsed>0||paid>0,_state:state};
+  out.push(state);
+ });
+ return out.sort((a,b)=>(b.active-a.active)||(b.balance-a.balance));
+}
+function ftLoanTotals(states){
+ states=states.filter(s=>s.active&&s.balance>=1);
+ const act=states.filter(s=>s.active&&!s.closedThisMonth||s.active);
+ const sum=f=>act.reduce((t,s)=>t+(Number(f(s))||0),0);
+ const lastMonths=act.map(s=>s.lastEmiMonth).filter(Boolean).sort();
+ const bal=sum(s=>s.balance);
+ return {count:act.length,balance:bal,emi:sum(s=>s.emi),emiDue:sum(s=>s.emiDue),paid:sum(s=>Math.min(s.paid,s.emiDue)),pending:sum(s=>s.pending),interestLeft:sum(s=>s.interestLeft),
+  paidCount:act.filter(s=>s.paidFull).length,pendingCount:act.filter(s=>!s.paidFull&&s.emiDue>0).length,debtFree:lastMonths.length?lastMonths[lastMonths.length-1]:'',
+  avgRate:bal>0?act.reduce((t,s)=>t+s.rate*s.balance,0)/bal:0};
+}
+// Only the existing subcategory dropdown values are ever used; a missing one is added to that dropdown, never saved as free text.
+function ftNormName(s){return String(s||'').toLowerCase().replace(/\(.*?\)/g,' ').replace(/[^a-z0-9]+/g,' ').trim();}
+function ftResolveSubcategory(category,wanted){
+ const clean=String(wanted||'').replace(/\(.*?\)/g,'').replace(/\s+/g,' ').trim();if(!clean)return '';
+ let opts=[];try{opts=getSubcategoriesFor(category)||[];}catch(_){}
+ const n=ftNormName(clean),toks=n.split(' ').filter(w=>w&&w!=='loan');
+ let hit=opts.find(o=>ftNormName(o)===n);
+ if(!hit)hit=opts.find(o=>{const on=ftNormName(o);return on&&(on.includes(n)||n.includes(on));});
+ if(!hit&&toks.length)hit=opts.find(o=>{const ot=ftNormName(o).split(' ');return toks.every(t=>ot.includes(t));});
+ if(hit)return hit;
+ try{const map=getExpenseSubcategoryMap(),list=Array.isArray(map[category])?map[category].slice():opts.slice();list.push(clean);map[category]=list;saveExpenseSubcategoryMap(map);}catch(_){}
+ return clean;
+}
 function ftAccountNames(){return (accountsList||[]).map(a=>typeof a==='string'?a:(a&&a.name)).filter(Boolean);}
-function ftEmiAccountChanged(){try{localStorage.setItem(FT_EMI_ACCOUNT_KEY,document.getElementById('ftEmiAccount').value);}catch(_){}}
+function ftEmiAccountChanged(v){try{localStorage.setItem(FT_EMI_ACCOUNT_KEY,v);}catch(_){}}
+function ftEmiAccountHtml(id){
+ const names=ftAccountNames();let saved='';try{saved=localStorage.getItem(FT_EMI_ACCOUNT_KEY)||'';}catch(_){}
+ const sel=names.includes(saved)?saved:(names[0]||'');
+ return `<label class="block text-[11px] text-slate-400">Paid from account<select id="${id}" onchange="ftEmiAccountChanged(this.value)" class="mt-1 w-full rounded-xl bg-slate-900 border border-white/10 p-2.5 text-xs">${names.length?names.map(n=>`<option value="${ft50Esc(n)}"${n===sel?' selected':''}>${ft50Esc(n)}</option>`).join(''):'<option value="">Add an account first</option>'}</select></label>`;
+}
+function ftEmiAccountVal(ctx){const el=document.getElementById('ftEmiAccount_'+ctx);let v=el&&el.value;if(!v){try{v=localStorage.getItem(FT_EMI_ACCOUNT_KEY)||'';}catch(_){}}return v||ftAccountNames()[0]||'';}
 function ftTogglePart(id){const el=document.getElementById(id);if(!el)return;el.classList.toggle('hidden');const inp=el.querySelector('input');if(inp&&!el.classList.contains('hidden'))inp.focus();}
-function ftEnsureEmiCategory(){
- try{if(Array.isArray(expenseCategories)&&!expenseCategories.includes('EMI')){expenseCategories.push('EMI');localStorage.setItem('expense_categories',JSON.stringify(expenseCategories));}}catch(_){}
+function ftEnsureEmiCategory(){try{if(Array.isArray(expenseCategories)&&!expenseCategories.includes('EMI')){expenseCategories.push('EMI');localStorage.setItem('expense_categories',JSON.stringify(expenseCategories));}}catch(_){}}
+window.__ftLoanCtx=window.__ftLoanCtx||{};
+function ftRefreshPaymentViews(){
+ try{ft50RenderRecurring();}catch(_){}
+ try{if(document.getElementById('ftRecSheet')&&!document.getElementById('ftRecSheet').classList.contains('hidden'))ftRecSheetRender();}catch(_){}
+ try{if(document.getElementById('ftLoansRoot'))renderDashboard();}catch(_){}
 }
 function ftAfterPaymentRecorded(){
  saveExpenseStorage();
  try{if(typeof renderExpenseHistoryTable==='function')renderExpenseHistoryTable();}catch(_){}
  try{if(typeof renderDailySummary==='function')renderDailySummary();}catch(_){}
  try{if(typeof renderHubOverview==='function')renderHubOverview();}catch(_){}
- ft50RenderRecurring();
+ ftRefreshPaymentViews();
 }
-function ftRecordEmi(i,mode){
- const loan=(window.__ftLoanRows||[])[i];if(!loan)return;
- const key=ftLoanKey(loan),mk=ftCurMonthKey(),emi=Number(loan.emi)||0,paid=ftEmiPaid(key,mk),remaining=Math.max(0,emi-paid);
- if(emi<=0){notify('This loan has no EMI amount. Add it in the Debts tab first.');return;}
+function ftRecordEmi(ctx,i,mode){
+ const loan=((window.__ftLoanCtx[ctx])||[])[i];if(!loan)return;
+ const fresh=ftLoanStates().find(s=>s.key===loan.key)||loan,mk=ftCurMonthKey();
+ if(!(fresh.emi>0)){notify('This loan has no EMI amount. Add it first.');return;}
+ const remaining=Math.max(0,fresh.emiDue-fresh.paid);
  let amount;
- if(mode==='full'){amount=remaining;if(!(amount>0)){notify('This month’s EMI is already paid fully.');return;}}
- else{const el=document.getElementById('ftEmiPart_'+i);amount=Number(el&&el.value);if(!(amount>0)){notify('Enter the amount you paid.');return;}}
- const account=document.getElementById('ftEmiAccount')?.value||'';
- if(!account){notify('Choose the account this EMI was paid from.');return;}
+ if(mode==='full'){amount=remaining;if(!(amount>0.004)){notify('This month’s EMI is already paid fully.');return;}}
+ else{const el=document.getElementById('ftEmiPart_'+ctx+'_'+i);amount=Number(el&&el.value);if(!(amount>0)){notify('Enter the amount you paid.');return;}}
+ const account=ftEmiAccountVal(ctx);if(!account){notify('Choose the account this EMI was paid from.');return;}
  ftEnsureEmiCategory();
- expenseRecords.push({id:'ftemi_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,6),type:'Expense',date:ftDateKeyInTimezone(),amount:Math.round(amount*100)/100,category:'EMI',subcategory:String(loan.category||'Loan'),account,toAccount:'',note:String(loan.metric||loan.category||'Loan'),emiLoanKey:key,emiMonth:mk,emiPayment:(paid+amount>=emi-0.005)?'full':'partial'});
+ const full=fresh.paid+amount>=fresh.emiDue-0.005;
+ expenseRecords.push({id:'ftemi_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,6),type:'Expense',date:ftDateKeyInTimezone(),amount:Math.round(amount*100)/100,category:'EMI',subcategory:ftResolveSubcategory('EMI',fresh.category),account,toAccount:'',note:fresh.name,emiLoanKey:fresh.key,emiMonth:mk,emiPayment:full?'full':'partial'});
  ftAfterPaymentRecorded();
- notify(paid+amount>=emi-0.005?`${loan.metric||'Loan'} EMI marked as paid: ${formatINR(amount)}`:`Recorded ${formatINR(amount)} towards ${loan.metric||'Loan'} EMI (${formatINR(Math.max(0,emi-paid-amount))} pending)`);
+ notify(full?`${fresh.name} EMI marked as paid: ${formatINR(amount)}`:`Recorded ${formatINR(amount)} towards ${fresh.name} EMI (${formatINR(Math.max(0,fresh.emiDue-fresh.paid-amount))} pending)`);
 }
-function ftUndoEmi(i){
- const loan=(window.__ftLoanRows||[])[i];if(!loan)return;const key=ftLoanKey(loan),mk=ftCurMonthKey();
- const idx=(()=>{for(let n=expenseRecords.length-1;n>=0;n--){const r=expenseRecords[n];if(r&&r.emiLoanKey===key&&r.emiMonth===mk)return n;}return -1;})();
- if(idx<0)return;const r=expenseRecords[idx];
- if(!confirm(`Remove the ${formatINR(Number(r.amount)||0)} EMI payment recorded on ${r.date} for ${loan.metric||'this loan'}?`))return;
+function ftUndoEmi(ctx,i){
+ const loan=((window.__ftLoanCtx[ctx])||[])[i];if(!loan)return;const mk=ftCurMonthKey();
+ let idx=-1;for(let n=expenseRecords.length-1;n>=0;n--){const r=expenseRecords[n];if(r&&r.emiLoanKey===loan.key&&r.emiMonth===mk){idx=n;break;}}
+ if(idx<0){notify('Nothing to undo for this month.');return;}const r=expenseRecords[idx];
+ if(!confirm(`Remove the ${formatINR(Number(r.amount)||0)} EMI payment recorded on ${r.date} for ${loan.name}?`))return;
  expenseRecords.splice(idx,1);ftAfterPaymentRecorded();notify('EMI payment removed.');
 }
 function ftRecOccurrence(r){return String(r.id||'')+'@'+String(r.nextDate||'');}
 function ftRecPaid(r){const occ=ftRecOccurrence(r);return (expenseRecords||[]).filter(x=>x&&String(x.recurringOccurrenceId||'')===occ).reduce((s,x)=>s+(Number(x.amount)||0),0);}
-function ftRecordRecurring(i,mode){
+function ftRecordRecurring(ctx,i,mode){
  const rows=ft42Load(FT42_KEY.recurring),r=rows[i];if(!r)return;
  const due=String(r.nextDate||'');if(!due){notify('Add a valid due date first.');return;}
  const income=String(r.type||'expense').toLowerCase()==='income',total=Number(r.amount)||0,occ=ftRecOccurrence(r),paid=ftRecPaid(r),remaining=Math.max(0,total-paid);
  let amount;
  if(mode==='full'){amount=remaining;if(!(amount>0)){notify('This payment is already recorded in full.');return;}}
- else{const el=document.getElementById('ftRecPart_'+i);amount=Number(el&&el.value);if(!(amount>0)){notify('Enter the amount you paid.');return;}}
- const accounts=ftAccountNames(),account=r.account||document.getElementById('ftEmiAccount')?.value||accounts[0]||'';
+ else{const el=document.getElementById('ftRecPart_'+ctx+'_'+i);amount=Number(el&&el.value);if(!(amount>0)){notify('Enter the amount you paid.');return;}}
+ const account=r.account||ftEmiAccountVal(ctx)||ftAccountNames()[0]||'';
  if(!account){notify('Add an account first.');return;}
- const type=income?'Income':'Expense',n=(expenseRecords||[]).filter(x=>String(x.recurringOccurrenceId||'')===occ).length+1;
- expenseRecords.push({id:'ftrec_'+occ.replace(/[^a-zA-Z0-9_-]/g,'_')+'_'+n,type,date:ftDateKeyInTimezone(),amount:Math.round(amount*100)/100,category:r.category||(income?'Other Income':'Other'),subcategory:income?'':String(r.subcategory||''),account,toAccount:'',note:String(r.name||'Recurring'),recurringOccurrenceId:occ});
+ const type=income?'Income':'Expense',n=(expenseRecords||[]).filter(x=>String(x.recurringOccurrenceId||'')===occ).length+1,cat=r.category||(income?'Other Income':'Other');
+ expenseRecords.push({id:'ftrec_'+occ.replace(/[^a-zA-Z0-9_-]/g,'_')+'_'+n,type,date:ftDateKeyInTimezone(),amount:Math.round(amount*100)/100,category:cat,subcategory:income?'':ftResolveSubcategory(cat,r.subcategory),account,toAccount:'',note:String(r.name||'Recurring'),recurringOccurrenceId:occ});
  const complete=paid+amount>=total-0.005;
  if(complete){r.paidOccurrences=Array.isArray(r.paidOccurrences)?r.paidOccurrences:[];if(!r.paidOccurrences.includes(due))r.paidOccurrences.push(due);r.lastRecordedDate=due;r.nextDate=ft50NextDue(r)||due;ft50SavePlannerKey(FT42_KEY.recurring,rows);}
  ftAfterPaymentRecorded();
@@ -7369,14 +7495,38 @@ function ftRecQuick(name){
  const sub=document.getElementById('ft50RecSub');if(sub)sub.value=pr.sub||'';
  const amt=document.getElementById('ft50RecAmount');if(amt)amt.focus();
 }
-function ftPaymentCard(opts){
- const {inputId,title,chip,line,total,paid,fullLabel,partLabel,fullFn,partFn,undoFn,partId,disabled,note}=opts;
+// Paid fully / paid partially buttons (shared by the Spend tab, the Plus-menu sheet and the Loans tab)
+function ftPayControls(o){
+ const {inputId,partId,fullLabel,partLabel,fullFn,partFn,undoFn,done,disabled,paid,pending,total}=o;
+ return `<div class="grid grid-cols-2 gap-2 mt-3"><button type="button" onclick="${fullFn}" ${done||disabled?'disabled':''} class="rounded-lg px-2 py-2 text-[11px] font-bold ${done||disabled?'bg-white/5 text-slate-500':'bg-emerald-600 text-white'}">${fullLabel}</button><button type="button" onclick="ftTogglePart('${partId}')" ${done||disabled?'disabled':''} class="rounded-lg px-2 py-2 text-[11px] font-bold ${done||disabled?'bg-white/5 text-slate-500':'bg-amber-500/20 text-amber-200 border border-amber-400/30'}">${partLabel}</button></div>
+ <div id="${partId}" class="hidden mt-2 flex gap-2"><input id="${inputId}" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="Amount paid (max ${formatINR(pending||total)})" class="flex-1 rounded-lg bg-slate-900 border border-white/10 p-2 text-xs"><button type="button" onclick="${partFn}" class="rounded-lg bg-violet-600 px-3 text-[11px] font-bold">Record</button></div>
+ ${paid>0&&undoFn?`<button type="button" onclick="${undoFn}" class="mt-2 text-[10px] text-slate-400 underline">Undo last payment</button>`:''}`;
+}
+function ftPaymentCard(o){
+ const {title,chip,line,total,paid,disabled,note}=o;
  const done=total>0&&paid>=total-0.005,partial=paid>0&&!done,pending=Math.max(0,total-paid);
  const status=disabled?`<span class="text-slate-400">${ft50Esc(note||'')}</span>`:done?`<span class="text-emerald-300">✓ Paid fully${paid>total+0.005?' ('+formatINR(paid)+')':''}</span>`:partial?`<span class="text-amber-300">Partly paid ${formatINR(paid)} · ${formatINR(pending)} pending</span>`:`<span class="text-rose-300">Pending ${formatINR(total)}</span>`;
- return `<div class="rounded-xl border ${done?'border-emerald-400/25':'border-white/10'} bg-white/5 p-3"><div class="flex justify-between gap-3"><div class="min-w-0"><div class="flex flex-wrap items-center gap-1.5"><strong class="text-sm">${ft50Esc(title)}</strong>${chip?`<span class="rounded-full bg-sky-500/15 text-sky-300 text-[9px] font-bold px-2 py-0.5">${ft50Esc(chip)}</span>`:''}</div><p class="text-[11px] text-slate-400 mt-1">${line}</p><p class="text-xs mt-1 font-semibold">${status}</p></div><div class="text-right shrink-0"><div class="text-base font-black ${opts.income?'text-emerald-300':'text-amber-200'}">${formatINR(total)}</div></div></div>
- <div class="grid grid-cols-2 gap-2 mt-3"><button type="button" onclick="${fullFn}" ${done||disabled?'disabled':''} class="rounded-lg px-2 py-2 text-[11px] font-bold ${done||disabled?'bg-white/5 text-slate-500':'bg-emerald-600 text-white'}">${fullLabel}</button><button type="button" onclick="ftTogglePart('${partId}')" ${done||disabled?'disabled':''} class="rounded-lg px-2 py-2 text-[11px] font-bold ${done||disabled?'bg-white/5 text-slate-500':'bg-amber-500/20 text-amber-200 border border-amber-400/30'}">${partLabel}</button></div>
- <div id="${partId}" class="hidden mt-2 flex gap-2"><input id="${inputId}" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="Amount paid (max ${formatINR(pending||total)})" class="flex-1 rounded-lg bg-slate-900 border border-white/10 p-2 text-xs"><button type="button" onclick="${partFn}" class="rounded-lg bg-violet-600 px-3 text-[11px] font-bold">Record</button></div>
- ${paid>0&&undoFn?`<button type="button" onclick="${undoFn}" class="mt-2 text-[10px] text-slate-400 underline">Undo last payment</button>`:''}</div>`;
+ return `<div class="rounded-xl border ${done?'border-emerald-400/25':'border-white/10'} bg-white/5 p-3"><div class="flex justify-between gap-3"><div class="min-w-0"><div class="flex flex-wrap items-center gap-1.5"><strong class="text-sm">${ft50Esc(title)}</strong>${chip?`<span class="rounded-full bg-sky-500/15 text-sky-300 text-[9px] font-bold px-2 py-0.5">${ft50Esc(chip)}</span>`:''}</div><p class="text-[11px] text-slate-400 mt-1">${line}</p><p class="text-xs mt-1 font-semibold">${status}</p></div><div class="text-right shrink-0"><div class="text-base font-black ${o.income?'text-emerald-300':'text-amber-200'}">${formatINR(total)}</div></div></div>${ftPayControls(Object.assign({},o,{done,pending}))}</div>`;
+}
+// Renders loans + recurring bills into two containers. ctx keeps element ids unique per screen ('p' = Spend tab, 's' = Plus-menu sheet).
+function ftRenderPayLists(ctx,loanEl,billEl){
+ const states=ftLoanStates().filter(s=>s.active);window.__ftLoanCtx[ctx]=states;
+ if(loanEl)loanEl.innerHTML=states.map((s,i)=>{
+  const done=s.paidFull;
+  return ftPaymentCard({title:s.name,chip:s.category,total:s.emiDue||s.emi,paid:s.paid,
+   line:`Balance ${formatINR(s.balance)} · ${s.monthsLeft===null?'check EMI/rate':(s.monthsLeft===0?'last EMI':s.monthsLeft+' EMI'+(s.monthsLeft>1?'s':'')+' left'+(s.lastEmiLabel?' (till '+s.lastEmiLabel+')':''))}${s.rate?' · '+s.rate+'%':''}${s.autoPaid?' · auto-debit':''}`,
+   fullLabel:'EMI paid fully',partLabel:'EMI paid partially',fullFn:`ftRecordEmi('${ctx}',${i},'full')`,partFn:`ftRecordEmi('${ctx}',${i},'part')`,undoFn:`ftUndoEmi('${ctx}',${i})`,
+   inputId:`ftEmiPart_${ctx}_${i}`,partId:`ftEmiPartBox_${ctx}_${i}`,disabled:!(s.emi>0),note:'No EMI amount set. Edit this loan in the Loans tab.'});
+ }).join('')||'<p class="text-xs text-slate-400">No active loans. Add loans in the Loans tab and they will appear here automatically.</p>';
+ if(billEl){
+  const rows=ft42Load(FT42_KEY.recurring).map((r,i)=>({...r,_i:i})).sort((a,b)=>String(a.nextDate||'').localeCompare(String(b.nextDate||'')));
+  billEl.innerHTML=rows.map(r=>{
+   const income=String(r.type||'expense').toLowerCase()==='income',total=Number(r.amount)||0,paid=ftRecPaid(r),due=String(r.nextDate||'');
+   return ftPaymentCard({title:r.name,chip:r.subcategory||r.category||'',income,total,paid,line:`${ft50Esc(r.frequency||'Monthly')} · due ${ft50Esc(due||'date not set')}${r.variable?' · estimate':''}${r.account?' · '+ft50Esc(r.account):''}`,
+    fullLabel:income?'Received fully':'Paid fully',partLabel:income?'Received partially':'Paid partially',fullFn:`ftRecordRecurring('${ctx}',${r._i},'full')`,partFn:`ftRecordRecurring('${ctx}',${r._i},'part')`,undoFn:'',inputId:`ftRecPart_${ctx}_${r._i}`,partId:`ftRecPartBox_${ctx}_${r._i}`})
+    +`<div class="-mt-1 mb-1 text-right"><button type="button" onclick="ft50DeleteRecurring(${r._i})" class="text-[10px] text-rose-300/80 underline">Delete schedule</button></div>`;
+  }).join('')||'<p class="text-xs text-slate-400">No recurring bills yet. Add rent, maintenance, electricity (EB) or any regular payment.</p>';
+ }
 }
 function ft50RenderRecurring(){
  const form=document.getElementById('ft50RecurringForm');if(!form)return;
@@ -7384,23 +7534,23 @@ function ft50RenderRecurring(){
  const names=ftAccountNames();
  const acc=document.getElementById('ft50RecAccount');if(acc){const old=acc.value;acc.innerHTML='<option value="">Select account (optional)</option>'+names.map(n=>`<option value="${ft50Esc(n)}">${ft50Esc(n)}</option>`).join('');if(old)acc.value=old;}
  ft50UpdateRecurringFields();
- // Loans & EMIs (live from the Debts tab)
- const payAcc=document.getElementById('ftEmiAccount');
- if(payAcc){let saved='';try{saved=localStorage.getItem(FT_EMI_ACCOUNT_KEY)||'';}catch(_){}const cur=payAcc.value||saved;payAcc.innerHTML=names.length?names.map(n=>`<option value="${ft50Esc(n)}">${ft50Esc(n)}</option>`).join(''):'<option value="">Add an account first</option>';if(cur&&names.includes(cur))payAcc.value=cur;}
- const mk=ftCurMonthKey(),loans=ftDebtLoansNow();window.__ftLoanRows=loans;
- const ll=document.getElementById('ftLoanEmiList');
- if(ll)ll.innerHTML=loans.map((d,i)=>{
-  const key=ftLoanKey(d),emi=Number(d.emi)||0,paid=ftEmiPaid(key,mk),left=Number(d.monthsLeft)||0;
-  return ftPaymentCard({inputId:'ftEmiPart_'+i,title:d.metric||d.category||'Loan',chip:d.category||'',total:emi,paid,line:`Balance ${formatINR(Number(d.balance)||0)}${left?' · '+left+' months left':''}${Number(d.rate)?' · '+d.rate+'%':''}`,fullLabel:'EMI paid fully',partLabel:'EMI paid partially',fullFn:`ftRecordEmi(${i},'full')`,partFn:`ftRecordEmi(${i},'part')`,undoFn:`ftUndoEmi(${i})`,partId:'ftEmiPart_'+i+'_box',disabled:emi<=0,note:'No EMI amount set. Edit this loan in the Debts tab.'});
- }).join('')||'<p class="text-xs text-slate-400">No active loans yet. Add loans in the Debts tab and they will appear here automatically.</p>';
- // Recurring bills
- const list=document.getElementById('ft50RecurringList');if(!list)return;
- const rows=ft42Load(FT42_KEY.recurring).map((r,i)=>({...r,_i:i})).sort((a,b)=>String(a.nextDate||'').localeCompare(String(b.nextDate||'')));
- list.innerHTML=rows.map(r=>{
-  const income=String(r.type||'expense').toLowerCase()==='income',total=Number(r.amount)||0,paid=ftRecPaid(r),due=String(r.nextDate||'');
-  return ftPaymentCard({inputId:'ftRecPart_'+r._i,title:r.name,chip:r.subcategory||r.category||'',income,total,paid,line:`${ft50Esc(r.frequency||'Monthly')} · due ${ft50Esc(due||'date not set')}${r.variable?' · estimate':''}${r.account?' · '+ft50Esc(r.account):''}`,fullLabel:income?'Received fully':'Paid fully',partLabel:income?'Received partially':'Paid partially',fullFn:`ftRecordRecurring(${r._i},'full')`,partFn:`ftRecordRecurring(${r._i},'part')`,undoFn:'',partId:'ftRecPart_'+r._i+'_box'})+`<div class="-mt-1 mb-1 text-right"><button type="button" onclick="ft50DeleteRecurring(${r._i})" class="text-[10px] text-rose-300/80 underline">Delete schedule</button></div>`;
- }).join('')||'<p class="text-xs text-slate-400">No recurring bills yet. Add rent, maintenance, electricity (EB) or any regular payment below.</p>';
+ const wrap=document.getElementById('ftEmiAccountWrapP');if(wrap){const keep=document.getElementById('ftEmiAccount_p');const html=ftEmiAccountHtml('ftEmiAccount_p');if(!keep||wrap.dataset.n!==String(names.length)){wrap.innerHTML=html;wrap.dataset.n=String(names.length);if(keep&&keep.value&&names.includes(keep.value))document.getElementById('ftEmiAccount_p').value=keep.value;}}
+ ftRenderPayLists('p',document.getElementById('ftLoanEmiList'),document.getElementById('ft50RecurringList'));
 }
+// Plus-menu "Recurring" sheet
+function ftOpenRecurringSheet(){
+ let el=document.getElementById('ftRecSheet');
+ if(!el){el=document.createElement('div');el.id='ftRecSheet';el.className='hidden';el.style.cssText='position:fixed;inset:0;z-index:100050';
+  el.innerHTML=`<div onclick="ftCloseRecurringSheet()" style="position:absolute;inset:0;background:rgba(2,6,23,.72)"></div><div style="position:absolute;left:0;right:0;bottom:0;max-height:88vh;overflow-y:auto" class="rounded-t-3xl border-t border-white/10 bg-slate-950 p-4 pb-10"><div class="flex items-center justify-between mb-3"><h2 class="text-base font-black"><i class="fa-solid fa-repeat text-violet-300 mr-1"></i> Recurring</h2><button type="button" onclick="ftCloseRecurringSheet()" class="rounded-full bg-white/10 w-8 h-8" aria-label="Close"><i class="fa-solid fa-xmark"></i></button></div><div id="ftRecSheetAcc" class="mb-3"></div><h3 class="text-xs font-bold text-amber-200 uppercase tracking-wider mb-2">Loans &amp; EMIs</h3><div id="ftRecSheetLoans" class="space-y-2"></div><h3 class="text-xs font-bold text-violet-200 uppercase tracking-wider mt-5 mb-2">Recurring bills</h3><div id="ftRecSheetBills" class="space-y-2"></div><button type="button" onclick="ftCloseRecurringSheet();navigateToModule('daily');switchDailyScreen('dailyRecurringScreen')" class="mt-4 w-full rounded-xl border border-white/10 bg-white/5 p-3 text-xs font-bold text-indigo-300">＋ Add or manage recurring bills</button></div>`;
+  document.body.appendChild(el);}
+ el.classList.remove('hidden');ftRecSheetRender();
+}
+function ftCloseRecurringSheet(){const el=document.getElementById('ftRecSheet');if(el)el.classList.add('hidden');}
+function ftRecSheetRender(){
+ const acc=document.getElementById('ftRecSheetAcc');if(acc&&!document.getElementById('ftEmiAccount_s'))acc.innerHTML=ftEmiAccountHtml('ftEmiAccount_s');
+ ftRenderPayLists('s',document.getElementById('ftRecSheetLoans'),document.getElementById('ftRecSheetBills'));
+}
+function ft50RenderRecurringLegacyGuard(){}
 function ft50AddRecurring(e){e.preventDefault();const rows=ft42Load(FT42_KEY.recurring),name=document.getElementById('ft50RecName').value.trim(),amount=Number(document.getElementById('ft50RecAmount').value),date=document.getElementById('ft50RecDate').value;if(!name||!Number.isFinite(amount)||amount<=0||!/^\d{4}-\d{2}-\d{2}$/.test(date)){notify('Enter a name, positive amount and valid due date.');return;}rows.push({id:'rec_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,8),name,type:document.getElementById('ft50RecType').value,amount,frequency:document.getElementById('ft50RecFrequency').value,nextDate:date,category:document.getElementById('ft50RecCategory').value||'',subcategory:(document.getElementById('ft50RecSub')?.value||'').trim(),account:document.getElementById('ft50RecAccount').value||'',variable:document.getElementById('ft50RecVariable').checked,paidOccurrences:[],createdAt:new Date().toISOString()});ft50SavePlannerKey(FT42_KEY.recurring,rows);document.getElementById('ft50RecurringForm').reset();document.getElementById('ft50RecDate').value=ft50DateNow();ft50RenderRecurring();notify('Recurring schedule saved. No transaction was created until you record a payment.');}
 function ft50DeleteRecurring(i){if(!confirm('Delete this recurring schedule? Past transactions will remain.'))return;const rows=ft42Load(FT42_KEY.recurring);rows.splice(i,1);ft50SavePlannerKey(FT42_KEY.recurring,rows);ft50RenderRecurring();}
 function ft50NextDue(r){const d=new Date(String(r.nextDate||'')+'T12:00:00');if(Number.isNaN(d.getTime()))return null;const f=String(r.frequency||'Monthly').toLowerCase();if(f==='daily')d.setDate(d.getDate()+1);else if(f==='weekly')d.setDate(d.getDate()+7);else if(f==='quarterly')d.setMonth(d.getMonth()+3);else if(f==='annual')d.setFullYear(d.getFullYear()+1);else d.setMonth(d.getMonth()+1);return ftDateKeyInTimezone(d)}
@@ -7597,6 +7747,7 @@ function ftQuickAction(action){
    document.getElementById('expAmount')?.focus();
    return;
  }
+ if(action==='recurring'){ftOpenRecurringSheet();return;}
  if(action==='budget'){navigateToModule('planner');if(typeof switchPlannerScreen==='function')switchPlannerScreen('plannerInputScreen');requestAnimationFrame(()=>{if(typeof openNewBudgetEditor==='function')openNewBudgetEditor();});return;}
  if(action==='loan'){navigateToModule('debt');if(typeof openDebtPopupModal==='function')openDebtPopupModal();return;}
 }
