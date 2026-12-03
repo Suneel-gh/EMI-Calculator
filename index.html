@@ -859,7 +859,7 @@ button{transition:filter .16s ease,transform .16s ease}button:hover{filter:brigh
   box-shadow: none !important;
 }
 #dashboardScreen > .bento-tile-amber #kpiTotalDebt {
-  font-size: clamp(27px, 7vw, 32px) !important;
+  font-size: clamp(22px, 6vw, 26px) !important;
   line-height: 1.08 !important;
 }
 #dashboardScreen > .bento-tile-amber #kpiReductionRow { margin-top: 5px !important; }
@@ -1680,10 +1680,10 @@ body { overscroll-behavior-y: none !important; }
       </section>
 
       <section id="dashboardScreen" class="debt-screen hidden space-y-4"><span id="ftLoansRoot" class="hidden"></span>
-        <div class="flex justify-end"><button type="button" onclick="openDebtPopupModal()" class="rounded-xl px-4 py-2.5 text-xs font-bold bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 shadow-lg"><i class="fa-solid fa-plus mr-1"></i> Add new loan</button></div>
+        <div class="flex justify-end"><button type="button" onclick="openDebtPopupModal()" class="rounded-lg px-3 py-1.5 text-[11px] font-bold bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 shadow-lg"><i class="fa-solid fa-plus mr-1"></i> Add new loan</button></div>
         <div class="flex items-center justify-between px-1">
           <div>
-            <h2 class="text-base font-black text-white">Loans overview</h2>
+            <h2 class="text-sm font-black text-white">Loans overview</h2>
             <p class="text-xs text-slate-400">What you owe, what is due now, when you are free</p>
           </div>
           <select id="debtDashMonthSelector" onchange="onDebtDashMonthChanged()" class="bg-slate-900 border border-white/10 text-amber-300 font-bold rounded-xl px-2.5 py-1.5 text-xs outline-none cursor-pointer">
@@ -1691,26 +1691,26 @@ body { overscroll-behavior-y: none !important; }
           </select>
         </div>
 
-        <div class="bento-tile-amber rounded-3xl p-5 shadow-xl relative overflow-hidden glass-card">
+        <div class="bento-tile-amber rounded-2xl p-3.5 shadow-xl relative overflow-hidden glass-card">
           <div class="flex justify-between items-center mb-1">
             <span class="text-[10px] font-extrabold tracking-widest text-amber-200/80 uppercase">Total Outstanding Debt</span>
             <span id="dashMonthBadge" class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-400/30">Active</span>
           </div>
-          <span id="kpiTotalDebt" class="text-3xl font-black text-white tracking-tight font-mono-val">₹0</span>
+          <span id="kpiTotalDebt" class="text-2xl font-black text-white tracking-tight font-mono-val">₹0</span>
 
           <div id="kpiReductionRow" class="flex items-center gap-1.5 mt-2 text-xs font-medium text-emerald-400">
             <i class="fa-solid fa-circle-arrow-down text-xs"></i>
             <span id="kpiReductionText">Active commitments benchmark</span>
           </div>
           
-          <div class="grid grid-cols-2 gap-3 mt-4 pt-4 border-t border-white/10">
-            <div class="bg-black/35 p-3 rounded-2xl border border-white/[0.06]">
+          <div class="grid grid-cols-2 gap-2 mt-2.5 pt-2.5 border-t border-white/10">
+            <div class="bg-black/35 p-2 rounded-xl border border-white/[0.06]">
               <span class="text-[9px] text-slate-400 uppercase font-semibold block">Total EMI / month</span>
-              <span id="kpiTotalEmi" class="text-base font-black text-slate-100 mt-0.5 block font-mono-val">₹0</span>
+              <span id="kpiTotalEmi" class="text-sm font-black text-slate-100 mt-0.5 block font-mono-val">₹0</span>
             </div>
-            <div class="bg-black/35 p-3 rounded-2xl border border-white/[0.06]">
+            <div class="bg-black/35 p-2 rounded-xl border border-white/[0.06]">
               <span class="text-[9px] text-slate-400 uppercase font-semibold block">Active Loans</span>
-              <span id="kpiActiveCount" class="text-base font-black text-amber-300 mt-0.5 block font-mono-val">0 Loans</span>
+              <span id="kpiActiveCount" class="text-sm font-black text-amber-300 mt-0.5 block font-mono-val">0 Loans</span>
             </div>
           </div>
         </div>
@@ -1738,19 +1738,21 @@ body { overscroll-behavior-y: none !important; }
         <p id="ftLoanHowTo" class="hidden text-[10px] text-slate-500 px-1 leading-relaxed">How this is calculated: balance is rolled forward every month with interest and your EMI. The current month’s EMI stays pending until you mark it paid (or auto-debit passes its due day). Months left = EMIs needed to clear the remaining balance at your rate; it drops by one each time an EMI is paid.</p>
       </section>
 
-      <section id="trendsScreen" class="debt-screen hidden space-y-4">
-        <div class="glass-card rounded-3xl p-4">
-          <span class="text-xs font-bold text-slate-200 block mb-2">Total Outstanding Trajectory</span>
-          <div class="h-52 relative"><canvas id="debtTrendChart"></canvas></div>
+      <section id="trendsScreen" class="debt-screen hidden space-y-3">
+        <div class="glass-card rounded-2xl p-3">
+          <span class="text-xs font-bold text-slate-200 block">Debt-free path</span>
+          <p id="ftTrendInsight1" class="text-[10.5px] text-slate-400 mb-2 leading-snug"></p>
+          <div class="relative" style="height:176px"><canvas id="debtTrendChart"></canvas></div>
         </div>
-        <div class="glass-card rounded-3xl p-4">
-          <span class="text-xs font-bold text-slate-200 block mb-2">Monthly Committed EMI Outflow</span>
-          <div class="h-48 relative"><canvas id="emiTrendChart"></canvas></div>
+        <div class="glass-card rounded-2xl p-3">
+          <span class="text-xs font-bold text-slate-200 block">Where your EMI goes</span>
+          <p id="ftTrendInsight2" class="text-[10.5px] text-slate-400 mb-2 leading-snug"></p>
+          <div class="relative" style="height:160px"><canvas id="emiPrincipalTrendChart"></canvas></div>
         </div>
-        <div class="glass-card rounded-3xl p-4">
-          <span class="text-xs font-bold text-slate-200 block mb-2">Monthly Principal Reduction</span>
-          <p class="text-[10px] text-slate-400 mb-2">Monthly principal repaid, summed across all loans using the same EMI and interest assumptions as the payoff forecast.</p>
-          <div class="h-48 relative"><canvas id="emiPrincipalTrendChart"></canvas></div>
+        <div class="glass-card rounded-2xl p-3">
+          <span class="text-xs font-bold text-slate-200 block">EMI load over time</span>
+          <p id="ftTrendInsight3" class="text-[10.5px] text-slate-400 mb-2 leading-snug"></p>
+          <div class="relative" style="height:140px"><canvas id="emiTrendChart"></canvas></div>
         </div>
       </section>
 
@@ -5589,21 +5591,19 @@ body { overscroll-behavior-y: none !important; }
       const unpaid = states.filter(s => !s.paidFull && s.emiDue > 0);
       const pct = T.emiDue > 0 ? Math.min(100, T.paid / T.emiDue * 100) : 0;
       const stuck = states.filter(s => s.stuck), mism = states.filter(s => s.mismatch);
-      if (sumEl) sumEl.innerHTML = `<div class="glass-card rounded-3xl p-4"><div class="flex justify-between items-end"><div><div class="text-[10px] font-extrabold tracking-widest text-slate-400 uppercase">${monthName} EMIs</div><div class="text-lg font-black mt-0.5">${formatINR(T.paid)} <span class="text-xs font-semibold text-slate-400">of ${formatINR(T.emiDue)} paid</span></div></div><div class="text-right text-[11px]">${unpaid.length ? `<div class="text-rose-300 font-bold">${unpaid.length} pending · ${formatINR(T.pending)}</div>` : '<div class="text-emerald-300 font-bold">All EMIs paid ✓</div>'}</div></div><div class="h-2 rounded-full bg-white/10 mt-3 overflow-hidden"><div class="h-full bg-emerald-400" style="width:${pct.toFixed(0)}%"></div></div>${unpaid.length ? `<div class="mt-3 space-y-1">${unpaid.slice(0, 6).map(s => `<div class="flex justify-between text-[11px]"><span class="text-slate-300">${ft50Esc(s.name)}${s.dueDay ? ` · due ${s.dueDay}${['th','st','nd','rd'][(s.dueDay % 10 < 4 && (s.dueDay < 11 || s.dueDay > 13)) ? s.dueDay % 10 : 0]}` : ''}</span><span class="font-mono-val text-amber-200">${formatINR(s.pending)}</span></div>`).join('')}</div>` : ''}${stuck.length ? `<p class="mt-3 text-[11px] text-rose-300">⚠ ${stuck.map(s => ft50Esc(s.name)).join(', ')}: EMI is not enough to cover interest, so the balance will never clear. Check EMI or rate.</p>` : ''}${mism.length ? `<p class="mt-2 text-[10px] text-amber-300/90">Months left was recalculated for ${mism.map(s => ft50Esc(s.name)).join(', ')} from balance, EMI and rate (the number typed earlier did not match).</p>` : ''}</div>`;
+      if (sumEl) sumEl.innerHTML = `<div class="glass-card rounded-2xl p-3"><div class="flex justify-between items-end"><div><div class="text-[9px] font-extrabold tracking-widest text-slate-400 uppercase">${monthName} EMIs</div><div class="text-base font-black mt-0.5">${formatINR(T.paid)} <span class="text-xs font-semibold text-slate-400">of ${formatINR(T.emiDue)} paid</span></div></div><div class="text-right text-[11px]">${unpaid.length ? `<div class="text-rose-300 font-bold">${unpaid.length} pending · ${formatINR(T.pending)}</div>` : '<div class="text-emerald-300 font-bold">All EMIs paid ✓</div>'}</div></div><div class="h-1.5 rounded-full bg-white/10 mt-2 overflow-hidden"><div class="h-full bg-emerald-400" style="width:${pct.toFixed(0)}%"></div></div>${unpaid.length ? `<div class="mt-3 space-y-1">${unpaid.slice(0, 6).map(s => `<div class="flex justify-between text-[11px]"><span class="text-slate-300">${ft50Esc(s.name)}${s.dueDay ? ` · due ${s.dueDay}${['th','st','nd','rd'][(s.dueDay % 10 < 4 && (s.dueDay < 11 || s.dueDay > 13)) ? s.dueDay % 10 : 0]}` : ''}</span><span class="font-mono-val text-amber-200">${formatINR(s.pending)}</span></div>`).join('')}</div>` : ''}${stuck.length ? `<p class="mt-3 text-[11px] text-rose-300">⚠ ${stuck.map(s => ft50Esc(s.name)).join(', ')}: EMI is not enough to cover interest, so the balance will never clear. Check EMI or rate.</p>` : ''}${mism.length ? `<p class="mt-2 text-[10px] text-amber-300/90">Months left was recalculated for ${mism.map(s => ft50Esc(s.name)).join(', ')} from balance, EMI and rate (the number typed earlier did not match).</p>` : ''}</div>`;
       set('activeListCount', `${states.length} Active`);
       if (!listContainer) return;
-      listContainer.className = 'space-y-3';
+      listContainer.className = 'space-y-2';
       listContainer.innerHTML = states.map((s, i) => {
         const full = s.paidFull, part = s.paid > 0 && !full;
-        const status = full ? `<span class="text-emerald-300">✓ ${monthName} EMI paid${s.autoPaid ? ' (auto-debit)' : ''}</span>` : part ? `<span class="text-amber-300">Partly paid · ${formatINR(s.pending)} pending</span>` : `<span class="text-rose-300">${monthName} EMI pending · ${formatINR(s.pending || s.emiDue)}</span>`;
-        return `<div class="glass-card rounded-2xl p-4 text-xs min-w-0" data-alpha="${ft50Esc(s.name)}" data-emi="${s.emi}" data-outstanding="${Math.round(s.balance)}" data-months="${s.monthsLeft || 0}">
-          <div class="flex justify-between gap-3"><div class="min-w-0"><div class="flex flex-wrap items-center gap-1.5"><strong class="text-sm text-white">${ft50Esc(s.name)}</strong><span class="rounded-full bg-sky-500/15 text-sky-300 text-[9px] font-bold px-2 py-0.5">${ft50Esc(s.category)}</span>${s.stale ? '<span class="rounded-full bg-amber-500/15 text-amber-300 text-[9px] font-bold px-2 py-0.5">Auto-updated</span>' : ''}</div><div class="mt-1 font-semibold">${status}</div></div><div class="text-right shrink-0"><div class="text-[9px] text-slate-400 uppercase">Outstanding</div><div class="text-base font-black font-mono-val">${formatINR(s.balance)}</div></div></div>
-          <div class="h-1.5 rounded-full bg-white/10 mt-3 overflow-hidden"><div class="h-full bg-gradient-to-r from-amber-400 to-emerald-400" style="width:${s.progress.toFixed(0)}%"></div></div>
-          <div class="flex justify-between text-[10px] text-slate-400 mt-1"><span>${s.progress.toFixed(0)}% repaid</span><span>${ftLoanLeftText(s)}</span></div>
-          <div class="grid grid-cols-3 gap-2 mt-3 text-center"><div class="rounded-xl bg-black/30 p-2"><div class="text-[9px] text-slate-400">EMI</div><div class="font-bold font-mono-val">${formatINR(s.emi)}</div></div><div class="rounded-xl bg-black/30 p-2"><div class="text-[9px] text-slate-400">Rate</div><div class="font-bold">${s.rate ? s.rate + '%' : '—'}</div></div><div class="rounded-xl bg-black/30 p-2"><div class="text-[9px] text-slate-400">Interest left</div><div class="font-bold font-mono-val">${formatINR(s.interestLeft)}</div></div></div>
-          ${s.emiDue > 0 && s.rate ? `<p class="text-[10px] text-slate-500 mt-2">This EMI: ${formatINR(s.principalThisEmi)} principal + ${formatINR(s.interestThisEmi)} interest</p>` : ''}
-          ${ftPayControls({ inputId: `ftEmiPart_l_${i}`, partId: `ftEmiPartBox_l_${i}`, fullLabel: 'EMI paid fully', partLabel: 'EMI paid partially', fullFn: `ftRecordEmi('l',${i},'full')`, partFn: `ftRecordEmi('l',${i},'part')`, undoFn: `ftUndoEmi('l',${i})`, done: full, disabled: !(s.emi > 0), paid: s.paid, pending: s.pending, total: s.emiDue })}
-          <div class="flex justify-between items-center mt-3 pt-2 border-t border-white/10 text-[11px]"><button type="button" onclick="ftCloseLoan(${i})" class="text-emerald-300 font-semibold"><i class="fa-solid fa-flag-checkered mr-1"></i>Fully paid off</button><span><button type="button" onclick="editDebtEntryDirect('${s.recId}')" class="text-indigo-400 p-1"><i class="fa-solid fa-pen-to-square"></i> Edit</button> <button type="button" onclick="deleteDebtEntry('${s.recId}')" class="text-slate-500 p-1"><i class="fa-solid fa-trash-can"></i></button></span></div>
+        const status = full ? `<span class="text-emerald-300">✓ Paid${s.autoPaid ? ' (auto)' : ''}</span>` : part ? `<span class="text-amber-300">${formatINR(s.pending)} pending</span>` : `<span class="text-rose-300">${formatINR(s.pending || s.emiDue)} due${s.dueDay ? ' · ' + s.dueDay + 'th' : ''}</span>`;
+        return `<div class="glass-card rounded-xl p-2.5 text-[11px] min-w-0" data-alpha="${ft50Esc(s.name)}" data-emi="${s.emi}" data-outstanding="${Math.round(s.balance)}" data-months="${s.monthsLeft || 0}">
+          <div class="flex items-start justify-between gap-2"><div class="min-w-0"><div class="flex items-center gap-1.5"><strong class="text-[13px] text-white truncate">${ft50Esc(s.name)}</strong><span class="rounded-full bg-sky-500/15 text-sky-300 text-[8px] font-bold px-1.5 py-0.5 shrink-0">${ft50Esc(s.category)}</span></div><div class="font-semibold mt-0.5">${status} <span class="text-slate-500 font-normal">· EMI ${formatINR(s.emi)}${s.rate ? ' · ' + s.rate + '%' : ''}</span></div></div><div class="text-right shrink-0"><div class="text-sm font-black font-mono-val leading-tight">${formatINR(s.balance)}</div><div class="text-[9px] text-slate-400">${s.stuck ? '<span class="text-rose-300">EMI &lt; interest</span>' : s.monthsLeft + ' mo left'}</div></div></div>
+          <div class="h-1 rounded-full bg-white/10 mt-2 overflow-hidden"><div class="h-full bg-gradient-to-r from-amber-400 to-emerald-400" style="width:${s.progress.toFixed(0)}%"></div></div>
+          <div class="flex justify-between text-[9px] text-slate-500 mt-1"><span>${s.progress.toFixed(0)}% repaid${s.interestLeft ? ' · interest left ' + formatINR(s.interestLeft) : ''}</span><span>${s.lastEmiLabel ? 'ends ' + s.lastEmiLabel : ''}</span></div>
+          ${ftPayControls({ inputId: `ftEmiPart_l_${i}`, partId: `ftEmiPartBox_l_${i}`, fullLabel: 'Paid fully', partLabel: 'Paid partly', fullFn: `ftRecordEmi('l',${i},'full')`, partFn: `ftRecordEmi('l',${i},'part')`, undoFn: `ftUndoEmi('l',${i})`, done: full, disabled: !(s.emi > 0), paid: s.paid, pending: s.pending, total: s.emiDue })}
+          <div class="flex justify-between items-center mt-1.5 text-[10px]"><button type="button" onclick="ftCloseLoan(${i})" class="text-emerald-300/90"><i class="fa-solid fa-flag-checkered mr-1"></i>Paid off</button><span><button type="button" onclick="editDebtEntryDirect('${s.recId}')" class="text-indigo-400 px-1"><i class="fa-solid fa-pen-to-square"></i></button><button type="button" onclick="deleteDebtEntry('${s.recId}')" class="text-slate-500 px-1"><i class="fa-solid fa-trash-can"></i></button></span></div>
         </div>`;
       }).join('') || '<p class="text-xs text-slate-400 px-1">No active loans. Tap “Add new loan” to add one.</p>';
       if (closedEl) closedEl.innerHTML = closed.length ? `<details class="glass-card rounded-2xl p-3"><summary class="text-xs font-bold text-slate-300 cursor-pointer">Closed loans (${closed.length})</summary><div class="mt-2 space-y-1.5">${closed.map(s => `<div class="flex justify-between text-[11px]"><span class="text-slate-300">✓ ${ft50Esc(s.name)} <span class="text-slate-500">· ${ft50Esc(s.category)}</span></span><span class="text-emerald-300">Paid off</span></div>`).join('')}</div></details>` : '';
@@ -5611,32 +5611,58 @@ body { overscroll-behavior-y: none !important; }
       ftApplyCardSort('liabilitiesListContainer','ftEmiSortBy','ftEmiSortDir');
     }
 
+    function ftChartFmt(v){const n=Math.abs(+v||0),s=(+v||0)<0?'-':'';return s+'₹'+(n>=1e7?(n/1e7).toFixed(1)+'Cr':n>=1e5?(n/1e5).toFixed(n>=1e6?0:1)+'L':n>=1e3?Math.round(n/1e3)+'k':Math.round(n));}
+    function ftApplyChartDefaults(){
+      if(typeof Chart==='undefined')return;
+      try{const d=Chart.defaults;d.font.size=10;d.color='#94a3b8';d.borderColor='rgba(148,163,184,.12)';
+        d.plugins.legend.labels.usePointStyle=true;d.plugins.legend.labels.boxWidth=7;d.plugins.legend.labels.boxHeight=7;d.plugins.legend.labels.padding=10;
+        d.plugins.tooltip.backgroundColor='rgba(8,12,28,.96)';d.plugins.tooltip.padding=8;d.plugins.tooltip.cornerRadius=8;d.plugins.tooltip.boxPadding=3;
+        d.elements.point.hoverRadius=4;d.elements.line.borderJoinStyle='round';}catch(_){}
+    }
+    window.addEventListener('DOMContentLoaded',ftApplyChartDefaults);
     function renderCharts() {
-      const category=document.getElementById('logCategoryFilter')?.value||'ALL';
-      const money=v=>'₹'+Number(v||0).toLocaleString('en-IN',{maximumFractionDigits:0});
-      const forecasts=calculateDebtForecast(12);
-      const currentItems=(getDebtDatasetForMonth('ALL',category).items||[]);
-      const currentBalance=currentItems.reduce((sum,x)=>sum+Math.max(0,Number(x.balance)||0),0);
-      const currentEmi=currentItems.reduce((sum,x)=>sum+(Number(x.balance)>0?Math.max(0,Number(x.emi)||0):0),0);
-      const labels=['Current',...forecasts.map((x,i)=>x.date?.toLocaleDateString('en-IN',{month:'short',year:'2-digit'})||`Month ${i+1}`)];
-      const balanceSeries=[currentBalance,...forecasts.map(x=>Number(x.balance)||0)];
-      const emiSeries=[currentEmi,...forecasts.map(x=>(x.items||[]).reduce((sum,it)=>sum+(Number(it.balance)>0?Math.max(0,Number(it.emi)||0):0),0))];
-      // Monthly principal reduction: sum each loan's amortization principal for that month.
-      // This is intentionally different from the outstanding-balance trajectory above.
-      const principalSeries=[0,...forecasts.map(x=>(x.items||[]).reduce((sum,it)=>sum+Math.max(0,Number(it.projectedPrincipalPaid)||0),0))];
-      const makeChart=(canvasId,existing,datasets,title)=>{
-        const canvas=document.getElementById(canvasId);if(!canvas)return existing;
-        if(existing)existing.destroy();
-        return new Chart(canvas.getContext('2d'),{type:'line',data:{labels,datasets},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{labels:{color:'#cbd5e1'}},title:{display:!!title,text:title,color:'#e2e8f0'},tooltip:{callbacks:{label:c=>`${c.dataset.label}: ${money(c.parsed.y)}`}}},scales:{x:{ticks:{color:'#94a3b8',maxTicksLimit:8}},y:{beginAtZero:false,ticks:{color:'#94a3b8',callback:money}}}}});
-      };
-      debtChart=makeChart('debtTrendChart',debtChart,[
-        {label:'Projected outstanding',data:balanceSeries,borderColor:'#f59e0b',backgroundColor:'rgba(245,158,11,.08)',fill:false,tension:.25,pointRadius:2}
-      ],`Current outstanding ${money(currentBalance)} · payoff forecast`);
-      emiChart=makeChart('emiTrendChart',emiChart,[
-        {label:'Potential committed EMI',data:emiSeries,borderColor:'#38bdf8',fill:false,tension:.25,pointRadius:2}
-      ],`Current committed EMI ${money(currentEmi)}`);
-      const principalCanvas=document.getElementById('emiPrincipalTrendChart');
-      if(principalCanvas){if(window.emiPrincipalChart)window.emiPrincipalChart.destroy();window.emiPrincipalChart=new Chart(principalCanvas.getContext('2d'),{type:'line',data:{labels,datasets:[{label:'Principal repaid per month',data:principalSeries,borderColor:'#34d399',fill:false,tension:.25,pointRadius:2}]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{labels:{color:'#cbd5e1'}},tooltip:{callbacks:{label:c=>`${c.dataset.label}: ${money(c.parsed.y)}`}}},scales:{x:{ticks:{color:'#94a3b8',maxTicksLimit:8}},y:{beginAtZero:false,ticks:{color:'#94a3b8',callback:money}}}}});}
+      ftApplyChartDefaults();
+      if (typeof Chart === 'undefined') return;
+      const category = document.getElementById('logCategoryFilter')?.value || 'ALL';
+      const states = ftLoanStates().filter(s => s.active && s.balance >= 1 && (category === 'ALL' || s.category === category));
+      const setTxt = (id, html) => { const el = document.getElementById(id); if (el) el.innerHTML = html; };
+      const empty = !states.length;
+      ['debtTrendChart', 'emiTrendChart', 'emiPrincipalTrendChart'].forEach(id => { const c = document.getElementById(id); if (c && c.parentElement) c.parentElement.style.display = empty ? 'none' : ''; });
+      if (empty) { setTxt('ftTrendInsight1', 'No active loans to chart.'); setTxt('ftTrendInsight2', ''); setTxt('ftTrendInsight3', ''); return; }
+      const T = ftLoanTotals(states);
+      const horizon = Math.min(72, Math.max(12, Math.max(0, ...states.map(s => s.monthsLeft || 0)) + 1));
+      const names = new Set(states.map(s => s.name));
+      const fc = calculateDebtForecast(horizon).map(f => ({ ...f, items: (f.items || []).filter(it => names.has(it.metric)) }));
+      const lab = d => d.toLocaleDateString('en-IN', { month: 'short' }) + ' ’' + String(d.getFullYear()).slice(2);
+      const labels = ['Now', ...fc.map(f => lab(f.date))];
+      const pal = ['#38bdf8', '#f59e0b', '#a78bfa', '#34d399', '#fb7185', '#facc15', '#22d3ee', '#94a3b8'];
+      const scaleX = { grid: { display: false }, ticks: { maxTicksLimit: 6, autoSkip: true, maxRotation: 0 } };
+      const mk = (id, cfg) => { const c = document.getElementById(id); if (!c) return null; const old = Chart.getChart(c); if (old) old.destroy(); return new Chart(c.getContext('2d'), cfg); };
+      const money = v => formatINR(Math.round(v));
+      // 1) Debt-free path: stacked balance per loan
+      const series = states.map((s, i) => ({ label: s.name, data: [s.balance, ...fc.map(f => { const it = f.items.find(x => x.metric === s.name); return it ? Math.max(0, it.balance) : 0; })],
+        borderColor: pal[i % pal.length], backgroundColor: pal[i % pal.length] + '55', fill: true, pointRadius: 0, tension: .25, borderWidth: 1.5, stack: 's' }));
+      debtChart = mk('debtTrendChart', { type: 'line', data: { labels, datasets: series }, options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+        plugins: { legend: { display: series.length > 1, position: 'bottom' }, tooltip: { callbacks: { label: c => `${c.dataset.label}: ${money(c.parsed.y)}`, footer: items => 'Total ' + money(items.reduce((a, i) => a + i.parsed.y, 0)) } } },
+        scales: { x: scaleX, y: { stacked: true, beginAtZero: true, ticks: { maxTicksLimit: 5, callback: ftChartFmt } } } } });
+      const totals = [T.balance, ...fc.map(f => f.items.reduce((a, it) => a + Math.max(0, it.balance), 0))];
+      const halfIdx = totals.findIndex(v => v <= T.balance / 2);
+      setTxt('ftTrendInsight1', `Debt falls from <b class="text-white">${ftChartFmt(T.balance)}</b> to zero by <b class="text-white">${T.debtFree ? ftMonthLabel(T.debtFree) : 'n/a'}</b>${halfIdx > 0 ? ` · half-way by <b class="text-white">${labels[halfIdx]}</b>` : ''}.`);
+      // 2) Where each EMI goes: principal vs interest (next 12 months)
+      const n12 = Math.min(12, fc.length), part = fc.slice(0, n12);
+      const prin = part.map(f => f.items.reduce((a, it) => a + Math.max(0, it.projectedPrincipalPaid || 0), 0)), intr = part.map(f => f.items.reduce((a, it) => a + Math.max(0, it.projectedInterest || 0), 0));
+      window.emiPrincipalChart = mk('emiPrincipalTrendChart', { type: 'bar', data: { labels: part.map(f => lab(f.date)), datasets: [
+        { label: 'Principal', data: prin, backgroundColor: '#34d399', borderRadius: 3, stack: 'e' }, { label: 'Interest', data: intr, backgroundColor: '#fb7185', borderRadius: 3, stack: 'e' }] },
+        options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, plugins: { legend: { position: 'bottom' }, tooltip: { callbacks: { label: c => `${c.dataset.label}: ${money(c.parsed.y)}`, footer: items => 'EMI ' + money(items.reduce((a, i) => a + i.parsed.y, 0)) } } },
+          scales: { x: { stacked: true, grid: { display: false }, ticks: { maxTicksLimit: 6, maxRotation: 0 } }, y: { stacked: true, beginAtZero: true, ticks: { maxTicksLimit: 5, callback: ftChartFmt } } } } });
+      const sp = prin.reduce((a, b) => a + b, 0), si = intr.reduce((a, b) => a + b, 0);
+      setTxt('ftTrendInsight2', si + sp > 0 ? `Of the next ${n12} months of EMIs, <b class="text-rose-300">${Math.round(si / (si + sp) * 100)}%</b> (${ftChartFmt(si)}) is interest and <b class="text-emerald-300">${ftChartFmt(sp)}</b> reduces what you owe.` : '');
+      // 3) EMI commitment over time (steps down as loans close)
+      const emiAt = [states.reduce((a, s) => a + s.emi, 0), ...fc.map(f => f.items.reduce((a, it) => a + (it.balance > 0 || it.projectedPrincipalPaid > 0 || it.projectedInterest > 0 ? Math.max(0, it.emi) : 0), 0))];
+      emiChart = mk('emiTrendChart', { type: 'line', data: { labels, datasets: [{ label: 'EMI per month', data: emiAt, borderColor: '#38bdf8', backgroundColor: 'rgba(56,189,248,.14)', fill: true, stepped: 'before', pointRadius: 0, borderWidth: 2 }] },
+        options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => `EMI: ${money(c.parsed.y)}` } } }, scales: { x: scaleX, y: { beginAtZero: true, ticks: { maxTicksLimit: 4, callback: ftChartFmt } } } } });
+      const dropIdx = emiAt.findIndex((v, i) => i > 0 && v < emiAt[i - 1] - 1);
+      setTxt('ftTrendInsight3', dropIdx > 0 ? `Your EMI load drops from <b class="text-white">${ftChartFmt(emiAt[dropIdx - 1])}</b> to <b class="text-white">${ftChartFmt(emiAt[dropIdx])}</b> from <b class="text-white">${labels[dropIdx]}</b>${emiAt[emiAt.length - 1] === 0 ? '' : ''}.` : `EMIs stay at <b class="text-white">${ftChartFmt(emiAt[0])}</b> a month${T.debtFree ? ' until <b class="text-white">' + ftMonthLabel(T.debtFree) + '</b>' : ''}.`);
     }
 
     // User-adjustable monthly total overrides for forecast display only; loan records remain untouched.
