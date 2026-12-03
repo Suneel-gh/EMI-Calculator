@@ -1444,20 +1444,38 @@ body { overscroll-behavior-y: none !important; }
       </section>
       <section id="dailyRecurringScreen" class="daily-screen hidden space-y-4">
         <div class="glass-card rounded-3xl p-4 space-y-3">
-          <div><h2 class="text-base font-black">Recurring Payments</h2><p class="text-xs text-slate-400 mt-1">Set expected dates once. FinTrack only records a transaction when you confirm a due occurrence.</p></div>
-          <form id="ft50RecurringForm" onsubmit="ft50AddRecurring(event)" class="grid grid-cols-2 gap-2">
-            <input id="ft50RecName" required maxlength="80" placeholder="Salary, rent, EMI, bill…" class="col-span-2 rounded-xl bg-slate-900 border border-white/10 p-2.5 text-xs">
-            <select id="ft50RecType" onchange="ft50UpdateRecurringFields()" class="rounded-xl bg-slate-900 border border-white/10 p-2.5 text-xs"><option value="expense">Expense</option><option value="income">Income</option></select>
-            <input id="ft50RecAmount" type="number" min="0.01" step="0.01" required placeholder="Expected amount" class="rounded-xl bg-slate-900 border border-white/10 p-2.5 text-xs">
-            <select id="ft50RecFrequency" class="rounded-xl bg-slate-900 border border-white/10 p-2.5 text-xs"><option>Monthly</option><option>Weekly</option><option>Daily</option><option>Quarterly</option><option>Annual</option></select>
-            <input id="ft50RecDate" type="date" required class="rounded-xl bg-slate-900 border border-white/10 p-2.5 text-xs">
-            <select id="ft50RecCategory" class="rounded-xl bg-slate-900 border border-white/10 p-2.5 text-xs col-span-2"></select>
-            <select id="ft50RecAccount" class="rounded-xl bg-slate-900 border border-white/10 p-2.5 text-xs col-span-2"></select>
-            <label class="col-span-2 text-xs text-slate-400"><input id="ft50RecVariable" type="checkbox" class="mr-1"> Variable amount (forecast uses this estimate)</label>
-            <button class="col-span-2 rounded-xl bg-violet-600 p-3 text-xs font-bold">Save recurring schedule</button>
-          </form>
+          <div><h2 class="text-base font-black"><i class="fa-solid fa-building-columns text-amber-300 mr-1"></i> Loans &amp; EMIs</h2><p class="text-xs text-slate-400 mt-1">Every loan from your Debts tab is listed here, and new loans appear automatically. Tap a button to record this month’s EMI as an expense (today’s date, category EMI).</p></div>
+          <label class="block text-[11px] text-slate-400">Paid from account<select id="ftEmiAccount" onchange="ftEmiAccountChanged()" class="mt-1 w-full rounded-xl bg-slate-900 border border-white/10 p-2.5 text-xs"></select></label>
+          <div id="ftLoanEmiList" class="space-y-2"></div>
         </div>
-        <div class="glass-card rounded-3xl p-4"><div class="flex justify-between items-center mb-2"><h3 class="font-bold">Upcoming and saved schedules</h3><button type="button" onclick="ft50RenderRecurring()" class="text-xs text-indigo-300">Refresh</button></div><div id="ft50RecurringList" class="space-y-2"></div></div>
+        <div class="glass-card rounded-3xl p-4 space-y-3">
+          <div><h2 class="text-base font-black"><i class="fa-solid fa-repeat text-violet-300 mr-1"></i> Recurring bills</h2><p class="text-xs text-slate-400 mt-1">Rent, maintenance, electricity (EB) and other regular payments. Record each one as paid fully, or enter the part you paid.</p></div>
+          <div id="ft50RecurringList" class="space-y-2"></div>
+          <details class="rounded-2xl border border-white/10 bg-white/[0.03] p-3">
+            <summary class="text-xs font-bold text-indigo-300 cursor-pointer">＋ Add a recurring bill or income</summary>
+            <div class="flex flex-wrap gap-1.5 mt-3">
+              <button type="button" onclick="ftRecQuick('Rent')" class="rounded-full bg-white/10 px-2.5 py-1 text-[10px]">🏠 Rent</button>
+              <button type="button" onclick="ftRecQuick('Maintenance')" class="rounded-full bg-white/10 px-2.5 py-1 text-[10px]">🛠️ Maintenance</button>
+              <button type="button" onclick="ftRecQuick('Electricity (EB)')" class="rounded-full bg-white/10 px-2.5 py-1 text-[10px]">💡 Electricity (EB)</button>
+              <button type="button" onclick="ftRecQuick('Water')" class="rounded-full bg-white/10 px-2.5 py-1 text-[10px]">🚰 Water</button>
+              <button type="button" onclick="ftRecQuick('Internet')" class="rounded-full bg-white/10 px-2.5 py-1 text-[10px]">🌐 Internet</button>
+              <button type="button" onclick="ftRecQuick('Gas')" class="rounded-full bg-white/10 px-2.5 py-1 text-[10px]">🔥 Gas</button>
+              <button type="button" onclick="ftRecQuick('Mobile')" class="rounded-full bg-white/10 px-2.5 py-1 text-[10px]">📱 Mobile</button>
+            </div>
+            <form id="ft50RecurringForm" onsubmit="ft50AddRecurring(event)" class="grid grid-cols-2 gap-2 mt-3">
+              <input id="ft50RecName" required maxlength="80" placeholder="Rent, maintenance, EB, salary…" class="col-span-2 rounded-xl bg-slate-900 border border-white/10 p-2.5 text-xs">
+              <select id="ft50RecType" onchange="ft50UpdateRecurringFields()" class="rounded-xl bg-slate-900 border border-white/10 p-2.5 text-xs"><option value="expense">Expense</option><option value="income">Income</option></select>
+              <input id="ft50RecAmount" type="number" min="0.01" step="0.01" required placeholder="Expected amount" class="rounded-xl bg-slate-900 border border-white/10 p-2.5 text-xs">
+              <select id="ft50RecFrequency" class="rounded-xl bg-slate-900 border border-white/10 p-2.5 text-xs"><option>Monthly</option><option>Weekly</option><option>Daily</option><option>Quarterly</option><option>Annual</option></select>
+              <input id="ft50RecDate" type="date" required class="rounded-xl bg-slate-900 border border-white/10 p-2.5 text-xs">
+              <select id="ft50RecCategory" class="rounded-xl bg-slate-900 border border-white/10 p-2.5 text-xs"></select>
+              <input id="ft50RecSub" maxlength="60" placeholder="Subcategory (optional)" class="rounded-xl bg-slate-900 border border-white/10 p-2.5 text-xs">
+              <select id="ft50RecAccount" class="rounded-xl bg-slate-900 border border-white/10 p-2.5 text-xs col-span-2"></select>
+              <label class="col-span-2 text-xs text-slate-400"><input id="ft50RecVariable" type="checkbox" class="mr-1"> Variable amount (forecast uses this estimate)</label>
+              <button class="col-span-2 rounded-xl bg-violet-600 p-3 text-xs font-bold">Save recurring schedule</button>
+            </form>
+          </details>
+        </div>
       </section>
       <section id="dailyReportsScreen" class="daily-screen hidden space-y-4">
         <div class="glass-card rounded-3xl p-4 space-y-3">
@@ -3755,7 +3773,8 @@ body { overscroll-behavior-y: none !important; }
       "Personal Care":["Salon","Cosmetics","Fitness","Clothing"],
       "Savings":["Emergency fund","Investments","Fixed deposit","Recurring deposit","Goal savings"],
       "Family":["Children","Parents","Family support"],
-      "Fees & Charges":["Bank charges","Late fees","Taxes","Service fees"]
+      "Fees & Charges":["Bank charges","Late fees","Taxes","Service fees"],
+      "EMI":["Home Loan","Car Loan","Personal Loan","Education Loan","Credit Card","Other Loan"]
     };
     function getExpenseSubcategoryMap(){try{return JSON.parse(localStorage.getItem('expense_subcategories')||'{}')||{};}catch(_){return {};}}
     function getSubcategoriesFor(category){
@@ -6725,7 +6744,7 @@ function ftEmailReportBuildSnapshot(){
  // Recurring schedules use their own due date and paid-occurrence register.
  let recurring=[];try{const v=JSON.parse(localStorage.getItem('fintrack_recurring_v1')||'[]');if(Array.isArray(v))recurring=v;}catch(_){}
  const recurringReview=recurring.filter(r=>String(r.type||'expense').toLowerCase()!=='income'&&Number(r.amount)>0&&/^\d{4}-\d{2}-\d{2}$/.test(String(r.nextDate||''))).filter(r=>{
-  const due=String(r.nextDate),paid=Array.isArray(r.paidOccurrences)&&r.paidOccurrences.includes(due),occ=String(r.id||'')+'@'+due,recorded=records.some(t=>String(t.recurringOccurrenceId||'')===occ);return !paid&&!recorded&&due<=dayOffset(todayKey,7);
+  const due=String(r.nextDate),paid=Array.isArray(r.paidOccurrences)&&r.paidOccurrences.includes(due),occ=String(r.id||'')+'@'+due,recorded=records.filter(t=>String(t.recurringOccurrenceId||'')===occ).reduce((n,t)=>n+amount(t),0)>=(Number(r.amount)||0)-0.005;return !paid&&!recorded&&due<=dayOffset(todayKey,7);
  }).slice(0,8).map(r=>({name:String(r.name||'Recurring expense'),amount:Number(r.amount)||0,due:String(r.nextDate),status:r.nextDate<todayKey?'Overdue — check':'Due soon — check',category:String(r.category||'')}));
  const topCats=Object.entries(categoryActual).sort((a,b)=>b[1]-a[1]),topCategory=topCats[0]?{name:topCats[0][0],amount:topCats[0][1],share:monthExpense?topCats[0][1]/monthExpense*100:0}:null;
  const largest=[...monthExpenses].sort((a,b)=>amount(b)-amount(a))[0];
@@ -6764,7 +6783,7 @@ function ftEmailReportBuildSnapshot(){
   }))});
  }
  // Debt as of the current month, using the same projection the Debts screen uses (balance and months left roll forward).
- let posItems=latestDebts;try{if(typeof getDebtDatasetForMonth==='function'){const cur=(getDebtDatasetForMonth(monthKey,'ALL').items||[]).filter(d=>(Number(d.balance)||0)>0);if(cur.length)posItems=cur;}}catch(_){}
+ let posItems=latestDebts;try{if(typeof ftDebtLoansNow==='function'){const cur=ftDebtLoansNow();if(cur.length)posItems=cur;}}catch(_){}
  const debtPosition=posItems.map(d=>({
   name:String(d.metric||d.category||'Loan'),category:String(d.category||'Other'),
   balance:Number(d.balance)||0,emi:Number(d.emi)||0,rate:Number(d.rate)||0,
@@ -7265,17 +7284,127 @@ function ft50SavePlannerKey(key,rows){localStorage.setItem(key,JSON.stringify(ro
 function ft50UpdateRecurringFields(){
  const type=document.getElementById('ft50RecType')?.value||'expense',cat=document.getElementById('ft50RecCategory');if(!cat)return;const items=type==='income'?incomeCategories:expenseCategories;const old=cat.value;cat.innerHTML=(items||[]).map(c=>`<option value="${ft50Esc(c)}">${ft50Esc(c)}</option>`).join('');if(old&&[...cat.options].some(o=>o.value===old))cat.value=old;
 }
+
+/* ===== Spend tab: Loans & EMIs + Recurring bills (paid fully / paid partially) ===== */
+const FT_EMI_ACCOUNT_KEY='fintrack_emi_pay_account_v1';
+function ftCurMonthKey(){return ftDateKeyInTimezone().slice(0,7);}
+function ftLoanKey(d){return String(d&&(d.metric||d.category)||'Loan').trim().toLowerCase();}
+// Latest record per loan (up to this month), rolled forward to this month with the Debts screen's amortisation.
+function ftDebtLoansNow(){
+ const mk=ftCurMonthKey(),latest=new Map();
+ (Array.isArray(debtRecords)?debtRecords:[]).forEach(d=>{
+  if(!d||String(d.month||'')>mk)return;const k=ftLoanKey(d),cur=latest.get(k);
+  if(!cur||String(d.month||'')>String(cur.month||'')||(String(d.month||'')===String(cur.month||'')&&Number(d.id)>Number(cur.id)))latest.set(k,d);
+ });
+ return [...latest.values()].map(d=>{
+  if(String(d.month||'')>=mk)return d;
+  let bal=Number(d.balance)||0,left=Number(d.monthsLeft)||0;const r=(Number(d.rate)||0)/1200,p1=String(d.month||mk).split('-').map(Number),p2=mk.split('-').map(Number),el=(p2[0]-p1[0])*12+(p2[1]-p1[1]);
+  for(let s=0;s<el&&bal>0;s++){const i=bal*r,pr=Math.min(bal,Math.max(0,(Number(d.emi)||0)-i));bal=Math.max(0,bal-pr);left=Math.max(0,left-1);}
+  return {...d,month:mk,balance:Math.round(bal),monthsLeft:left,isAutoProjected:true};
+ }).filter(d=>(Number(d.balance)||0)>0).sort((a,b)=>(Number(b.balance)||0)-(Number(a.balance)||0));
+}
+function ftEmiPaid(key,mk){return (expenseRecords||[]).filter(r=>r&&r.emiLoanKey===key&&r.emiMonth===mk&&String(r.type||'').toLowerCase()==='expense').reduce((s,r)=>s+(Number(r.amount)||0),0);}
+function ftAccountNames(){return (accountsList||[]).map(a=>typeof a==='string'?a:(a&&a.name)).filter(Boolean);}
+function ftEmiAccountChanged(){try{localStorage.setItem(FT_EMI_ACCOUNT_KEY,document.getElementById('ftEmiAccount').value);}catch(_){}}
+function ftTogglePart(id){const el=document.getElementById(id);if(!el)return;el.classList.toggle('hidden');const inp=el.querySelector('input');if(inp&&!el.classList.contains('hidden'))inp.focus();}
+function ftEnsureEmiCategory(){
+ try{if(Array.isArray(expenseCategories)&&!expenseCategories.includes('EMI')){expenseCategories.push('EMI');localStorage.setItem('expense_categories',JSON.stringify(expenseCategories));}}catch(_){}
+}
+function ftAfterPaymentRecorded(){
+ saveExpenseStorage();
+ try{if(typeof renderExpenseHistoryTable==='function')renderExpenseHistoryTable();}catch(_){}
+ try{if(typeof renderDailySummary==='function')renderDailySummary();}catch(_){}
+ try{if(typeof renderHubOverview==='function')renderHubOverview();}catch(_){}
+ ft50RenderRecurring();
+}
+function ftRecordEmi(i,mode){
+ const loan=(window.__ftLoanRows||[])[i];if(!loan)return;
+ const key=ftLoanKey(loan),mk=ftCurMonthKey(),emi=Number(loan.emi)||0,paid=ftEmiPaid(key,mk),remaining=Math.max(0,emi-paid);
+ if(emi<=0){notify('This loan has no EMI amount. Add it in the Debts tab first.');return;}
+ let amount;
+ if(mode==='full'){amount=remaining;if(!(amount>0)){notify('This month’s EMI is already paid fully.');return;}}
+ else{const el=document.getElementById('ftEmiPart_'+i);amount=Number(el&&el.value);if(!(amount>0)){notify('Enter the amount you paid.');return;}}
+ const account=document.getElementById('ftEmiAccount')?.value||'';
+ if(!account){notify('Choose the account this EMI was paid from.');return;}
+ ftEnsureEmiCategory();
+ expenseRecords.push({id:'ftemi_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,6),type:'Expense',date:ftDateKeyInTimezone(),amount:Math.round(amount*100)/100,category:'EMI',subcategory:String(loan.category||'Loan'),account,toAccount:'',note:String(loan.metric||loan.category||'Loan'),emiLoanKey:key,emiMonth:mk,emiPayment:(paid+amount>=emi-0.005)?'full':'partial'});
+ ftAfterPaymentRecorded();
+ notify(paid+amount>=emi-0.005?`${loan.metric||'Loan'} EMI marked as paid: ${formatINR(amount)}`:`Recorded ${formatINR(amount)} towards ${loan.metric||'Loan'} EMI (${formatINR(Math.max(0,emi-paid-amount))} pending)`);
+}
+function ftUndoEmi(i){
+ const loan=(window.__ftLoanRows||[])[i];if(!loan)return;const key=ftLoanKey(loan),mk=ftCurMonthKey();
+ const idx=(()=>{for(let n=expenseRecords.length-1;n>=0;n--){const r=expenseRecords[n];if(r&&r.emiLoanKey===key&&r.emiMonth===mk)return n;}return -1;})();
+ if(idx<0)return;const r=expenseRecords[idx];
+ if(!confirm(`Remove the ${formatINR(Number(r.amount)||0)} EMI payment recorded on ${r.date} for ${loan.metric||'this loan'}?`))return;
+ expenseRecords.splice(idx,1);ftAfterPaymentRecorded();notify('EMI payment removed.');
+}
+function ftRecOccurrence(r){return String(r.id||'')+'@'+String(r.nextDate||'');}
+function ftRecPaid(r){const occ=ftRecOccurrence(r);return (expenseRecords||[]).filter(x=>x&&String(x.recurringOccurrenceId||'')===occ).reduce((s,x)=>s+(Number(x.amount)||0),0);}
+function ftRecordRecurring(i,mode){
+ const rows=ft42Load(FT42_KEY.recurring),r=rows[i];if(!r)return;
+ const due=String(r.nextDate||'');if(!due){notify('Add a valid due date first.');return;}
+ const income=String(r.type||'expense').toLowerCase()==='income',total=Number(r.amount)||0,occ=ftRecOccurrence(r),paid=ftRecPaid(r),remaining=Math.max(0,total-paid);
+ let amount;
+ if(mode==='full'){amount=remaining;if(!(amount>0)){notify('This payment is already recorded in full.');return;}}
+ else{const el=document.getElementById('ftRecPart_'+i);amount=Number(el&&el.value);if(!(amount>0)){notify('Enter the amount you paid.');return;}}
+ const accounts=ftAccountNames(),account=r.account||document.getElementById('ftEmiAccount')?.value||accounts[0]||'';
+ if(!account){notify('Add an account first.');return;}
+ const type=income?'Income':'Expense',n=(expenseRecords||[]).filter(x=>String(x.recurringOccurrenceId||'')===occ).length+1;
+ expenseRecords.push({id:'ftrec_'+occ.replace(/[^a-zA-Z0-9_-]/g,'_')+'_'+n,type,date:ftDateKeyInTimezone(),amount:Math.round(amount*100)/100,category:r.category||(income?'Other Income':'Other'),subcategory:income?'':String(r.subcategory||''),account,toAccount:'',note:String(r.name||'Recurring'),recurringOccurrenceId:occ});
+ const complete=paid+amount>=total-0.005;
+ if(complete){r.paidOccurrences=Array.isArray(r.paidOccurrences)?r.paidOccurrences:[];if(!r.paidOccurrences.includes(due))r.paidOccurrences.push(due);r.lastRecordedDate=due;r.nextDate=ft50NextDue(r)||due;ft50SavePlannerKey(FT42_KEY.recurring,rows);}
+ ftAfterPaymentRecorded();
+ notify(complete?`${r.name} ${income?'received':'paid'}: ${formatINR(amount)}`:`Recorded ${formatINR(amount)} of ${formatINR(total)} for ${r.name} (${formatINR(Math.max(0,total-paid-amount))} pending)`);
+}
+function ftRecQuick(name){
+ const U=['Utilities & Bills','Bills & Utilities'];
+ const presets={'Rent':{cats:['Rent','Home & Rent','Housing'],create:'Rent',sub:'Rent'},'Maintenance':{cats:U,sub:'Maintenance'},'Electricity (EB)':{cats:U,sub:'Electricity'},'Water':{cats:U,sub:'Water'},'Internet':{cats:U,sub:'Internet'},'Gas':{cats:U,sub:'Gas'},'Mobile':{cats:U,sub:'Mobile'}};
+ const pr=presets[name]||{cats:[],sub:''};
+ const n=document.getElementById('ft50RecName');if(n)n.value=name;
+ const t=document.getElementById('ft50RecType');if(t)t.value='expense';
+ let target=(pr.cats||[]).find(c=>(expenseCategories||[]).includes(c));
+ if(!target&&pr.create){try{expenseCategories.push(pr.create);localStorage.setItem('expense_categories',JSON.stringify(expenseCategories));target=pr.create;}catch(_){}}
+ ft50UpdateRecurringFields();
+ const cat=document.getElementById('ft50RecCategory');if(cat&&target&&[...cat.options].some(o=>o.value===target))cat.value=target;
+ const sub=document.getElementById('ft50RecSub');if(sub)sub.value=pr.sub||'';
+ const amt=document.getElementById('ft50RecAmount');if(amt)amt.focus();
+}
+function ftPaymentCard(opts){
+ const {inputId,title,chip,line,total,paid,fullLabel,partLabel,fullFn,partFn,undoFn,partId,disabled,note}=opts;
+ const done=total>0&&paid>=total-0.005,partial=paid>0&&!done,pending=Math.max(0,total-paid);
+ const status=disabled?`<span class="text-slate-400">${ft50Esc(note||'')}</span>`:done?`<span class="text-emerald-300">✓ Paid fully${paid>total+0.005?' ('+formatINR(paid)+')':''}</span>`:partial?`<span class="text-amber-300">Partly paid ${formatINR(paid)} · ${formatINR(pending)} pending</span>`:`<span class="text-rose-300">Pending ${formatINR(total)}</span>`;
+ return `<div class="rounded-xl border ${done?'border-emerald-400/25':'border-white/10'} bg-white/5 p-3"><div class="flex justify-between gap-3"><div class="min-w-0"><div class="flex flex-wrap items-center gap-1.5"><strong class="text-sm">${ft50Esc(title)}</strong>${chip?`<span class="rounded-full bg-sky-500/15 text-sky-300 text-[9px] font-bold px-2 py-0.5">${ft50Esc(chip)}</span>`:''}</div><p class="text-[11px] text-slate-400 mt-1">${line}</p><p class="text-xs mt-1 font-semibold">${status}</p></div><div class="text-right shrink-0"><div class="text-base font-black ${opts.income?'text-emerald-300':'text-amber-200'}">${formatINR(total)}</div></div></div>
+ <div class="grid grid-cols-2 gap-2 mt-3"><button type="button" onclick="${fullFn}" ${done||disabled?'disabled':''} class="rounded-lg px-2 py-2 text-[11px] font-bold ${done||disabled?'bg-white/5 text-slate-500':'bg-emerald-600 text-white'}">${fullLabel}</button><button type="button" onclick="ftTogglePart('${partId}')" ${done||disabled?'disabled':''} class="rounded-lg px-2 py-2 text-[11px] font-bold ${done||disabled?'bg-white/5 text-slate-500':'bg-amber-500/20 text-amber-200 border border-amber-400/30'}">${partLabel}</button></div>
+ <div id="${partId}" class="hidden mt-2 flex gap-2"><input id="${inputId}" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="Amount paid (max ${formatINR(pending||total)})" class="flex-1 rounded-lg bg-slate-900 border border-white/10 p-2 text-xs"><button type="button" onclick="${partFn}" class="rounded-lg bg-violet-600 px-3 text-[11px] font-bold">Record</button></div>
+ ${paid>0&&undoFn?`<button type="button" onclick="${undoFn}" class="mt-2 text-[10px] text-slate-400 underline">Undo last payment</button>`:''}</div>`;
+}
 function ft50RenderRecurring(){
  const form=document.getElementById('ft50RecurringForm');if(!form)return;
  const date=document.getElementById('ft50RecDate');if(date&&!date.value)date.value=ft50DateNow();
- const acc=document.getElementById('ft50RecAccount');if(acc){const old=acc.value;acc.innerHTML='<option value="">Select account (optional)</option>'+(accountsList||[]).map(a=>{const n=typeof a==='string'?a:a.name;return `<option value="${ft50Esc(n)}">${ft50Esc(n)}</option>`}).join('');if(old)acc.value=old;}
- ft50UpdateRecurringFields();const list=document.getElementById('ft50RecurringList');if(!list)return;const rows=ft42Load(FT42_KEY.recurring).map((r,i)=>({...r,_i:i})).sort((a,b)=>String(a.nextDate||'').localeCompare(String(b.nextDate||'')));
- list.innerHTML=rows.map(r=>{const due=String(r.nextDate||''),paid=(r.paidOccurrences||[]).includes(due),income=String(r.type).toLowerCase()==='income';return `<div class="rounded-xl border border-white/10 bg-white/5 p-3"><div class="flex justify-between gap-2"><div class="min-w-0"><strong class="text-sm">${ft50Esc(r.name)}</strong><p class="text-[11px] text-slate-400 mt-1">${ft50Esc(r.frequency||'Monthly')} · due ${ft50Esc(due||'date not set')} · ${ft50Esc(r.category||'Uncategorised')}${r.account?' · '+ft50Esc(r.account):''}</p><p class="text-xs mt-1 ${income?'text-emerald-300':'text-amber-200'}">${income?'+':'−'}${formatINR(Number(r.amount)||0)}${r.variable?' · estimate':''}</p></div><div class="flex flex-col gap-2 shrink-0"><button type="button" onclick="ft50ConfirmOccurrence(${r._i})" class="rounded-lg px-2.5 py-1.5 text-[10px] font-bold ${paid?'bg-emerald-500/15 text-emerald-200':'bg-violet-600 text-white'}" ${paid?'disabled':''}>${paid?'Recorded':'Confirm & record'}</button><button type="button" onclick="ft50DeleteRecurring(${r._i})" class="rounded-lg px-2.5 py-1.5 text-[10px] text-rose-300 border border-rose-400/20">Delete schedule</button></div></div></div>`}).join('')||'<p class="text-xs text-slate-400">No recurring schedules yet. Add salary, rent, EMIs or bills above.</p>';
+ const names=ftAccountNames();
+ const acc=document.getElementById('ft50RecAccount');if(acc){const old=acc.value;acc.innerHTML='<option value="">Select account (optional)</option>'+names.map(n=>`<option value="${ft50Esc(n)}">${ft50Esc(n)}</option>`).join('');if(old)acc.value=old;}
+ ft50UpdateRecurringFields();
+ // Loans & EMIs (live from the Debts tab)
+ const payAcc=document.getElementById('ftEmiAccount');
+ if(payAcc){let saved='';try{saved=localStorage.getItem(FT_EMI_ACCOUNT_KEY)||'';}catch(_){}const cur=payAcc.value||saved;payAcc.innerHTML=names.length?names.map(n=>`<option value="${ft50Esc(n)}">${ft50Esc(n)}</option>`).join(''):'<option value="">Add an account first</option>';if(cur&&names.includes(cur))payAcc.value=cur;}
+ const mk=ftCurMonthKey(),loans=ftDebtLoansNow();window.__ftLoanRows=loans;
+ const ll=document.getElementById('ftLoanEmiList');
+ if(ll)ll.innerHTML=loans.map((d,i)=>{
+  const key=ftLoanKey(d),emi=Number(d.emi)||0,paid=ftEmiPaid(key,mk),left=Number(d.monthsLeft)||0;
+  return ftPaymentCard({inputId:'ftEmiPart_'+i,title:d.metric||d.category||'Loan',chip:d.category||'',total:emi,paid,line:`Balance ${formatINR(Number(d.balance)||0)}${left?' · '+left+' months left':''}${Number(d.rate)?' · '+d.rate+'%':''}`,fullLabel:'EMI paid fully',partLabel:'EMI paid partially',fullFn:`ftRecordEmi(${i},'full')`,partFn:`ftRecordEmi(${i},'part')`,undoFn:`ftUndoEmi(${i})`,partId:'ftEmiPart_'+i+'_box',disabled:emi<=0,note:'No EMI amount set. Edit this loan in the Debts tab.'});
+ }).join('')||'<p class="text-xs text-slate-400">No active loans yet. Add loans in the Debts tab and they will appear here automatically.</p>';
+ // Recurring bills
+ const list=document.getElementById('ft50RecurringList');if(!list)return;
+ const rows=ft42Load(FT42_KEY.recurring).map((r,i)=>({...r,_i:i})).sort((a,b)=>String(a.nextDate||'').localeCompare(String(b.nextDate||'')));
+ list.innerHTML=rows.map(r=>{
+  const income=String(r.type||'expense').toLowerCase()==='income',total=Number(r.amount)||0,paid=ftRecPaid(r),due=String(r.nextDate||'');
+  return ftPaymentCard({inputId:'ftRecPart_'+r._i,title:r.name,chip:r.subcategory||r.category||'',income,total,paid,line:`${ft50Esc(r.frequency||'Monthly')} · due ${ft50Esc(due||'date not set')}${r.variable?' · estimate':''}${r.account?' · '+ft50Esc(r.account):''}`,fullLabel:income?'Received fully':'Paid fully',partLabel:income?'Received partially':'Paid partially',fullFn:`ftRecordRecurring(${r._i},'full')`,partFn:`ftRecordRecurring(${r._i},'part')`,undoFn:'',partId:'ftRecPart_'+r._i+'_box'})+`<div class="-mt-1 mb-1 text-right"><button type="button" onclick="ft50DeleteRecurring(${r._i})" class="text-[10px] text-rose-300/80 underline">Delete schedule</button></div>`;
+ }).join('')||'<p class="text-xs text-slate-400">No recurring bills yet. Add rent, maintenance, electricity (EB) or any regular payment below.</p>';
 }
-function ft50AddRecurring(e){e.preventDefault();const rows=ft42Load(FT42_KEY.recurring),name=document.getElementById('ft50RecName').value.trim(),amount=Number(document.getElementById('ft50RecAmount').value),date=document.getElementById('ft50RecDate').value;if(!name||!Number.isFinite(amount)||amount<=0||!/^\d{4}-\d{2}-\d{2}$/.test(date)){notify('Enter a name, positive amount and valid due date.');return;}rows.push({id:'rec_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,8),name,type:document.getElementById('ft50RecType').value,amount,frequency:document.getElementById('ft50RecFrequency').value,nextDate:date,category:document.getElementById('ft50RecCategory').value||'',account:document.getElementById('ft50RecAccount').value||'',variable:document.getElementById('ft50RecVariable').checked,paidOccurrences:[],createdAt:new Date().toISOString()});ft50SavePlannerKey(FT42_KEY.recurring,rows);document.getElementById('ft50RecurringForm').reset();document.getElementById('ft50RecDate').value=ft50DateNow();ft50RenderRecurring();notify('Recurring schedule saved. No transaction was created.');}
+function ft50AddRecurring(e){e.preventDefault();const rows=ft42Load(FT42_KEY.recurring),name=document.getElementById('ft50RecName').value.trim(),amount=Number(document.getElementById('ft50RecAmount').value),date=document.getElementById('ft50RecDate').value;if(!name||!Number.isFinite(amount)||amount<=0||!/^\d{4}-\d{2}-\d{2}$/.test(date)){notify('Enter a name, positive amount and valid due date.');return;}rows.push({id:'rec_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,8),name,type:document.getElementById('ft50RecType').value,amount,frequency:document.getElementById('ft50RecFrequency').value,nextDate:date,category:document.getElementById('ft50RecCategory').value||'',subcategory:(document.getElementById('ft50RecSub')?.value||'').trim(),account:document.getElementById('ft50RecAccount').value||'',variable:document.getElementById('ft50RecVariable').checked,paidOccurrences:[],createdAt:new Date().toISOString()});ft50SavePlannerKey(FT42_KEY.recurring,rows);document.getElementById('ft50RecurringForm').reset();document.getElementById('ft50RecDate').value=ft50DateNow();ft50RenderRecurring();notify('Recurring schedule saved. No transaction was created until you record a payment.');}
 function ft50DeleteRecurring(i){if(!confirm('Delete this recurring schedule? Past transactions will remain.'))return;const rows=ft42Load(FT42_KEY.recurring);rows.splice(i,1);ft50SavePlannerKey(FT42_KEY.recurring,rows);ft50RenderRecurring();}
 function ft50NextDue(r){const d=new Date(String(r.nextDate||'')+'T12:00:00');if(Number.isNaN(d.getTime()))return null;const f=String(r.frequency||'Monthly').toLowerCase();if(f==='daily')d.setDate(d.getDate()+1);else if(f==='weekly')d.setDate(d.getDate()+7);else if(f==='quarterly')d.setMonth(d.getMonth()+3);else if(f==='annual')d.setFullYear(d.getFullYear()+1);else d.setMonth(d.getMonth()+1);return ftDateKeyInTimezone(d)}
-function ft50ConfirmOccurrence(i){const rows=ft42Load(FT42_KEY.recurring),r=rows[i];if(!r)return;const due=String(r.nextDate||'');if(!due){notify('Add a valid due date first.');return;}r.paidOccurrences=Array.isArray(r.paidOccurrences)?r.paidOccurrences:[];const occurrenceId=String(r.id||('rec_'+i))+'@'+due;if(r.paidOccurrences.includes(due)||expenseRecords.some(x=>String(x.recurringOccurrenceId||'')===occurrenceId)){notify('This occurrence has already been recorded.');return;}if(!confirm(`Confirm this ${String(r.type).toLowerCase()==='income'?'income':'expense'}?\n${r.name}\n${due}\n${formatINR(Number(r.amount)||0)}\n\nThis will create one actual transaction.`))return;const type=String(r.type).toLowerCase()==='income'?'Income':'Expense';const record={id:'ftrec_'+occurrenceId.replace(/[^a-zA-Z0-9_-]/g,'_'),type,date:due,amount:Number(r.amount)||0,category:r.category|| (type==='Income'?'Other Income':'Other'),account:r.account||((accountsList[0]&&(typeof accountsList[0]==='string'?accountsList[0]:accountsList[0].name))||''),note:`Recurring: ${r.name}`,recurringOccurrenceId:occurrenceId};expenseRecords.push(record);r.paidOccurrences.push(due);r.lastRecordedDate=due;r.nextDate=ft50NextDue(r)||due;ft50SavePlannerKey(FT42_KEY.recurring,rows);saveExpenseStorage();renderExpenseHistoryTable();renderDailySummary();renderHubOverview();ft50RenderRecurring();notify('Confirmed payment recorded once.');}
+function ft50ConfirmOccurrence(i){ftRecordRecurring(i,'full');}
 function ft50ReportRows(){const period=document.getElementById('ft50ReportPeriod')?.value||'month',now=new Date(),month=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0'),qStart=now.getFullYear()+'-'+String(Math.floor(now.getMonth()/3)*3+1).padStart(2,'0'),year=String(now.getFullYear());return (expenseRecords||[]).filter(r=>{const d=String(r.date||r.transactionDate||'').slice(0,10);if(!d)return period==='all';if(period==='month')return d.slice(0,7)===month;if(period==='quarter')return d.slice(0,7)>=qStart&&d.slice(0,7)<=month;if(period==='year')return d.slice(0,4)===year;return true;});}
 function ft50RenderReports(){const dateInput=document.getElementById('ft50ReceiptDate');if(dateInput&&!dateInput.value)dateInput.value=ft50DateNow();const out=document.getElementById('ft50ReportSummary');if(!out)return;const rows=ft50ReportRows(),type=r=>String(r.type||'').toLowerCase(),income=rows.filter(r=>['income','inflow'].includes(type(r))).reduce((s,r)=>s+(Number(r.amount)||0),0),expense=rows.filter(r=>['expense','spent','outflow'].includes(type(r))).reduce((s,r)=>s+(Number(r.amount)||0),0),transfers=rows.filter(r=>type(r)==='transfer').reduce((s,r)=>s+(Number(r.amount)||0),0),cats={};rows.filter(r=>['expense','spent','outflow'].includes(type(r))).forEach(r=>{const c=String(r.category||'Uncategorised');cats[c]=(cats[c]||0)+(Number(r.amount)||0)});out.innerHTML=`<div class="grid grid-cols-2 gap-2"><div class="rounded-xl bg-emerald-500/10 p-3"><span class="text-[10px] text-slate-400">Income</span><strong class="block text-base text-emerald-300">${formatINR(income)}</strong></div><div class="rounded-xl bg-rose-500/10 p-3"><span class="text-[10px] text-slate-400">Expenses</span><strong class="block text-base text-rose-300">${formatINR(expense)}</strong></div><div class="rounded-xl bg-white/5 p-3"><span class="text-[10px] text-slate-400">Net cash flow</span><strong class="block text-base ${income-expense>=0?'text-emerald-300':'text-rose-300'}">${formatINR(income-expense)}</strong></div><div class="rounded-xl bg-white/5 p-3"><span class="text-[10px] text-slate-400">Transfers (excluded)</span><strong class="block text-base">${formatINR(transfers)}</strong></div></div><div class="rounded-xl border border-white/10 p-3"><h4 class="text-xs font-bold mb-2">Expenses by category</h4>${Object.entries(cats).sort((a,b)=>b[1]-a[1]).map(([c,v])=>`<div class="flex justify-between gap-3 py-2 border-b border-white/5 text-xs"><span>${ft50Esc(c)}</span><strong>${formatINR(v)}</strong></div>`).join('')||'<p class="text-xs text-slate-500">No expenses in this period.</p>'}<p class="text-[10px] text-slate-500 mt-2">${rows.length} transactions included. Transfers are reported separately and excluded from income/expense totals.</p></div>`;const recs=ft42Load(FT42_KEY.receipts);const list=document.getElementById('ft50ReceiptList');if(list)list.innerHTML=recs.map((r,i)=>`<div class="flex justify-between gap-2 rounded-lg bg-white/5 p-2 text-xs"><div><strong>${ft50Esc(r.title)}</strong><p class="text-slate-400">${ft50Esc(r.date)} · ${ft50Esc(r.category||'No category')} · ${r.amount?formatINR(r.amount):'amount not set'}</p>${r.note?`<p class="text-[10px] text-slate-500">${ft50Esc(r.note)}</p>`:''}</div><button type="button" onclick="ft50DeleteReceiptRef(${i})" class="text-rose-300">Delete</button></div>`).join('')||'<p class="text-xs text-slate-500">No receipt references saved.</p>';const cat=document.getElementById('ft50ReceiptCategory');if(cat){const old=cat.value;cat.innerHTML='<option value="">Choose category</option>'+[...new Set([...(expenseCategories||[]),...(incomeCategories||[])])].map(c=>`<option>${ft50Esc(c)}</option>`).join('');if(old)cat.value=old;}}
 function ft50ExportReportCSV(){const rows=ft50ReportRows(),keys=['id','date','type','category','account','toAccount','amount','note','description','recurringOccurrenceId'],esc=v=>'"'+String(v??'').replace(/"/g,'""')+'"',csv=[keys.join(','),...rows.map(r=>keys.map(k=>esc(r[k])).join(','))].join('\r\n');const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='FinTrack-report-'+(document.getElementById('ft50ReportPeriod')?.value||'month')+'-'+ft50DateNow()+'.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
