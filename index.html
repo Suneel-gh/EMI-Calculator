@@ -313,7 +313,7 @@ main{padding-bottom:calc(150px + env(safe-area-inset-bottom))!important;overscro
 #hubViewContainer,#dailyModuleContainer,#plannerModuleContainer,#debtModuleContainer,#ftInsightsPage,.daily-screen,.planner-screen,.debt-screen{padding-bottom:calc(110px + env(safe-area-inset-bottom))!important;scroll-margin-bottom:calc(120px + env(safe-area-inset-bottom));}
 #ftPersistentNav,#bottomNavBar{bottom:calc(8px + env(safe-area-inset-bottom))!important;}
 /* Remove duplicate Budget Planning/Add Budget header; shortcuts and month/category controls remain. */
-#ftBudgetQuickOverview>div:first-child{display:none!important;}
+
 #ftBudgetQuickOverview>div.grid{display:none!important;} /* Avoid duplicate Overview shortcut row; primary top tabs remain available. */
 /* Goal form: make each amount's purpose explicit */
 #ft50GoalTarget::placeholder{color:#cbd5e1}
@@ -1510,7 +1510,7 @@ body { overscroll-behavior-y: none !important; }
               <div class="rounded-2xl border border-white/5 bg-slate-950/70 p-3 min-w-0"><span class="text-[9px] sm:text-[10px] uppercase tracking-wide text-emerald-300 block">Paid till now</span><strong id="ftOverviewPaidTotal" class="block text-xs sm:text-sm font-black text-emerald-200 mt-1 break-words">₹0</strong></div>
             </div>
           </div>
-          <div class="flex items-center justify-between gap-2 px-1 pt-1"><h3 class="text-xs font-extrabold tracking-wide text-slate-200">Category overview</h3><button type="button" onclick="openNewBudgetEditor()" class="shrink-0 rounded-xl px-3 py-2 text-[11px] font-bold bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white"><i class="fa-solid fa-plus mr-1"></i> Add budget</button></div>
+          <div class="flex items-center justify-between gap-2 px-1 pt-1"><h3 class="text-xs font-extrabold tracking-wide text-slate-200">Category overview</h3></div>
         </section>
         <div class="flex items-center justify-between px-1">
           <div>
@@ -7498,34 +7498,36 @@ function ftRecQuick(name){
 // Paid fully / paid partially buttons (shared by the Spend tab, the Plus-menu sheet and the Loans tab)
 function ftPayControls(o){
  const {inputId,partId,fullLabel,partLabel,fullFn,partFn,undoFn,done,disabled,paid,pending,total}=o;
- return `<div class="grid grid-cols-2 gap-2 mt-3"><button type="button" onclick="${fullFn}" ${done||disabled?'disabled':''} class="rounded-lg px-2 py-2 text-[11px] font-bold ${done||disabled?'bg-white/5 text-slate-500':'bg-emerald-600 text-white'}">${fullLabel}</button><button type="button" onclick="ftTogglePart('${partId}')" ${done||disabled?'disabled':''} class="rounded-lg px-2 py-2 text-[11px] font-bold ${done||disabled?'bg-white/5 text-slate-500':'bg-amber-500/20 text-amber-200 border border-amber-400/30'}">${partLabel}</button></div>
- <div id="${partId}" class="hidden mt-2 flex gap-2"><input id="${inputId}" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="Amount paid (max ${formatINR(pending||total)})" class="flex-1 rounded-lg bg-slate-900 border border-white/10 p-2 text-xs"><button type="button" onclick="${partFn}" class="rounded-lg bg-violet-600 px-3 text-[11px] font-bold">Record</button></div>
- ${paid>0&&undoFn?`<button type="button" onclick="${undoFn}" class="mt-2 text-[10px] text-slate-400 underline">Undo last payment</button>`:''}`;
+ const off=done||disabled;
+ return `<div class="grid grid-cols-2 gap-1 mt-2"><button type="button" onclick="${fullFn}" ${off?'disabled':''} class="rounded-md px-1 py-1.5 text-[10px] leading-tight font-bold ${off?'bg-white/5 text-slate-500':'bg-emerald-600 text-white'}">${fullLabel}</button><button type="button" onclick="ftTogglePart('${partId}')" ${off?'disabled':''} class="rounded-md px-1 py-1.5 text-[10px] leading-tight font-bold ${off?'bg-white/5 text-slate-500':'bg-amber-500/20 text-amber-200 border border-amber-400/30'}">${partLabel}</button></div>
+ <div id="${partId}" class="hidden mt-1.5 flex gap-1"><input id="${inputId}" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="Max ${formatINR(pending||total)}" class="min-w-0 flex-1 rounded-md bg-slate-900 border border-white/10 p-1.5 text-[11px]"><button type="button" onclick="${partFn}" class="rounded-md bg-violet-600 px-2 text-[10px] font-bold">Save</button></div>
+ ${paid>0&&undoFn?`<button type="button" onclick="${undoFn}" class="mt-1 text-[9px] text-slate-400 underline">Undo last</button>`:''}`;
 }
 function ftPaymentCard(o){
  const {title,chip,line,total,paid,disabled,note}=o;
  const done=total>0&&paid>=total-0.005,partial=paid>0&&!done,pending=Math.max(0,total-paid);
- const status=disabled?`<span class="text-slate-400">${ft50Esc(note||'')}</span>`:done?`<span class="text-emerald-300">✓ Paid fully${paid>total+0.005?' ('+formatINR(paid)+')':''}</span>`:partial?`<span class="text-amber-300">Partly paid ${formatINR(paid)} · ${formatINR(pending)} pending</span>`:`<span class="text-rose-300">Pending ${formatINR(total)}</span>`;
- return `<div class="rounded-xl border ${done?'border-emerald-400/25':'border-white/10'} bg-white/5 p-3"><div class="flex justify-between gap-3"><div class="min-w-0"><div class="flex flex-wrap items-center gap-1.5"><strong class="text-sm">${ft50Esc(title)}</strong>${chip?`<span class="rounded-full bg-sky-500/15 text-sky-300 text-[9px] font-bold px-2 py-0.5">${ft50Esc(chip)}</span>`:''}</div><p class="text-[11px] text-slate-400 mt-1">${line}</p><p class="text-xs mt-1 font-semibold">${status}</p></div><div class="text-right shrink-0"><div class="text-base font-black ${o.income?'text-emerald-300':'text-amber-200'}">${formatINR(total)}</div></div></div>${ftPayControls(Object.assign({},o,{done,pending}))}</div>`;
+ const status=disabled?`<span class="text-slate-400">${ft50Esc(note||'')}</span>`:done?`<span class="text-emerald-300">✓ Paid${paid>total+0.005?' ('+formatINR(paid)+')':''}</span>`:partial?`<span class="text-amber-300">${formatINR(pending)} pending</span>`:`<span class="text-rose-300">Pending</span>`;
+ return `<div class="rounded-xl border ${done?'border-emerald-400/25':'border-white/10'} bg-white/5 p-2.5 min-w-0 flex flex-col"><div class="flex items-start justify-between gap-1"><strong class="text-xs leading-tight break-words min-w-0">${ft50Esc(title)}</strong><span class="text-[11px] font-black shrink-0 ${o.income?'text-emerald-300':'text-amber-200'}">${formatINR(total)}</span></div>${chip?`<span class="self-start mt-1 rounded-full bg-sky-500/15 text-sky-300 text-[8px] font-bold px-1.5 py-0.5">${ft50Esc(chip)}</span>`:''}<p class="text-[10px] text-slate-400 mt-1 leading-snug">${line}</p><p class="text-[10px] mt-0.5 font-semibold">${status}</p>${ftPayControls(Object.assign({},o,{done,pending}))}</div>`;
 }
 // Renders loans + recurring bills into two containers. ctx keeps element ids unique per screen ('p' = Spend tab, 's' = Plus-menu sheet).
 function ftRenderPayLists(ctx,loanEl,billEl){
- const states=ftLoanStates().filter(s=>s.active);window.__ftLoanCtx[ctx]=states;
+ const states=ftLoanStates().filter(s=>s.active&&s.balance>=1);window.__ftLoanCtx[ctx]=states;
+ if(loanEl)loanEl.className='grid grid-cols-2 gap-2';if(billEl)billEl.className='grid grid-cols-2 gap-2';
  if(loanEl)loanEl.innerHTML=states.map((s,i)=>{
   const done=s.paidFull;
   return ftPaymentCard({title:s.name,chip:s.category,total:s.emiDue||s.emi,paid:s.paid,
-   line:`Balance ${formatINR(s.balance)} · ${s.monthsLeft===null?'check EMI/rate':(s.monthsLeft===0?'last EMI':s.monthsLeft+' EMI'+(s.monthsLeft>1?'s':'')+' left'+(s.lastEmiLabel?' (till '+s.lastEmiLabel+')':''))}${s.rate?' · '+s.rate+'%':''}${s.autoPaid?' · auto-debit':''}`,
-   fullLabel:'EMI paid fully',partLabel:'EMI paid partially',fullFn:`ftRecordEmi('${ctx}',${i},'full')`,partFn:`ftRecordEmi('${ctx}',${i},'part')`,undoFn:`ftUndoEmi('${ctx}',${i})`,
+   line:`Bal ${formatINR(s.balance)} · ${s.monthsLeft===null?'check EMI/rate':s.monthsLeft+' mo left'}${s.autoPaid?' · auto':''}`,
+   fullLabel:'Paid fully',partLabel:'Paid partly',fullFn:`ftRecordEmi('${ctx}',${i},'full')`,partFn:`ftRecordEmi('${ctx}',${i},'part')`,undoFn:`ftUndoEmi('${ctx}',${i})`,
    inputId:`ftEmiPart_${ctx}_${i}`,partId:`ftEmiPartBox_${ctx}_${i}`,disabled:!(s.emi>0),note:'No EMI amount set. Edit this loan in the Loans tab.'});
- }).join('')||'<p class="text-xs text-slate-400">No active loans. Add loans in the Loans tab and they will appear here automatically.</p>';
+ }).join('')||'<p class="col-span-2 text-xs text-slate-400">No active loans. Add loans in the Loans tab and they will appear here automatically.</p>';
  if(billEl){
   const rows=ft42Load(FT42_KEY.recurring).map((r,i)=>({...r,_i:i})).sort((a,b)=>String(a.nextDate||'').localeCompare(String(b.nextDate||'')));
   billEl.innerHTML=rows.map(r=>{
    const income=String(r.type||'expense').toLowerCase()==='income',total=Number(r.amount)||0,paid=ftRecPaid(r),due=String(r.nextDate||'');
-   return ftPaymentCard({title:r.name,chip:r.subcategory||r.category||'',income,total,paid,line:`${ft50Esc(r.frequency||'Monthly')} · due ${ft50Esc(due||'date not set')}${r.variable?' · estimate':''}${r.account?' · '+ft50Esc(r.account):''}`,
-    fullLabel:income?'Received fully':'Paid fully',partLabel:income?'Received partially':'Paid partially',fullFn:`ftRecordRecurring('${ctx}',${r._i},'full')`,partFn:`ftRecordRecurring('${ctx}',${r._i},'part')`,undoFn:'',inputId:`ftRecPart_${ctx}_${r._i}`,partId:`ftRecPartBox_${ctx}_${r._i}`})
-    +`<div class="-mt-1 mb-1 text-right"><button type="button" onclick="ft50DeleteRecurring(${r._i})" class="text-[10px] text-rose-300/80 underline">Delete schedule</button></div>`;
-  }).join('')||'<p class="text-xs text-slate-400">No recurring bills yet. Add rent, maintenance, electricity (EB) or any regular payment.</p>';
+   return ftPaymentCard({title:r.name,chip:r.subcategory||r.category||'',income,total,paid,line:`${ft50Esc(r.frequency||'Monthly')} · due ${ft50Esc(due||'not set')}${r.variable?' · est.':''} <button type="button" onclick="ft50DeleteRecurring(${r._i})" class="text-rose-300/70 ml-1" aria-label="Delete schedule"><i class="fa-solid fa-trash-can"></i></button>`,
+    fullLabel:income?'Got fully':'Paid fully',partLabel:income?'Got partly':'Paid partly',fullFn:`ftRecordRecurring('${ctx}',${r._i},'full')`,partFn:`ftRecordRecurring('${ctx}',${r._i},'part')`,undoFn:'',inputId:`ftRecPart_${ctx}_${r._i}`,partId:`ftRecPartBox_${ctx}_${r._i}`})
+    ;
+  }).join('')||'<p class="col-span-2 text-xs text-slate-400">No recurring bills yet. Add rent, maintenance, electricity (EB) or any regular payment.</p>';
  }
 }
 function ft50RenderRecurring(){
