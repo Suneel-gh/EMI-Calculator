@@ -1449,7 +1449,7 @@ body { overscroll-behavior-y: none !important; }
       <section id="dailyRecurringScreen" class="daily-screen hidden space-y-4">
         <div class="glass-card rounded-3xl p-4 space-y-3">
           <div><h2 class="text-base font-black"><i class="fa-solid fa-building-columns text-amber-300 mr-1"></i> Loans &amp; EMIs</h2><p class="text-xs text-slate-400 mt-1">Every loan from your Debts tab is listed here, and new loans appear automatically. Tap a button to record this month’s EMI as an expense (today’s date, category EMI).</p></div>
-          <div id="ftEmiAccountWrapP"></div>
+          
           <div id="ftLoanEmiList" class="space-y-2"></div>
         </div>
         <div class="glass-card rounded-3xl p-4 space-y-3">
@@ -7476,6 +7476,10 @@ function ftEmiAccountHtml(id){
  const sel=names.includes(saved)?saved:(names[0]||'');
  return `<label class="block text-[11px] text-slate-400">Paid from account<select id="${id}" onchange="ftEmiAccountChanged(this.value)" class="mt-1 w-full rounded-xl bg-slate-900 border border-white/10 p-2.5 text-xs">${names.length?names.map(n=>`<option value="${ft50Esc(n)}"${n===sel?' selected':''}>${ft50Esc(n)}</option>`).join(''):'<option value="">Add an account first</option>'}</select></label>`;
 }
+function ftAccountOptions(sel){const names=ftAccountNames();return names.length?names.map(n=>`<option value="${ft50Esc(n)}"${n===sel?' selected':''}>${ft50Esc(n)}</option>`).join(''):'<option value="">Add an account first</option>';}
+function ftPayAccountSelect(id,preferred){let saved='';try{saved=localStorage.getItem(FT_EMI_ACCOUNT_KEY)||'';}catch(_){}const names=ftAccountNames(),sel=names.includes(preferred)?preferred:(names.includes(saved)?saved:(names[0]||''));return `<label class="block text-[9px] uppercase tracking-wider text-slate-400">Paid from / received in<select id="${id}" onchange="ftEmiAccountChanged(this.value)" class="mt-0.5 w-full rounded-md bg-slate-900 border border-white/10 p-1.5 text-[11px]">${ftAccountOptions(sel)}</select></label>`;}
+function ftPayAccountVal(id){const el=document.getElementById(id);let v=el&&el.value;if(!v){try{v=localStorage.getItem(FT_EMI_ACCOUNT_KEY)||'';}catch(_){}}return v||ftAccountNames()[0]||'';}
+function ftOpenPay(id,mode){const el=document.getElementById(id);if(!el)return;const same=!el.classList.contains('hidden')&&el.dataset.mode===mode;if(same||!mode){el.classList.add('hidden');return;}el.dataset.mode=mode;el.classList.remove('hidden');el.querySelectorAll('[data-m]').forEach(n=>n.classList.toggle('hidden',n.dataset.m!==mode));const inp=el.querySelector('input');if(mode==='part'&&inp)inp.focus();}
 function ftEmiAccountVal(ctx){const el=document.getElementById('ftEmiAccount_'+ctx);let v=el&&el.value;if(!v){try{v=localStorage.getItem(FT_EMI_ACCOUNT_KEY)||'';}catch(_){}}return v||ftAccountNames()[0]||'';}
 function ftTogglePart(id){const el=document.getElementById(id);if(!el)return;el.classList.toggle('hidden');const inp=el.querySelector('input');if(inp&&!el.classList.contains('hidden'))inp.focus();}
 function ftEnsureEmiCategory(){try{if(Array.isArray(expenseCategories)&&!expenseCategories.includes('EMI')){expenseCategories.push('EMI');localStorage.setItem('expense_categories',JSON.stringify(expenseCategories));}}catch(_){}}
@@ -7500,7 +7504,7 @@ function ftRecordEmi(ctx,i,mode){
  let amount;
  if(mode==='full'){amount=remaining;if(!(amount>0.004)){notify('This month’s EMI is already paid fully.');return;}}
  else{const el=document.getElementById('ftEmiPart_'+ctx+'_'+i);amount=Number(el&&el.value);if(!(amount>0)){notify('Enter the amount you paid.');return;}}
- const account=ftEmiAccountVal(ctx);if(!account){notify('Choose the account this EMI was paid from.');return;}
+ const account=ftPayAccountVal('ftEmiAcc_'+ctx+'_'+i);if(!account){notify('Choose the account this EMI was paid from.');return;}
  ftEnsureEmiCategory();
  const full=fresh.paid+amount>=fresh.emiDue-0.005;
  expenseRecords.push({id:'ftemi_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,6),type:'Expense',date:ftDateKeyInTimezone(),amount:Math.round(amount*100)/100,category:'EMI',subcategory:ftResolveSubcategory('EMI',fresh.category),account,toAccount:'',note:fresh.name,emiLoanKey:fresh.key,emiMonth:mk,emiPayment:full?'full':'partial'});
@@ -7515,6 +7519,26 @@ function ftUndoEmi(ctx,i){
  expenseRecords.splice(idx,1);ftAfterPaymentRecorded();notify('EMI payment removed.');
 }
 function ftRecOccurrence(r){return String(r.id||'')+'@'+String(r.nextDate||'');}
+function ftRecView(r){
+ const cur=ftRecOccurrence(r),sum=occ=>(expenseRecords||[]).filter(x=>x&&String(x.recurringOccurrenceId||'')===occ).reduce((t,x)=>t+(Number(x.amount)||0),0);
+ const own=sum(cur);if(own>0)return {occ:cur,date:String(r.nextDate||''),paid:own,rolled:false};
+ const last=String(r.lastRecordedDate||'');
+ if(last&&Array.isArray(r.paidOccurrences)&&r.paidOccurrences.includes(last)){
+  const f=String(r.frequency||'Monthly').toLowerCase(),nd=String(r.nextDate||''),today=ftDateKeyInTimezone();
+  const holds=(f==='daily'||f==='weekly')?nd>today:nd.slice(0,7)>today.slice(0,7);
+  if(holds){const occ=String(r.id||'')+'@'+last,p=sum(occ);if(p>0)return {occ,date:last,paid:p,rolled:true};}
+ }
+ return {occ:cur,date:String(r.nextDate||''),paid:0,rolled:false};
+}
+function ftUndoRecurring(ctx,i){
+ const rows=ft42Load(FT42_KEY.recurring),r=rows[i];if(!r)return;const v=ftRecView(r);
+ let idx=-1;for(let n=expenseRecords.length-1;n>=0;n--){if(String((expenseRecords[n]||{}).recurringOccurrenceId||'')===v.occ){idx=n;break;}}
+ if(idx<0){notify('Nothing to undo.');return;}const x=expenseRecords[idx];
+ if(!confirm(`Remove the ${formatINR(Number(x.amount)||0)} payment recorded on ${x.date} for ${r.name}?`))return;
+ expenseRecords.splice(idx,1);
+ const d=v.date;if(Array.isArray(r.paidOccurrences)&&r.paidOccurrences.includes(d)){r.paidOccurrences=r.paidOccurrences.filter(z=>z!==d);r.nextDate=d;r.lastRecordedDate='';ft50SavePlannerKey(FT42_KEY.recurring,rows);}
+ ftAfterPaymentRecorded();notify('Payment removed.');
+}
 function ftRecPaid(r){const occ=ftRecOccurrence(r);return (expenseRecords||[]).filter(x=>x&&String(x.recurringOccurrenceId||'')===occ).reduce((s,x)=>s+(Number(x.amount)||0),0);}
 function ftRecordRecurring(ctx,i,mode){
  const rows=ft42Load(FT42_KEY.recurring),r=rows[i];if(!r)return;
@@ -7523,7 +7547,7 @@ function ftRecordRecurring(ctx,i,mode){
  let amount;
  if(mode==='full'){amount=remaining;if(!(amount>0)){notify('This payment is already recorded in full.');return;}}
  else{const el=document.getElementById('ftRecPart_'+ctx+'_'+i);amount=Number(el&&el.value);if(!(amount>0)){notify('Enter the amount you paid.');return;}}
- const account=r.account||ftEmiAccountVal(ctx)||ftAccountNames()[0]||'';
+ const account=ftPayAccountVal('ftRecAcc_'+ctx+'_'+i)||r.account||ftAccountNames()[0]||'';
  if(!account){notify('Add an account first.');return;}
  const type=income?'Income':'Expense',n=(expenseRecords||[]).filter(x=>String(x.recurringOccurrenceId||'')===occ).length+1,cat=r.category||(income?'Other Income':'Other');
  expenseRecords.push({id:'ftrec_'+occ.replace(/[^a-zA-Z0-9_-]/g,'_')+'_'+n,type,date:ftDateKeyInTimezone(),amount:Math.round(amount*100)/100,category:cat,subcategory:income?'':ftResolveSubcategory(cat,r.subcategory),account,toAccount:'',note:String(r.name||'Recurring'),recurringOccurrenceId:occ});
@@ -7547,10 +7571,10 @@ function ftRecQuick(name){
 }
 // Paid fully / paid partially buttons (shared by the Spend tab, the Plus-menu sheet and the Loans tab)
 function ftPayControls(o){
- const {inputId,partId,fullLabel,partLabel,fullFn,partFn,undoFn,done,disabled,paid,pending,total}=o;
+ const {inputId,partId,fullLabel,partLabel,fullFn,partFn,undoFn,done,disabled,paid,pending,total,accId,accPref}=o;
  const off=done||disabled;
- return `<div class="grid grid-cols-2 gap-1 mt-2"><button type="button" onclick="${fullFn}" ${off?'disabled':''} class="rounded-md px-1 py-1.5 text-[10px] leading-tight font-bold ${off?'bg-white/5 text-slate-500':'bg-emerald-600 text-white'}">${fullLabel}</button><button type="button" onclick="ftTogglePart('${partId}')" ${off?'disabled':''} class="rounded-md px-1 py-1.5 text-[10px] leading-tight font-bold ${off?'bg-white/5 text-slate-500':'bg-amber-500/20 text-amber-200 border border-amber-400/30'}">${partLabel}</button></div>
- <div id="${partId}" class="hidden mt-1.5 flex gap-1"><input id="${inputId}" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="Max ${formatINR(pending||total)}" class="min-w-0 flex-1 rounded-md bg-slate-900 border border-white/10 p-1.5 text-[11px]"><button type="button" onclick="${partFn}" class="rounded-md bg-violet-600 px-2 text-[10px] font-bold">Save</button></div>
+ return `<div class="grid grid-cols-2 gap-1 mt-2"><button type="button" onclick="ftOpenPay('${partId}','full')" ${off?'disabled':''} class="rounded-md px-1 py-1.5 text-[10px] leading-tight font-bold ${off?'bg-white/5 text-slate-500':'bg-emerald-600 text-white'}">${fullLabel}</button><button type="button" onclick="ftOpenPay('${partId}','part')" ${off?'disabled':''} class="rounded-md px-1 py-1.5 text-[10px] leading-tight font-bold ${off?'bg-white/5 text-slate-500':'bg-amber-500/20 text-amber-200 border border-amber-400/30'}">${partLabel}</button></div>
+ <div id="${partId}" class="hidden mt-1.5 space-y-1.5 rounded-lg bg-slate-900/70 border border-white/10 p-1.5"><div data-m="part" class="hidden"><input id="${inputId}" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="Amount paid" title="Max ${formatINR(pending||total)}" class="w-full rounded-md bg-slate-900 border border-white/10 p-1.5 text-[11px]"></div>${ftPayAccountSelect(accId,accPref)}<div class="grid grid-cols-2 gap-1"><button type="button" data-m="full" onclick="${fullFn}" class="rounded-md bg-emerald-600 py-1.5 text-[10px] font-bold">Confirm ${formatINR(pending||total)}</button><button type="button" data-m="part" onclick="${partFn}" class="rounded-md bg-violet-600 py-1.5 text-[10px] font-bold">Save</button><button type="button" onclick="ftOpenPay('${partId}')" class="rounded-md bg-white/10 py-1.5 text-[10px] font-bold">Cancel</button></div></div>
  ${paid>0&&undoFn?`<button type="button" onclick="${undoFn}" class="mt-1 text-[9px] text-slate-400 underline">Undo last</button>`:''}`;
 }
 function ftPaymentCard(o){
@@ -7569,7 +7593,7 @@ function ftRenderPayLists(ctx,loanEl,billEl){
  const loanCard=(s,i)=>ftPaymentCard({title:s.name,chip:s.category,total:s.emiDue||s.emi,paid:s.paid,
    line:`Bal ${formatINR(s.balance)} · ${s.monthsLeft===null?'check EMI/rate':s.monthsLeft+' mo left'}${s.autoPaid?' · auto':''}`,
    fullLabel:'Paid fully',partLabel:'Paid partly',fullFn:`ftRecordEmi('${ctx}',${i},'full')`,partFn:`ftRecordEmi('${ctx}',${i},'part')`,undoFn:`ftUndoEmi('${ctx}',${i})`,
-   inputId:`ftEmiPart_${ctx}_${i}`,partId:`ftEmiPartBox_${ctx}_${i}`,disabled:!(s.emi>0),note:'No EMI amount set. Edit this loan in the Loans tab.'});
+   inputId:`ftEmiPart_${ctx}_${i}`,partId:`ftEmiPartBox_${ctx}_${i}`,accId:`ftEmiAcc_${ctx}_${i}`,disabled:!(s.emi>0),note:'No EMI amount set. Edit this loan in the Loans tab.'});
  if(loanEl){
   loanEl.className='space-y-3';
   if(!states.length)loanEl.innerHTML='<p class="text-xs text-slate-400">No active loans. Add loans in the Loans tab and they will appear here automatically.</p>';
@@ -7585,12 +7609,13 @@ function ftRenderPayLists(ctx,loanEl,billEl){
   const rows=ft42Load(FT42_KEY.recurring).map((r,i)=>({...r,_i:i})).sort((a,b)=>String(a.nextDate||'').localeCompare(String(b.nextDate||'')));
   if(!rows.length)billEl.innerHTML='<p class="text-xs text-slate-400">No recurring bills yet. Add rent, maintenance, electricity (EB) or any regular payment.</p>';
   else{
-   const card=r=>{const income=String(r.type||'expense').toLowerCase()==='income',total=Number(r.amount)||0,paid=ftRecPaid(r),due=String(r.nextDate||'');
-    return ftPaymentCard({title:r.name,chip:r.subcategory||r.category||'',income,total,paid,line:`${ft50Esc(r.frequency||'Monthly')} · due ${ft50Esc(due||'not set')}${r.variable?' · est.':''} <button type="button" onclick="ft50DeleteRecurring(${r._i})" class="text-rose-300/70 ml-1" aria-label="Delete schedule"><i class="fa-solid fa-trash-can"></i></button>`,
-     fullLabel:income?'Got fully':'Paid fully',partLabel:income?'Got partly':'Paid partly',fullFn:`ftRecordRecurring('${ctx}',${r._i},'full')`,partFn:`ftRecordRecurring('${ctx}',${r._i},'part')`,undoFn:'',inputId:`ftRecPart_${ctx}_${r._i}`,partId:`ftRecPartBox_${ctx}_${r._i}`});};
-   const pend=rows.filter(r=>!(ftRecPaid(r)>0)),paid=rows.filter(r=>ftRecPaid(r)>0);
+   const card=r=>{const income=String(r.type||'expense').toLowerCase()==='income',total=Number(r.amount)||0,v=ftRecView(r),paid=v.paid,due=String(r.nextDate||'');
+    const when=v.rolled?`paid for ${ft50Esc(v.date)} · next ${ft50Esc(due)}`:`due ${ft50Esc(due||'not set')}`;
+    return ftPaymentCard({title:r.name,chip:r.subcategory||r.category||'',income,total,paid,line:`${ft50Esc(r.frequency||'Monthly')} · ${when}${r.variable?' · est.':''} <button type="button" onclick="ft50DeleteRecurring(${r._i})" class="text-rose-300/70 ml-1" aria-label="Delete schedule"><i class="fa-solid fa-trash-can"></i></button>`,
+     fullLabel:income?'Got fully':'Paid fully',partLabel:income?'Got partly':'Paid partly',fullFn:`ftRecordRecurring('${ctx}',${r._i},'full')`,partFn:`ftRecordRecurring('${ctx}',${r._i},'part')`,undoFn:`ftUndoRecurring('${ctx}',${r._i})`,inputId:`ftRecPart_${ctx}_${r._i}`,partId:`ftRecPartBox_${ctx}_${r._i}`,accId:`ftRecAcc_${ctx}_${r._i}`,accPref:r.account||''});};
+   const pend=rows.filter(r=>!(ftRecView(r).paid>0)),paid=rows.filter(r=>ftRecView(r).paid>0);
    billEl.innerHTML=ftPaySection('Pending bills',pend.length,'due '+formatINR(pend.reduce((t,r)=>t+(Number(r.amount)||0),0)),'text-rose-300',pend.map(card).join(''),'No pending bills ✓')+
-    ftPaySection('Paid bills',paid.length,'paid '+formatINR(paid.reduce((t,r)=>t+ftRecPaid(r),0)),'text-emerald-300',paid.map(card).join(''),'Nothing paid yet. Paid and part-paid bills appear here.');
+    ftPaySection('Paid bills',paid.length,'paid '+formatINR(paid.reduce((t,r)=>t+ftRecView(r).paid,0)),'text-emerald-300',paid.map(card).join(''),'Nothing paid yet. Paid and part-paid bills appear here.');
   }
  }
 }
@@ -7600,20 +7625,18 @@ function ft50RenderRecurring(){
  const names=ftAccountNames();
  const acc=document.getElementById('ft50RecAccount');if(acc){const old=acc.value;acc.innerHTML='<option value="">Select account (optional)</option>'+names.map(n=>`<option value="${ft50Esc(n)}">${ft50Esc(n)}</option>`).join('');if(old)acc.value=old;}
  ft50UpdateRecurringFields();
- const wrap=document.getElementById('ftEmiAccountWrapP');if(wrap){const keep=document.getElementById('ftEmiAccount_p');const html=ftEmiAccountHtml('ftEmiAccount_p');if(!keep||wrap.dataset.n!==String(names.length)){wrap.innerHTML=html;wrap.dataset.n=String(names.length);if(keep&&keep.value&&names.includes(keep.value))document.getElementById('ftEmiAccount_p').value=keep.value;}}
  ftRenderPayLists('p',document.getElementById('ftLoanEmiList'),document.getElementById('ft50RecurringList'));
 }
 // Plus-menu "Recurring" sheet
 function ftOpenRecurringSheet(){
  let el=document.getElementById('ftRecSheet');
  if(!el){el=document.createElement('div');el.id='ftRecSheet';el.className='hidden';el.style.cssText='position:fixed;inset:0;z-index:100050';
-  el.innerHTML=`<div onclick="ftCloseRecurringSheet()" style="position:absolute;inset:0;background:rgba(2,6,23,.72)"></div><div style="position:absolute;left:0;right:0;bottom:0;max-height:88vh;overflow-y:auto" class="rounded-t-3xl border-t border-white/10 bg-slate-950 p-4 pb-10"><div class="flex items-center justify-between mb-3"><h2 class="text-base font-black"><i class="fa-solid fa-repeat text-violet-300 mr-1"></i> Recurring</h2><button type="button" onclick="ftCloseRecurringSheet()" class="rounded-full bg-white/10 w-8 h-8" aria-label="Close"><i class="fa-solid fa-xmark"></i></button></div><div id="ftRecSheetAcc" class="mb-3"></div><h3 class="text-xs font-bold text-amber-200 uppercase tracking-wider mb-2">Loans &amp; EMIs</h3><div id="ftRecSheetLoans" class="space-y-2"></div><h3 class="text-xs font-bold text-violet-200 uppercase tracking-wider mt-5 mb-2">Recurring bills</h3><div id="ftRecSheetBills" class="space-y-2"></div><button type="button" onclick="ftCloseRecurringSheet();navigateToModule('daily');switchDailyScreen('dailyRecurringScreen')" class="mt-4 w-full rounded-xl border border-white/10 bg-white/5 p-3 text-xs font-bold text-indigo-300">＋ Add or manage recurring bills</button></div>`;
+  el.innerHTML=`<div onclick="ftCloseRecurringSheet()" style="position:absolute;inset:0;background:rgba(2,6,23,.72)"></div><div style="position:absolute;left:0;right:0;bottom:0;max-height:88vh;overflow-y:auto" class="rounded-t-3xl border-t border-white/10 bg-slate-950 p-4 pb-10"><div class="flex items-center justify-between mb-3"><h2 class="text-base font-black"><i class="fa-solid fa-repeat text-violet-300 mr-1"></i> Recurring</h2><button type="button" onclick="ftCloseRecurringSheet()" class="rounded-full bg-white/10 w-8 h-8" aria-label="Close"><i class="fa-solid fa-xmark"></i></button></div><h3 class="text-xs font-bold text-amber-200 uppercase tracking-wider mb-2">Loans &amp; EMIs</h3><div id="ftRecSheetLoans" class="space-y-2"></div><h3 class="text-xs font-bold text-violet-200 uppercase tracking-wider mt-5 mb-2">Recurring bills</h3><div id="ftRecSheetBills" class="space-y-2"></div><button type="button" onclick="ftCloseRecurringSheet();navigateToModule('daily');switchDailyScreen('dailyRecurringScreen')" class="mt-4 w-full rounded-xl border border-white/10 bg-white/5 p-3 text-xs font-bold text-indigo-300">＋ Add or manage recurring bills</button></div>`;
   document.body.appendChild(el);}
  el.classList.remove('hidden');ftRecSheetRender();
 }
 function ftCloseRecurringSheet(){const el=document.getElementById('ftRecSheet');if(el)el.classList.add('hidden');}
 function ftRecSheetRender(){
- const acc=document.getElementById('ftRecSheetAcc');if(acc&&!document.getElementById('ftEmiAccount_s'))acc.innerHTML=ftEmiAccountHtml('ftEmiAccount_s');
  ftRenderPayLists('s',document.getElementById('ftRecSheetLoans'),document.getElementById('ftRecSheetBills'));
 }
 function ft50RenderRecurringLegacyGuard(){}
