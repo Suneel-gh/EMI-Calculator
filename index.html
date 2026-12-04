@@ -3708,6 +3708,7 @@ body { overscroll-behavior-y: none !important; }
             </div>
             <div class="flex items-center gap-2 text-right">
               <span class="font-black text-sm tracking-tight ${amountColor} font-mono-val">${prefix}${formatINR(parseFloat(row.amount))}</span>
+              ${(row.type === 'Transfer' || row.emiLoanKey || String(row.category) === 'EMI') ? '' : (row.recurringOccurrenceId ? `<button type="button" onclick="ftMakeRecurring('${row.id}')" class="text-violet-300 p-1 cursor-pointer" title="Part of a recurring schedule"><i class="fa-solid fa-repeat"></i></button>` : `<button type="button" onclick="ftMakeRecurring('${row.id}')" class="text-slate-400 hover:text-violet-300 p-1 cursor-pointer" title="Make recurring from next month"><i class="fa-solid fa-repeat"></i></button>`)}
               <button type="button" onclick="editExpense('${row.id}')" class="text-slate-400 hover:text-indigo-300 p-1 cursor-pointer" title="Edit">
                 <i class="fa-solid fa-pen-to-square"></i>
               </button>
@@ -7517,6 +7518,42 @@ function ftUndoEmi(ctx,i){
  if(idx<0){notify('Nothing to undo for this month.');return;}const r=expenseRecords[idx];
  if(!confirm(`Remove the ${formatINR(Number(r.amount)||0)} EMI payment recorded on ${r.date} for ${loan.name}?`))return;
  expenseRecords.splice(idx,1);ftAfterPaymentRecorded();notify('EMI payment removed.');
+}
+
+// Convert an existing transaction into a recurring schedule (this occurrence stays paid; the next one is due a period later)
+function ftMakeRecurring(id){
+ const t=(expenseRecords||[]).find(r=>String(r.id)===String(id));if(!t)return;
+ if(t.recurringOccurrenceId){notify('This transaction is already part of a recurring schedule. Manage it in Spend → Recurring.');return;}
+ let el=document.getElementById('ftMkRecSheet');if(el)el.remove();
+ el=document.createElement('div');el.id='ftMkRecSheet';el.style.cssText='position:fixed;inset:0;z-index:100060';
+ const income=String(t.type)==='Income';
+ el.innerHTML=`<div onclick="ftMkRecClose()" style="position:absolute;inset:0;background:rgba(2,6,23,.72)"></div><div style="position:absolute;left:0;right:0;bottom:0;max-height:88vh;overflow-y:auto" class="rounded-t-3xl border-t border-white/10 bg-slate-950 p-4 pb-10"><div class="flex items-center justify-between mb-2"><h2 class="text-base font-black"><i class="fa-solid fa-repeat text-violet-300 mr-1"></i> Make recurring</h2><button type="button" onclick="ftMkRecClose()" class="rounded-full bg-white/10 w-8 h-8" aria-label="Close"><i class="fa-solid fa-xmark"></i></button></div>
+ <p class="text-[11px] text-slate-400 mb-3">${ft50Esc(t.note||t.category)} · ${formatINR(Number(t.amount)||0)} on ${ft50Esc(t.date)} stays as paid for this cycle. It will show as pending from the next due date.</p>
+ <label class="block text-[10px] uppercase tracking-wider text-slate-400">Name<input id="ftMkName" class="mt-1 w-full rounded-xl bg-slate-900 border border-white/10 p-2.5 text-xs" value="${ft50Esc(t.note||t.category||'Recurring')}"></label>
+ <label class="block text-[10px] uppercase tracking-wider text-slate-400 mt-2">Repeats<select id="ftMkFreq" onchange="ftMkRecPreview('${t.id}')" class="mt-1 w-full rounded-xl bg-slate-900 border border-white/10 p-2.5 text-xs"><option>Monthly</option><option>Weekly</option><option>Quarterly</option><option>Annual</option></select></label>
+ <label class="flex items-center gap-2 text-[11px] text-slate-300 mt-2"><input id="ftMkVar" type="checkbox"> Amount varies (estimate)</label>
+ <p id="ftMkNext" class="text-xs text-violet-200 mt-3"></p>
+ <button type="button" onclick="ftMkRecSave('${t.id}')" class="mt-3 w-full rounded-xl bg-violet-600 py-3 text-sm font-bold">Save recurring ${income?'income':'bill'}</button></div>`;
+ document.body.appendChild(el);ftMkRecPreview(t.id);
+}
+function ftMkRecClose(){const el=document.getElementById('ftMkRecSheet');if(el)el.remove();}
+function ftMkNextDate(t,freq){
+ const mk=r=>ft50NextDue(r);let d=mk({nextDate:t.date,frequency:freq});const first=ftDateKeyInTimezone().slice(0,7)+'-01';let g=0;
+ while(d&&d<first&&g++<400)d=mk({nextDate:d,frequency:freq});return d;
+}
+function ftMkRecPreview(id){const t=(expenseRecords||[]).find(r=>String(r.id)===String(id)),el=document.getElementById('ftMkNext');if(!t||!el)return;el.textContent='Next due: '+(ftMkNextDate(t,document.getElementById('ftMkFreq').value)||'—');}
+function ftMkRecSave(id){
+ const t=(expenseRecords||[]).find(r=>String(r.id)===String(id));if(!t)return;
+ const name=(document.getElementById('ftMkName').value||'').trim()||t.category||'Recurring',freq=document.getElementById('ftMkFreq').value,variable=document.getElementById('ftMkVar').checked;
+ const rows=ft42Load(FT42_KEY.recurring);
+ if(rows.some(r=>String(r.name).toLowerCase()===name.toLowerCase()&&Math.abs((Number(r.amount)||0)-(Number(t.amount)||0))<0.005&&String(r.frequency||'Monthly')===freq)){notify('A recurring schedule with this name and amount already exists.');return;}
+ const next=ftMkNextDate(t,freq);if(!next){notify('Could not work out the next due date.');return;}
+ const rid='rec_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,8),income=String(t.type)==='Income';
+ rows.push({id:rid,name,type:income?'income':'expense',amount:Number(t.amount)||0,frequency:freq,nextDate:next,category:t.category||'',subcategory:t.subcategory||'',account:t.account||'',variable,paidOccurrences:[t.date],lastRecordedDate:t.date,sourceTransactionId:t.id,createdAt:new Date().toISOString()});
+ t.recurringOccurrenceId=rid+'@'+t.date;
+ ft50SavePlannerKey(FT42_KEY.recurring,rows);
+ ftAfterPaymentRecorded();ftMkRecClose();
+ notify(`${name} is now recurring. Next due ${next}.`);
 }
 function ftRecOccurrence(r){return String(r.id||'')+'@'+String(r.nextDate||'');}
 function ftRecView(r){
