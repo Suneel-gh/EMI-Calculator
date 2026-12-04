@@ -852,26 +852,13 @@ button{transition:filter .16s ease,transform .16s ease}button:hover{filter:brigh
 #dailySummaryScreen > .grid.grid-cols-3 > div { padding: 8px !important; }
 #dailySummaryScreen > .glass-card { padding: 11px !important; }
 
-/* Debt & EMI: compact the oversized executive debt hero. */
-#dashboardScreen > .bento-tile-amber {
-  padding: 13px 14px !important;
-  border-radius: 20px !important;
-  box-shadow: none !important;
-}
-#dashboardScreen > .bento-tile-amber #kpiTotalDebt {
-  font-size: clamp(22px, 6vw, 26px) !important;
-  line-height: 1.08 !important;
-}
-#dashboardScreen > .bento-tile-amber #kpiReductionRow { margin-top: 5px !important; }
-#dashboardScreen > .bento-tile-amber > div:last-child {
-  gap: 8px !important;
-  margin-top: 10px !important;
-  padding-top: 9px !important;
-}
-#dashboardScreen > .bento-tile-amber > div:last-child > div {
-  padding: 8px 9px !important;
-  border-radius: 14px !important;
-}
+/* Debt & EMI hero is now compact by design (see dashboardScreen markup). */
+#dashboardScreen{margin-top:0!important;padding-top:2px!important}
+#ft-tile-edit-liabilitiesListContainer{justify-content:flex-end!important;margin-bottom:0!important}
+#ft-tile-edit-liabilitiesListContainer .ft-tile-edit-hint{display:none}
+#ft-tile-edit-liabilitiesListContainer button{padding:4px 10px!important;font-size:10px!important}
+#dashboardScreen > .bento-tile-amber{padding:12px!important;border-radius:18px!important;box-shadow:none!important}
+#dashboardScreen > .bento-tile-amber #kpiTotalDebt{font-size:clamp(22px,6vw,26px)!important}
 
 /* Horizon: planned value and pencil remain in the header; explanatory text gets full width. */
 #plannerHorizonListContainer .ft-dashboard-category-card {
@@ -1698,61 +1685,39 @@ body { overscroll-behavior-y: none !important; }
         <div id="historyTableContainer" class="space-y-2.5 pb-6"></div>
       </section>
 
-      <section id="dashboardScreen" class="debt-screen hidden space-y-4"><span id="ftLoansRoot" class="hidden"></span>
-        <div class="flex justify-end"><button type="button" onclick="openDebtPopupModal()" class="rounded-lg px-3 py-1.5 text-[11px] font-bold bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 shadow-lg"><i class="fa-solid fa-plus mr-1"></i> Add new loan</button></div>
-        <div class="flex items-center justify-between px-1">
-          <div>
-            <h2 class="text-sm font-black text-white">Loans overview</h2>
-            <p class="text-xs text-slate-400">What you owe, what is due now, when you are free</p>
-          </div>
-          <select id="debtDashMonthSelector" onchange="onDebtDashMonthChanged()" class="bg-slate-900 border border-white/10 text-amber-300 font-bold rounded-xl px-2.5 py-1.5 text-xs outline-none cursor-pointer">
+      <section id="dashboardScreen" class="debt-screen hidden space-y-2.5"><span id="ftLoansRoot" class="hidden"></span>
+        <div class="flex items-center gap-2 px-0.5">
+          <h2 class="flex-1 text-sm font-black text-white">Loans overview</h2>
+          <select id="debtDashMonthSelector" onchange="onDebtDashMonthChanged()" class="bg-slate-900 border border-white/10 text-amber-300 font-bold rounded-lg px-2 py-1.5 text-[11px] outline-none cursor-pointer">
             <option value="ALL" selected>Today (live)</option>
           </select>
+          <button type="button" onclick="openDebtPopupModal()" class="rounded-lg px-2.5 py-1.5 text-[11px] font-bold bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 shadow whitespace-nowrap"><i class="fa-solid fa-plus mr-1"></i>Add loan</button>
         </div>
 
-        <div class="bento-tile-amber rounded-2xl p-3.5 shadow-xl relative overflow-hidden glass-card">
-          <div class="flex justify-between items-center mb-1">
-            <span class="text-[10px] font-extrabold tracking-widest text-amber-200/80 uppercase">Total Outstanding Debt</span>
-            <span id="dashMonthBadge" class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-400/30">Active</span>
-          </div>
-          <span id="kpiTotalDebt" class="text-2xl font-black text-white tracking-tight font-mono-val">₹0</span>
-
-          <div id="kpiReductionRow" class="flex items-center gap-1.5 mt-2 text-xs font-medium text-emerald-400">
-            <i class="fa-solid fa-circle-arrow-down text-xs"></i>
-            <span id="kpiReductionText">Active commitments benchmark</span>
-          </div>
-          
-          <div class="grid grid-cols-2 gap-2 mt-2.5 pt-2.5 border-t border-white/10">
-            <div class="bg-black/35 p-2 rounded-xl border border-white/[0.06]">
-              <span class="text-[9px] text-slate-400 uppercase font-semibold block">Total EMI / month</span>
-              <span id="kpiTotalEmi" class="text-sm font-black text-slate-100 mt-0.5 block font-mono-val">₹0</span>
+        <div class="bento-tile-amber rounded-2xl p-3 shadow-xl relative overflow-hidden glass-card">
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <span class="text-[9px] font-extrabold tracking-widest text-amber-200/80 uppercase block">Total outstanding</span>
+              <span id="kpiTotalDebt" class="text-2xl font-black text-white tracking-tight font-mono-val leading-tight block">₹0</span>
             </div>
-            <div class="bg-black/35 p-2 rounded-xl border border-white/[0.06]">
-              <span class="text-[9px] text-slate-400 uppercase font-semibold block">Active Loans</span>
-              <span id="kpiActiveCount" class="text-sm font-black text-amber-300 mt-0.5 block font-mono-val">0 Loans</span>
+            <div class="text-right shrink-0">
+              <span class="text-[9px] font-extrabold tracking-widest text-amber-200/80 uppercase block">EMI / month</span>
+              <span id="kpiTotalEmi" class="text-base font-black text-slate-100 font-mono-val leading-tight block">₹0</span>
+              <span id="kpiActiveCount" class="text-[10px] font-bold text-amber-300 block">0 Loans</span>
             </div>
           </div>
+          <div id="kpiReductionRow" class="mt-1 text-[10.5px] font-medium text-emerald-400 leading-snug"><span id="kpiReductionText">Active commitments</span></div>
+          <div id="ftLoansSummary" class="mt-2.5 pt-2.5 border-t border-white/10"></div>
+          <span id="dashMonthBadge" class="hidden"></span>
         </div>
 
-        <div id="ftLoansSummary"></div>
-        <div class="space-y-1.5">
-          <div class="flex items-center justify-between text-xs text-slate-400 px-1 font-medium">
-            <span>Filter Category</span>
-            <button type="button" onclick="openCategoryModal()" class="text-indigo-400 text-[11px] hover:underline flex items-center gap-1 cursor-pointer">
-              <i class="fa-solid fa-plus text-[9px]"></i> Add / Reorder
-            </button>
-          </div>
-          <div id="categoryPillBar" class="flex gap-2 overflow-x-auto no-scrollbar py-1"></div>
+        <div class="flex items-center gap-2">
+          <div id="categoryPillBar" class="flex-1 flex gap-1.5 overflow-x-auto no-scrollbar min-w-0"></div>
+          <select id="ftEmiSortBy" style="width:auto!important;flex:none;min-width:0" onchange="ftApplyCardSort('liabilitiesListContainer','ftEmiSortBy','ftEmiSortDir')" aria-label="Sort loans by" class="rounded-lg bg-slate-900 border border-white/10 px-2 py-1 text-[10px] text-white shrink-0"><option value="alpha">A–Z</option><option value="emi">EMI</option><option value="outstanding">Balance</option><option value="months">Months left</option></select>
+          <select id="ftEmiSortDir" style="width:auto!important;flex:none;min-width:0" onchange="ftApplyCardSort('liabilitiesListContainer','ftEmiSortBy','ftEmiSortDir')" aria-label="Sort direction" class="rounded-lg bg-slate-900 border border-white/10 px-1.5 py-1 text-[10px] text-white shrink-0"><option value="asc">↑</option><option value="desc">↓</option></select>
+          <span id="activeListCount" class="hidden"></span>
         </div>
-
-        <div class="space-y-2.5">
-          <div class="flex justify-between items-center px-1">
-            <h2 class="text-xs font-bold text-slate-300 uppercase tracking-wider">Your Commitments</h2>
-            <span id="activeListCount" class="text-[11px] font-semibold text-slate-500 font-mono-val">0 Items</span>
-          </div>
-          <div class="flex flex-wrap items-center gap-2" aria-label="Sort loans"><label for="ftEmiSortBy" class="text-[10px] text-slate-400">Sort loans by</label><select id="ftEmiSortBy" onchange="ftApplyCardSort('liabilitiesListContainer','ftEmiSortBy','ftEmiSortDir')" class="flex-1 min-w-0 rounded-lg bg-slate-900 border border-white/10 p-2 text-xs text-white"><option value="alpha">Alphabetical</option><option value="emi">EMI amount</option><option value="outstanding">Outstanding</option><option value="months">Pending months</option></select><select id="ftEmiSortDir" onchange="ftApplyCardSort('liabilitiesListContainer','ftEmiSortBy','ftEmiSortDir')" aria-label="Sort direction" class="rounded-lg bg-slate-900 border border-white/10 p-2 text-xs text-white"><option value="asc">Ascending ↑</option><option value="desc">Descending ↓</option></select><button type="button" onclick="ftApplyCardSort('liabilitiesListContainer','ftEmiSortBy','ftEmiSortDir')" class="rounded-lg bg-violet-600 px-3 py-2 text-xs font-bold text-white">Apply</button></div>
-          <div id="liabilitiesListContainer" class="space-y-3"></div>
-        </div>
+        <div id="liabilitiesListContainer" class="grid grid-cols-2 gap-2 items-start"></div>
         <div id="ftClosedLoans"></div>
         <p id="ftLoanHowTo" class="hidden text-[10px] text-slate-500 px-1 leading-relaxed">How this is calculated: balance is rolled forward every month with interest and your EMI. The current month’s EMI stays pending until you mark it paid (or auto-debit passes its due day). Months left = EMIs needed to clear the remaining balance at your rate; it drops by one each time an EMI is paid.</p>
       </section>
@@ -5576,6 +5541,7 @@ body { overscroll-behavior-y: none !important; }
       });
     }
 
+    function ftSetLoanCategory(c) { activeDashboardCategory = c || 'ALL'; renderDashboard(); }
     function ftCloseLoan(i){
       const st=(window.__ftLoanCtx.l||[])[i];if(!st)return;
       if(!confirm(`Mark "${st.name}" as fully paid off? Its balance becomes ₹0 and it moves to Closed loans.`))return;
@@ -5617,11 +5583,11 @@ body { overscroll-behavior-y: none !important; }
       set('kpiTotalDebt', formatINR(T.balance));
       set('kpiTotalEmi', formatINR(T.emi));
       set('kpiActiveCount', `${states.length} Loan${states.length === 1 ? '' : 's'}`);
-      set('kpiReductionText', T.debtFree ? `Debt-free by <b>${ftMonthLabel(T.debtFree)}</b> at current EMIs · ${formatINR(T.interestLeft)} interest still to pay` : 'No active loans');
+      set('kpiReductionText', T.debtFree ? `Debt-free by <b>${ftMonthLabel(T.debtFree)}</b> at current EMIs · ${formatINR(Math.round(T.interestLeft))} interest still to pay` : 'No active loans');
       const unpaid = states.filter(s => !s.paidFull && s.emiDue > 0);
       const pct = T.emiDue > 0 ? Math.min(100, T.paid / T.emiDue * 100) : 0;
       const stuck = states.filter(s => s.stuck), mism = states.filter(s => s.mismatch);
-      if (sumEl) sumEl.innerHTML = `<div class="glass-card rounded-2xl p-3"><div class="flex justify-between items-end"><div><div class="text-[9px] font-extrabold tracking-widest text-slate-400 uppercase">${monthName} EMIs</div><div class="text-base font-black mt-0.5">${formatINR(T.paid)} <span class="text-xs font-semibold text-slate-400">of ${formatINR(T.emiDue)} paid</span></div></div><div class="text-right text-[11px]">${unpaid.length ? `<div class="text-rose-300 font-bold">${unpaid.length} pending · ${formatINR(T.pending)}</div>` : '<div class="text-emerald-300 font-bold">All EMIs paid ✓</div>'}</div></div><div class="h-1.5 rounded-full bg-white/10 mt-2 overflow-hidden"><div class="h-full bg-emerald-400" style="width:${pct.toFixed(0)}%"></div></div>${unpaid.length ? `<div class="mt-3 space-y-1">${unpaid.slice(0, 6).map(s => `<div class="flex justify-between text-[11px]"><span class="text-slate-300">${ft50Esc(s.name)}${s.dueDay ? ` · due ${s.dueDay}${['th','st','nd','rd'][(s.dueDay % 10 < 4 && (s.dueDay < 11 || s.dueDay > 13)) ? s.dueDay % 10 : 0]}` : ''}</span><span class="font-mono-val text-amber-200">${formatINR(s.pending)}</span></div>`).join('')}</div>` : ''}${stuck.length ? `<p class="mt-3 text-[11px] text-rose-300">⚠ ${stuck.map(s => ft50Esc(s.name)).join(', ')}: EMI is not enough to cover interest, so the balance will never clear. Check EMI or rate.</p>` : ''}${mism.length ? `<p class="mt-2 text-[10px] text-amber-300/90">Months left was recalculated for ${mism.map(s => ft50Esc(s.name)).join(', ')} from balance, EMI and rate (the number typed earlier did not match).</p>` : ''}</div>`;
+      if (sumEl) sumEl.innerHTML = `<div class="flex justify-between items-baseline"><span class="text-[10px] font-extrabold tracking-wider text-slate-300 uppercase">${monthName} EMIs</span><span class="text-[10px] font-bold ${unpaid.length ? 'text-rose-300' : 'text-emerald-300'}">${unpaid.length ? unpaid.length + ' pending · ' + formatINR(T.pending) : 'All paid ✓'}</span></div><div class="h-1.5 rounded-full bg-white/10 mt-1.5 overflow-hidden"><div class="h-full bg-emerald-400" style="width:${pct.toFixed(0)}%"></div></div><div class="text-[10px] text-slate-400 mt-1">${formatINR(T.paid)} of ${formatINR(T.emiDue)} paid</div>${stuck.length ? `<p class="mt-1.5 text-[10px] text-rose-300">⚠ ${stuck.map(s => ft50Esc(s.name)).join(', ')}: EMI does not cover interest.</p>` : ''}${mism.length ? `<p class="mt-1 text-[9px] text-amber-300/90">Months left recalculated for ${mism.map(s => ft50Esc(s.name)).join(', ')}.</p>` : ''}`;
       set('activeListCount', `${states.length} Active`);
       if (!listContainer) return;
       listContainer.className = 'grid grid-cols-2 gap-2 items-start';
@@ -5641,6 +5607,11 @@ body { overscroll-behavior-y: none !important; }
         </div>`;
       }).join('') || '<p class="col-span-2 text-xs text-slate-400 px-1">No active loans. Tap “Add new loan” to add one.</p>';
       if (closedEl) closedEl.innerHTML = closed.length ? `<details class="glass-card rounded-2xl p-3"><summary class="text-xs font-bold text-slate-300 cursor-pointer">Closed loans (${closed.length})</summary><div class="mt-2 space-y-1.5">${closed.map(s => `<div class="flex justify-between text-[11px]"><span class="text-slate-300">✓ ${ft50Esc(s.name)} <span class="text-slate-500">· ${ft50Esc(s.category)}</span></span><span class="text-emerald-300">Paid off</span></div>`).join('')}</div></details>` : '';
+      const bar = document.getElementById('categoryPillBar');
+      if (bar) {
+        const cats = [...new Set(all.filter(x => x.active && x.balance >= 1).map(x => x.category))];
+        bar.innerHTML = cats.length > 1 ? ['ALL', ...cats].map(c => { const on = (catSel || 'ALL') === c; return `<button type="button" onclick="ftSetLoanCategory(this.dataset.c)" data-c="${ft50Esc(c)}" class="shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold border ${on ? 'bg-amber-500 text-slate-950 border-amber-400' : 'bg-white/5 text-slate-300 border-white/10'}">${c === 'ALL' ? 'All' : ft50Esc(c)}</button>`; }).join('') : '';
+      }
       const note = document.getElementById('ftLoanHowTo'); if (note) note.classList.remove('hidden');
       ftApplyCardSort('liabilitiesListContainer','ftEmiSortBy','ftEmiSortDir');
     }
