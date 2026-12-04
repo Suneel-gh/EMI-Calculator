@@ -1352,6 +1352,16 @@ body { overscroll-behavior-y: none !important; }
           <div class="mt-2.5"><div class="flex justify-between text-[9px] text-slate-400 mb-1"><span>Income used</span><span id="ftSumUsedPct"></span></div><div class="h-1.5 rounded-full bg-white/10 overflow-hidden"><div id="ftSumUsedBar" class="h-full bg-emerald-400" style="width:0%"></div></div></div>
         </div>
 
+        <div class="glass-card rounded-2xl p-3 space-y-2.5">
+          <div class="flex justify-between items-center">
+            <h3 class="text-xs font-bold text-white"><i class="fa-solid fa-building-columns text-cyan-400 mr-1"></i>Accounts</h3>
+            <button type="button" onclick="openAccountModal()" class="text-[11px] text-cyan-400 flex items-center gap-1 font-semibold cursor-pointer"><i class="fa-solid fa-pen-to-square text-[10px]"></i> Edit</button>
+          </div>
+          <div id="ftSumAccMix"></div>
+          <div id="liveAccountBalancesContainer" class="ft-spend-account-carousel flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2" aria-label="Swipe through account balance cards"></div>
+          <div id="ftSumAccTable"></div>
+        </div>
+
         <div class="grid grid-cols-3 gap-2">
           <div class="glass-card rounded-xl p-2.5">
             <span class="text-[9px] font-bold text-slate-400 uppercase block">Today</span>
@@ -1376,16 +1386,6 @@ body { overscroll-behavior-y: none !important; }
         <div class="glass-card rounded-2xl p-3">
           <h3 class="text-xs font-bold text-white mb-1.5"><i class="fa-solid fa-lightbulb text-amber-300 mr-1"></i>What stands out</h3>
           <div id="ftSumInsights" class="space-y-1.5"></div>
-        </div>
-
-        <div class="glass-card rounded-2xl p-3 space-y-2.5">
-          <div class="flex justify-between items-center">
-            <h3 class="text-xs font-bold text-white"><i class="fa-solid fa-building-columns text-cyan-400 mr-1"></i>Accounts</h3>
-            <button type="button" onclick="openAccountModal()" class="text-[11px] text-cyan-400 flex items-center gap-1 font-semibold cursor-pointer"><i class="fa-solid fa-pen-to-square text-[10px]"></i> Edit</button>
-          </div>
-          <div id="ftSumAccMix"></div>
-          <div id="liveAccountBalancesContainer" class="ft-spend-account-carousel flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2" aria-label="Swipe through account balance cards"></div>
-          <div id="ftSumAccTable"></div>
         </div>
 
         <div class="glass-card rounded-2xl p-3">
@@ -7589,24 +7589,38 @@ function ftPaymentCard(o){
  return `<div class="rounded-xl border ${done?'border-emerald-400/25':'border-white/10'} bg-white/5 p-2.5 min-w-0 flex flex-col"><div class="flex items-start justify-between gap-1"><strong class="text-xs leading-tight break-words min-w-0">${ft50Esc(title)}</strong><span class="text-[11px] font-black shrink-0 ${o.income?'text-emerald-300':'text-amber-200'}">${formatINR(total)}</span></div>${chip?`<span class="self-start mt-1 rounded-full bg-sky-500/15 text-sky-300 text-[8px] font-bold px-1.5 py-0.5">${ft50Esc(chip)}</span>`:''}<p class="text-[10px] text-slate-400 mt-1 leading-snug">${line}</p><p class="text-[10px] mt-0.5 font-semibold">${status}</p>${ftPayControls(Object.assign({},o,{done,pending}))}</div>`;
 }
 // Renders loans + recurring bills into two containers. ctx keeps element ids unique per screen ('p' = Spend tab, 's' = Plus-menu sheet).
+function ftPaySection(title,count,amountText,color,cards,emptyText){
+ return `<div><div class="flex items-center justify-between px-0.5 mb-1.5"><span class="text-[10px] font-extrabold uppercase tracking-wider ${color}">${title} · ${count}</span><span class="text-[10px] text-slate-400 font-mono-val">${amountText}</span></div>${count?`<div class="grid grid-cols-2 gap-2 items-start">${cards}</div>`:`<p class="text-[11px] text-slate-500 px-0.5">${emptyText}</p>`}</div>`;
+}
+// Renders loans + recurring bills, each split into Pending and Paid (fully or partly paid). ctx keeps element ids unique per screen ('p' = Spend tab, 's' = Plus-menu sheet).
 function ftRenderPayLists(ctx,loanEl,billEl){
  const states=ftLoanStates().filter(s=>s.active&&s.balance>=1);window.__ftLoanCtx[ctx]=states;
- if(loanEl)loanEl.className='grid grid-cols-2 gap-2';if(billEl)billEl.className='grid grid-cols-2 gap-2';
- if(loanEl)loanEl.innerHTML=states.map((s,i)=>{
-  const done=s.paidFull;
-  return ftPaymentCard({title:s.name,chip:s.category,total:s.emiDue||s.emi,paid:s.paid,
+ const loanCard=(s,i)=>ftPaymentCard({title:s.name,chip:s.category,total:s.emiDue||s.emi,paid:s.paid,
    line:`Bal ${formatINR(s.balance)} · ${s.monthsLeft===null?'check EMI/rate':s.monthsLeft+' mo left'}${s.autoPaid?' · auto':''}`,
    fullLabel:'Paid fully',partLabel:'Paid partly',fullFn:`ftRecordEmi('${ctx}',${i},'full')`,partFn:`ftRecordEmi('${ctx}',${i},'part')`,undoFn:`ftUndoEmi('${ctx}',${i})`,
    inputId:`ftEmiPart_${ctx}_${i}`,partId:`ftEmiPartBox_${ctx}_${i}`,disabled:!(s.emi>0),note:'No EMI amount set. Edit this loan in the Loans tab.'});
- }).join('')||'<p class="col-span-2 text-xs text-slate-400">No active loans. Add loans in the Loans tab and they will appear here automatically.</p>';
+ if(loanEl){
+  loanEl.className='space-y-3';
+  if(!states.length)loanEl.innerHTML='<p class="text-xs text-slate-400">No active loans. Add loans in the Loans tab and they will appear here automatically.</p>';
+  else{
+   const idx=states.map((s,i)=>i),pend=idx.filter(i=>!(states[i].paid>0)),paid=idx.filter(i=>states[i].paid>0).sort((a,b)=>(states[a].paidFull?1:0)-(states[b].paidFull?1:0));
+   const pendAmt=pend.reduce((t,i)=>t+(states[i].emiDue||states[i].emi),0)+paid.reduce((t,i)=>t+states[i].pending,0),paidAmt=paid.reduce((t,i)=>t+states[i].paid,0);
+   loanEl.innerHTML=ftPaySection('Pending EMIs',pend.length,'due '+formatINR(pend.reduce((t,i)=>t+(states[i].emiDue||states[i].emi),0)),'text-rose-300',pend.map(i=>loanCard(states[i],i)).join(''),'All EMIs for this month are paid ✓')+
+    ftPaySection('Paid EMIs',paid.length,'paid '+formatINR(paidAmt)+(paid.some(i=>states[i].pending>0)?' · '+formatINR(paid.reduce((t,i)=>t+states[i].pending,0))+' still pending':''),'text-emerald-300',paid.map(i=>loanCard(states[i],i)).join(''),'Nothing paid yet this month. Paid and part-paid EMIs appear here.');
+  }
+ }
  if(billEl){
+  billEl.className='space-y-3';
   const rows=ft42Load(FT42_KEY.recurring).map((r,i)=>({...r,_i:i})).sort((a,b)=>String(a.nextDate||'').localeCompare(String(b.nextDate||'')));
-  billEl.innerHTML=rows.map(r=>{
-   const income=String(r.type||'expense').toLowerCase()==='income',total=Number(r.amount)||0,paid=ftRecPaid(r),due=String(r.nextDate||'');
-   return ftPaymentCard({title:r.name,chip:r.subcategory||r.category||'',income,total,paid,line:`${ft50Esc(r.frequency||'Monthly')} · due ${ft50Esc(due||'not set')}${r.variable?' · est.':''} <button type="button" onclick="ft50DeleteRecurring(${r._i})" class="text-rose-300/70 ml-1" aria-label="Delete schedule"><i class="fa-solid fa-trash-can"></i></button>`,
-    fullLabel:income?'Got fully':'Paid fully',partLabel:income?'Got partly':'Paid partly',fullFn:`ftRecordRecurring('${ctx}',${r._i},'full')`,partFn:`ftRecordRecurring('${ctx}',${r._i},'part')`,undoFn:'',inputId:`ftRecPart_${ctx}_${r._i}`,partId:`ftRecPartBox_${ctx}_${r._i}`})
-    ;
-  }).join('')||'<p class="col-span-2 text-xs text-slate-400">No recurring bills yet. Add rent, maintenance, electricity (EB) or any regular payment.</p>';
+  if(!rows.length)billEl.innerHTML='<p class="text-xs text-slate-400">No recurring bills yet. Add rent, maintenance, electricity (EB) or any regular payment.</p>';
+  else{
+   const card=r=>{const income=String(r.type||'expense').toLowerCase()==='income',total=Number(r.amount)||0,paid=ftRecPaid(r),due=String(r.nextDate||'');
+    return ftPaymentCard({title:r.name,chip:r.subcategory||r.category||'',income,total,paid,line:`${ft50Esc(r.frequency||'Monthly')} · due ${ft50Esc(due||'not set')}${r.variable?' · est.':''} <button type="button" onclick="ft50DeleteRecurring(${r._i})" class="text-rose-300/70 ml-1" aria-label="Delete schedule"><i class="fa-solid fa-trash-can"></i></button>`,
+     fullLabel:income?'Got fully':'Paid fully',partLabel:income?'Got partly':'Paid partly',fullFn:`ftRecordRecurring('${ctx}',${r._i},'full')`,partFn:`ftRecordRecurring('${ctx}',${r._i},'part')`,undoFn:'',inputId:`ftRecPart_${ctx}_${r._i}`,partId:`ftRecPartBox_${ctx}_${r._i}`});};
+   const pend=rows.filter(r=>!(ftRecPaid(r)>0)),paid=rows.filter(r=>ftRecPaid(r)>0);
+   billEl.innerHTML=ftPaySection('Pending bills',pend.length,'due '+formatINR(pend.reduce((t,r)=>t+(Number(r.amount)||0),0)),'text-rose-300',pend.map(card).join(''),'No pending bills ✓')+
+    ftPaySection('Paid bills',paid.length,'paid '+formatINR(paid.reduce((t,r)=>t+ftRecPaid(r),0)),'text-emerald-300',paid.map(card).join(''),'Nothing paid yet. Paid and part-paid bills appear here.');
+  }
  }
 }
 function ft50RenderRecurring(){
