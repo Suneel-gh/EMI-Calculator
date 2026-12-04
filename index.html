@@ -7621,8 +7621,14 @@ function ftPaymentCard(o){
  return `<div class="rounded-xl border ${done?'border-emerald-400/25':'border-white/10'} bg-white/5 p-2.5 min-w-0 flex flex-col"><div class="flex items-start justify-between gap-1"><strong class="text-xs leading-tight break-words min-w-0">${ft50Esc(title)}</strong><span class="text-[11px] font-black shrink-0 ${o.income?'text-emerald-300':'text-amber-200'}">${formatINR(total)}</span></div>${chip?`<span class="self-start mt-1 rounded-full bg-sky-500/15 text-sky-300 text-[8px] font-bold px-1.5 py-0.5">${ft50Esc(chip)}</span>`:''}<p class="text-[10px] text-slate-400 mt-1 leading-snug">${line}</p><p class="text-[10px] mt-0.5 font-semibold">${status}</p>${ftPayControls(Object.assign({},o,{done,pending}))}</div>`;
 }
 // Renders loans + recurring bills into two containers. ctx keeps element ids unique per screen ('p' = Spend tab, 's' = Plus-menu sheet).
-function ftPaySection(title,count,amountText,color,cards,emptyText){
- return `<div><div class="flex items-center justify-between px-0.5 mb-1.5"><span class="text-[10px] font-extrabold uppercase tracking-wider ${color}">${title} · ${count}</span><span class="text-[10px] text-slate-400 font-mono-val">${amountText}</span></div>${count?`<div class="grid grid-cols-2 gap-2 items-start">${cards}</div>`:`<p class="text-[11px] text-slate-500 px-0.5">${emptyText}</p>`}</div>`;
+window.__ftOpenBucket=window.__ftOpenBucket||{};
+function ftToggleBucket(ctx,key){
+ const cur=window.__ftOpenBucket[ctx],next=cur===key?'':key;window.__ftOpenBucket[ctx]=next;
+ document.querySelectorAll('[data-bkt-ctx="'+ctx+'"]').forEach(w=>{const open=w.dataset.bkt===next;const body=w.querySelector('[data-bkt-body]'),ch=w.querySelector('[data-bkt-chev]'),hd=w.querySelector('[data-bkt-head]');if(body)body.classList.toggle('hidden',!open);if(ch)ch.style.transform=open?'rotate(180deg)':'';if(hd)hd.setAttribute('aria-expanded',open?'true':'false');});
+}
+function ftPaySection(title,count,amountText,color,cards,emptyText,ctx,key){
+ const open=window.__ftOpenBucket[ctx]===key;
+ return `<div data-bkt-ctx="${ctx}" data-bkt="${key}" class="rounded-xl border border-white/10 bg-white/[0.03]"><button type="button" data-bkt-head aria-expanded="${open}" onclick="ftToggleBucket('${ctx}','${key}')" class="w-full flex items-center justify-between gap-2 px-3 py-2.5 text-left"><span class="text-[10px] font-extrabold uppercase tracking-wider ${color}">${title} · ${count}</span><span class="flex items-center gap-2"><span class="text-[10px] text-slate-400 font-mono-val">${amountText}</span><i data-bkt-chev class="fa-solid fa-chevron-down text-[10px] text-slate-400" style="transition:transform .2s;${open?'transform:rotate(180deg)':''}"></i></span></button><div data-bkt-body class="${open?'':'hidden'} px-2 pb-2">${count?`<div class="grid grid-cols-2 gap-2 items-start">${cards}</div>`:`<p class="text-[11px] text-slate-500 px-1 pb-1">${emptyText}</p>`}</div></div>`;
 }
 // Renders loans + recurring bills, each split into Pending and Paid (fully or partly paid). ctx keeps element ids unique per screen ('p' = Spend tab, 's' = Plus-menu sheet).
 function ftRenderPayLists(ctx,loanEl,billEl){
@@ -7635,10 +7641,11 @@ function ftRenderPayLists(ctx,loanEl,billEl){
   loanEl.className='space-y-3';
   if(!states.length)loanEl.innerHTML='<p class="text-xs text-slate-400">No active loans. Add loans in the Loans tab and they will appear here automatically.</p>';
   else{
+   if(window.__ftOpenBucket[ctx]===undefined)window.__ftOpenBucket[ctx]=states.some(s=>!(s.paid>0))?'loan-pend':undefined;
    const idx=states.map((s,i)=>i),pend=idx.filter(i=>!(states[i].paid>0)),paid=idx.filter(i=>states[i].paid>0).sort((a,b)=>(states[a].paidFull?1:0)-(states[b].paidFull?1:0));
    const pendAmt=pend.reduce((t,i)=>t+(states[i].emiDue||states[i].emi),0)+paid.reduce((t,i)=>t+states[i].pending,0),paidAmt=paid.reduce((t,i)=>t+states[i].paid,0);
-   loanEl.innerHTML=ftPaySection('Pending EMIs',pend.length,'due '+formatINR(pend.reduce((t,i)=>t+(states[i].emiDue||states[i].emi),0)),'text-rose-300',pend.map(i=>loanCard(states[i],i)).join(''),'All EMIs for this month are paid ✓')+
-    ftPaySection('Paid EMIs',paid.length,'paid '+formatINR(paidAmt)+(paid.some(i=>states[i].pending>0)?' · '+formatINR(paid.reduce((t,i)=>t+states[i].pending,0))+' still pending':''),'text-emerald-300',paid.map(i=>loanCard(states[i],i)).join(''),'Nothing paid yet this month. Paid and part-paid EMIs appear here.');
+   loanEl.innerHTML=ftPaySection('Pending EMIs',pend.length,'due '+formatINR(pend.reduce((t,i)=>t+(states[i].emiDue||states[i].emi),0)),'text-rose-300',pend.map(i=>loanCard(states[i],i)).join(''),'All EMIs for this month are paid ✓',ctx,'loan-pend')+
+    ftPaySection('Paid EMIs',paid.length,'paid '+formatINR(paidAmt)+(paid.some(i=>states[i].pending>0)?' · '+formatINR(paid.reduce((t,i)=>t+states[i].pending,0))+' still pending':''),'text-emerald-300',paid.map(i=>loanCard(states[i],i)).join(''),'Nothing paid yet this month. Paid and part-paid EMIs appear here.',ctx,'loan-paid');
   }
  }
  if(billEl){
@@ -7650,9 +7657,10 @@ function ftRenderPayLists(ctx,loanEl,billEl){
     const when=v.rolled?`paid for ${ft50Esc(v.date)} · next ${ft50Esc(due)}`:`due ${ft50Esc(due||'not set')}`;
     return ftPaymentCard({title:r.name,chip:r.subcategory||r.category||'',income,total,paid,line:`${ft50Esc(r.frequency||'Monthly')} · ${when}${r.variable?' · est.':''} <button type="button" onclick="ft50DeleteRecurring(${r._i})" class="text-rose-300/70 ml-1" aria-label="Delete schedule"><i class="fa-solid fa-trash-can"></i></button>`,
      fullLabel:income?'Got fully':'Paid fully',partLabel:income?'Got partly':'Paid partly',fullFn:`ftRecordRecurring('${ctx}',${r._i},'full')`,partFn:`ftRecordRecurring('${ctx}',${r._i},'part')`,undoFn:`ftUndoRecurring('${ctx}',${r._i})`,inputId:`ftRecPart_${ctx}_${r._i}`,partId:`ftRecPartBox_${ctx}_${r._i}`,accId:`ftRecAcc_${ctx}_${r._i}`,accPref:r.account||''});};
+   if(window.__ftOpenBucket[ctx]===undefined)window.__ftOpenBucket[ctx]='bill-pend';
    const pend=rows.filter(r=>!(ftRecView(r).paid>0)),paid=rows.filter(r=>ftRecView(r).paid>0);
-   billEl.innerHTML=ftPaySection('Pending bills',pend.length,'due '+formatINR(pend.reduce((t,r)=>t+(Number(r.amount)||0),0)),'text-rose-300',pend.map(card).join(''),'No pending bills ✓')+
-    ftPaySection('Paid bills',paid.length,'paid '+formatINR(paid.reduce((t,r)=>t+ftRecView(r).paid,0)),'text-emerald-300',paid.map(card).join(''),'Nothing paid yet. Paid and part-paid bills appear here.');
+   billEl.innerHTML=ftPaySection('Pending bills',pend.length,'due '+formatINR(pend.reduce((t,r)=>t+(Number(r.amount)||0),0)),'text-rose-300',pend.map(card).join(''),'No pending bills ✓',ctx,'bill-pend')+
+    ftPaySection('Paid bills',paid.length,'paid '+formatINR(paid.reduce((t,r)=>t+ftRecView(r).paid,0)),'text-emerald-300',paid.map(card).join(''),'Nothing paid yet. Paid and part-paid bills appear here.',ctx,'bill-paid');
   }
  }
 }
