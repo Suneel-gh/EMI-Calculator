@@ -958,6 +958,7 @@ button{transition:filter .16s ease,transform .16s ease}button:hover{filter:brigh
 #ftProfilePage .ft-profile-help summary b{display:block;font-size:12px}
 #ftProfilePage .ft-profile-help summary small{display:block;font-size:10px;color:#94a3b8;margin-top:2px}
 #ftProfilePage .ft-profile-help-num{width:25px;height:25px;flex-shrink:0;display:flex;align-items:center;justify-content:center;border-radius:8px;background:rgba(34,211,238,.1);color:#67e8f9;font-size:10px;font-weight:900}
+#ftProfilePage .ft-about-list{list-style:disc;padding:0 14px 12px 40px;font-size:11px;line-height:1.55;color:#a8b6c9}#ftProfilePage .ft-about-list li{margin-top:5px}#ftProfilePage .ft-about-list b{color:#e2e8f0}#ftProfilePage .ft-profile-help summary .ft-profile-icon{width:30px;height:30px}
 #ftProfilePage .ft-profile-help>p{padding:0 13px 13px 48px;font-size:11px;line-height:1.55;color:#a8b6c9}
 body.ft-light #ftProfilePage .ft-profile-input{background:#fff;color:#111827;border-color:#cbd5e1}
 body.ft-light #ftProfilePage .ft-profile-help{background:#fff;border-color:#dbe3ef}
@@ -1313,74 +1314,92 @@ body { overscroll-behavior-y: none !important; }
         <div id="expenseHistoryContainer" class="space-y-3 pb-6"></div>
       </section>
 
-      <section id="dailySummaryScreen" class="daily-screen hidden space-y-4">
+      <section id="dailySummaryScreen" class="daily-screen hidden space-y-3">
         <div class="flex items-center justify-between px-1">
           <div>
-            <h2 class="text-base font-black text-white">Daily Spends Summary</h2>
-            <p class="text-xs text-slate-400">Cashflow, spending & live balances</p>
+            <h2 class="text-sm font-black text-white">Spending summary</h2>
+            <p class="text-[11px] text-slate-400">Cash flow, accounts and categories in one place</p>
           </div>
-          <input type="month" id="dailyDashMonthSelector" onchange="onDailyDashMonthChanged()" class="bg-slate-900 border border-white/10 text-emerald-300 font-bold rounded-xl px-2.5 py-1.5 text-xs outline-none cursor-pointer">
+          <input type="month" id="dailyDashMonthSelector" onchange="onDailyDashMonthChanged()" class="bg-slate-900 border border-white/10 text-emerald-300 font-bold rounded-lg px-2 py-1 text-[11px] outline-none cursor-pointer">
         </div>
 
-        <div class="bento-tile-emerald rounded-3xl p-5 shadow-xl relative overflow-hidden glass-card">
-          <div class="flex justify-between items-center mb-1">
-            <span class="text-[10px] font-extrabold tracking-widest text-emerald-200/80 uppercase">Net Liquid Wealth</span>
-            <span id="dailyMonthBadge" class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/30">Active</span>
-          </div>
-          <div class="flex items-baseline gap-2 mt-1">
-            <span id="kpiNetLiquidWealth" class="text-3xl font-black text-white tracking-tight font-mono-val">₹0</span>
-            <span class="text-xs text-emerald-200/70 font-medium">(Across accounts)</span>
-          </div>
-
-          <div class="grid grid-cols-3 gap-2 mt-4 pt-4 border-t border-white/10">
-            <div class="bg-black/35 p-2.5 rounded-2xl border border-white/[0.06]">
-              <span class="text-[9px] text-emerald-400 uppercase font-bold block">Income</span>
-              <span id="kpiDailyMonthIncome" class="text-xs font-extrabold text-emerald-400 mt-0.5 block font-mono-val">₹0</span>
-            </div>
-            <div class="bg-black/35 p-2.5 rounded-2xl border border-white/[0.06]">
-              <span class="text-[9px] text-amber-400 uppercase font-bold block">Expenses</span>
-              <span id="kpiDailyMonthExpense" class="text-xs font-extrabold text-amber-400 mt-0.5 block font-mono-val">₹0</span>
-            </div>
-            <div class="bg-black/35 p-2.5 rounded-2xl border border-white/[0.06]">
-              <span class="text-[9px] text-slate-300 uppercase font-bold block">Surplus</span>
-              <span id="kpiDailyMonthSavings" class="text-xs font-extrabold mt-0.5 block font-mono-val text-white">₹0</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-3 gap-2.5">
-          <div class="glass-card rounded-2xl p-3">
-            <span class="text-[9px] font-bold text-slate-400 uppercase block">Today</span>
-            <span id="kpiSummaryTodaySpent" class="text-sm font-black text-white mt-0.5 block font-mono-val">₹0</span>
-          </div>
-          <div class="glass-card rounded-2xl p-3">
-            <span class="text-[9px] font-bold text-slate-400 uppercase block">Last 7 Days</span>
-            <span id="kpiSummaryWeekSpent" class="text-sm font-black text-amber-400 mt-0.5 block font-mono-val">₹0</span>
-          </div>
-          <div class="glass-card rounded-2xl p-3">
-            <span class="text-[9px] font-bold text-slate-400 uppercase block">This Month</span>
-            <span id="kpiSummaryMonthSpent" class="text-sm font-black text-indigo-200 mt-0.5 block font-mono-val">₹0</span>
-          </div>
-        </div>
-
-        <div class="glass-card rounded-3xl p-4 space-y-3">
+        <div class="bento-tile-emerald rounded-2xl p-3.5 shadow-xl relative overflow-hidden glass-card">
           <div class="flex justify-between items-center">
-            <h3 class="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
-              <i class="fa-solid fa-building-columns text-cyan-400"></i> Account Balances
-            </h3>
-            <button type="button" onclick="openAccountModal()" class="text-xs text-cyan-400 hover:underline flex items-center gap-1 font-semibold cursor-pointer">
-              <i class="fa-solid fa-pen-to-square text-[10px]"></i> Edit
-            </button>
+            <span class="text-[9px] font-extrabold tracking-widest text-emerald-200/80 uppercase">Net liquid wealth</span>
+            <span id="dailyMonthBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/30">Active</span>
           </div>
-          <div id="liveAccountBalancesContainer" class="ft-spend-account-carousel flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2" aria-label="Swipe through account balance cards"></div>
+          <div class="flex items-baseline gap-2 mt-0.5">
+            <span id="kpiNetLiquidWealth" class="text-2xl font-black text-white tracking-tight font-mono-val">₹0</span>
+            <span class="text-[10px] text-emerald-200/70 font-medium">across all accounts</span>
+          </div>
+          <div class="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-white/10">
+            <div class="bg-black/35 p-2 rounded-xl border border-white/[0.06]">
+              <span class="text-[9px] text-emerald-400 uppercase font-bold block">Income</span>
+              <span id="kpiDailyMonthIncome" class="text-[13px] font-extrabold text-emerald-400 block font-mono-val leading-tight">₹0</span>
+              <span id="ftSumInDelta" class="text-[9px] text-slate-400 block"></span>
+            </div>
+            <div class="bg-black/35 p-2 rounded-xl border border-white/[0.06]">
+              <span class="text-[9px] text-amber-400 uppercase font-bold block">Expenses</span>
+              <span id="kpiDailyMonthExpense" class="text-[13px] font-extrabold text-amber-400 block font-mono-val leading-tight">₹0</span>
+              <span id="ftSumOutDelta" class="text-[9px] text-slate-400 block"></span>
+            </div>
+            <div class="bg-black/35 p-2 rounded-xl border border-white/[0.06]">
+              <span class="text-[9px] text-slate-300 uppercase font-bold block">Surplus</span>
+              <span id="kpiDailyMonthSavings" class="text-[13px] font-extrabold block font-mono-val text-white leading-tight">₹0</span>
+              <span id="ftSumSavingsRate" class="text-[9px] text-slate-400 block"></span>
+            </div>
+          </div>
+          <div class="mt-2.5"><div class="flex justify-between text-[9px] text-slate-400 mb-1"><span>Income used</span><span id="ftSumUsedPct"></span></div><div class="h-1.5 rounded-full bg-white/10 overflow-hidden"><div id="ftSumUsedBar" class="h-full bg-emerald-400" style="width:0%"></div></div></div>
         </div>
 
-        <div class="glass-card rounded-3xl p-4">
-          <div class="flex justify-between items-center mb-3">
-            <span class="text-xs font-bold text-white uppercase tracking-wider">Top Spending Categories</span>
-            <button type="button" onclick="openExpenseCategoryModal('Expense')" class="text-xs text-indigo-400 hover:underline cursor-pointer">Manage</button>
+        <div class="grid grid-cols-3 gap-2">
+          <div class="glass-card rounded-xl p-2.5">
+            <span class="text-[9px] font-bold text-slate-400 uppercase block">Today</span>
+            <span id="kpiSummaryTodaySpent" class="text-[13px] font-black text-white block font-mono-val">₹0</span>
           </div>
-          <div id="dailyCategoryBreakdownContainer" class="space-y-2"></div>
+          <div class="glass-card rounded-xl p-2.5">
+            <span class="text-[9px] font-bold text-slate-400 uppercase block">Last 7 days</span>
+            <span id="kpiSummaryWeekSpent" class="text-[13px] font-black text-amber-400 block font-mono-val">₹0</span>
+          </div>
+          <div class="glass-card rounded-xl p-2.5">
+            <span class="text-[9px] font-bold text-slate-400 uppercase block">This month</span>
+            <span id="kpiSummaryMonthSpent" class="text-[13px] font-black text-indigo-200 block font-mono-val">₹0</span>
+          </div>
+        </div>
+        <div id="ftSumKpis2" class="grid grid-cols-2 gap-2"></div>
+
+        <div class="glass-card rounded-2xl p-3">
+          <div class="flex items-baseline justify-between"><h3 class="text-xs font-bold text-white">Daily spending</h3><span id="ftSumDailyNote" class="text-[10px] text-slate-400"></span></div>
+          <div class="relative mt-2" style="height:130px"><canvas id="ftSumDailyChart"></canvas></div>
+        </div>
+
+        <div class="glass-card rounded-2xl p-3">
+          <h3 class="text-xs font-bold text-white mb-1.5"><i class="fa-solid fa-lightbulb text-amber-300 mr-1"></i>What stands out</h3>
+          <div id="ftSumInsights" class="space-y-1.5"></div>
+        </div>
+
+        <div class="glass-card rounded-2xl p-3 space-y-2.5">
+          <div class="flex justify-between items-center">
+            <h3 class="text-xs font-bold text-white"><i class="fa-solid fa-building-columns text-cyan-400 mr-1"></i>Accounts</h3>
+            <button type="button" onclick="openAccountModal()" class="text-[11px] text-cyan-400 flex items-center gap-1 font-semibold cursor-pointer"><i class="fa-solid fa-pen-to-square text-[10px]"></i> Edit</button>
+          </div>
+          <div id="ftSumAccMix"></div>
+          <div id="liveAccountBalancesContainer" class="ft-spend-account-carousel flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2" aria-label="Swipe through account balance cards"></div>
+          <div id="ftSumAccTable"></div>
+        </div>
+
+        <div class="glass-card rounded-2xl p-3">
+          <div class="flex justify-between items-center mb-2">
+            <h3 class="text-xs font-bold text-white">Spending by category</h3>
+            <button type="button" onclick="openExpenseCategoryModal('Expense')" class="text-[11px] text-indigo-400 cursor-pointer">Manage</button>
+          </div>
+          <div id="ftSumCatMix" class="mb-2"></div>
+          <div id="dailyCategoryBreakdownContainer" class="space-y-1.5"></div>
+        </div>
+
+        <div class="glass-card rounded-2xl p-3">
+          <h3 class="text-xs font-bold text-white mb-1.5">Biggest expenses</h3>
+          <div id="ftSumTop"></div>
         </div>
       </section>
 
@@ -4337,20 +4356,31 @@ body { overscroll-behavior-y: none !important; }
       catContainer.innerHTML = '';
 
       const sortedCats = Object.entries(catMap).sort((a, b) => b[1] - a[1]);
+      const prevKey = (() => { const p = selectedMonthKey.split('-').map(Number), d = new Date(p[0], p[1] - 2, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); })();
+      const prevCat = {}; expenseRecords.forEach(r => { if (r && r.type === 'Expense' && String(r.date || '').startsWith(prevKey)) prevCat[r.category] = (prevCat[r.category] || 0) + (parseFloat(r.amount) || 0); });
+      const planByCat = {}; ((typeof monthlyBudgets === 'object' && monthlyBudgets && monthlyBudgets[selectedMonthKey]) || []).forEach(b => { planByCat[String(b.category).toLowerCase()] = (planByCat[String(b.category).toLowerCase()] || 0) + (Number(b.plannedAmount) || 0); });
+      const pal = ['#38bdf8', '#f59e0b', '#a78bfa', '#34d399', '#fb7185', '#facc15', '#22d3ee', '#94a3b8'];
+      const mix = document.getElementById('ftSumCatMix');
+      if (mix) mix.innerHTML = sortedCats.length ? `<div class="flex h-2 rounded-full overflow-hidden">${sortedCats.slice(0, 7).map(([c, v], i) => `<span style="width:${(v / monthExpense * 100).toFixed(1)}%;background:${pal[i]}"></span>`).join('')}${sortedCats.length > 7 ? `<span style="flex:1;background:${pal[7]}"></span>` : ''}</div>` : '';
       if (sortedCats.length === 0) {
         catContainer.innerHTML = '<div class="text-xs text-slate-500 text-center py-2">No expenses logged for this month yet.</div>';
       } else {
-        sortedCats.forEach(([cat, val]) => {
-          const pct = monthExpense > 0 ? ((val / monthExpense) * 100).toFixed(0) : 0;
+        const esc = v => (typeof escapeHTML === 'function' ? escapeHTML(String(v)) : String(v));
+        sortedCats.forEach(([cat, val], i) => {
+          const pct = monthExpense > 0 ? Math.round((val / monthExpense) * 100) : 0;
+          const prev = prevCat[cat] || 0, chg = prev > 0 ? Math.round((val - prev) / prev * 100) : null;
+          const plan = planByCat[String(cat).toLowerCase()] || 0, used = plan > 0 ? val / plan * 100 : null;
+          const col = used === null ? pal[i % pal.length] : used > 100 ? '#fb7185' : used >= 80 ? '#f59e0b' : '#34d399';
           const rowEl = document.createElement('div');
-          rowEl.className = "flex justify-between items-center text-xs p-2.5 bg-white/[0.03] rounded-xl border border-white/[0.06] cursor-pointer hover:border-indigo-400/40 transition";
+          rowEl.className = "text-xs px-2.5 py-2 bg-white/[0.03] rounded-xl border border-white/[0.06] cursor-pointer active:bg-white/[0.06] transition";
           rowEl.setAttribute("role", "button"); rowEl.tabIndex = 0; rowEl.onclick = () => openSummaryDrilldown("category", cat, selectedMonthKey); rowEl.onkeydown = e => { if(e.key === "Enter" || e.key === " "){ e.preventDefault(); openSummaryDrilldown("category", cat, selectedMonthKey); } };
           rowEl.innerHTML = `
-            <div class="flex items-center gap-2.5">
-              <span class="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-amber-500/20 text-amber-300 w-10 text-center font-mono-val">${pct}%</span>
-              <span class="font-bold text-white text-xs">${cat}</span>
+            <div class="flex justify-between items-baseline gap-2">
+              <span class="font-bold text-white text-[12px] truncate"><span class="inline-block w-2 h-2 rounded-full mr-1.5" style="background:${pal[Math.min(i, 7)]}"></span>${esc(cat)}</span>
+              <span class="font-extrabold text-slate-100 font-mono-val shrink-0">${formatINR(val)}</span>
             </div>
-            <span class="font-extrabold text-slate-100 font-mono-val">${formatINR(val)}</span>
+            <div class="h-1 rounded-full bg-white/10 mt-1.5 overflow-hidden"><div class="h-full rounded-full" style="width:${Math.min(100, used === null ? pct : used).toFixed(0)}%;background:${col}"></div></div>
+            <div class="flex justify-between text-[9px] mt-1 text-slate-400"><span>${pct}% of spend${plan > 0 ? ` · ${Math.round(used)}% of ${formatINR(plan)} plan` : ''}</span><span class="${chg === null ? '' : chg > 10 ? 'text-rose-300' : chg < -10 ? 'text-emerald-300' : ''}">${chg === null ? (prev === 0 ? 'new' : '') : (chg >= 0 ? '↑' : '↓') + Math.abs(chg) + '% vs last month'}</span></div>
           `;
           catContainer.appendChild(rowEl);
         });
@@ -6598,19 +6628,22 @@ async function ftSavePersonalDetails(event){
  notify('Personal details saved.');
 }
 function ftOpenAboutFinTrack(){
- const pages=[
-  ['Home','Your financial overview. See available account balances, monthly income and expenses, budget progress, EMI commitments and recent spending. Tap a figure or card to open the related details.'],
-  ['Spent','Record and review income, expenses and transfers. Use the transaction feed, account/category drilldowns, trends, calendar and recurring entries to understand where money moves.'],
-  ['Budget','Set required and planned amounts by category, review actual spending against both, manage monthly carry-forward, and use Horizons for longer-term allocations.'],
-  ['Loans / Debt','Track each loan, outstanding balance, interest rate and EMI. Review debt summaries, trends and payoff scenarios. Keep balances and rates updated for meaningful estimates.'],
-  ['Money','Review your estimated safe-to-spend amount after required budgets, estimated unpaid EMIs and your protected cash reserve. Explore monthly pressure, spending patterns, loan priorities and suggested next actions.'],
-  ['Financial Insights','Review cash flow, income, expenses, budget performance, category trends and loan pressure over the selected date range. Figures depend on the transactions and budget data recorded in FinTrack.'],
-  ['Calendar','View transactions by date and inspect each day’s income and expense activity. Select a date to open its transaction details.'],
-  ['Profile','Manage personal details, manual cloud sync, sign-in/cloud status, app preferences and this help guide.']
+ const sec=[
+  ['fa-house','#38bdf8','Today (Home)','Your daily snapshot.',['Total balance across accounts, this month’s income and spending with change against last month.','Budget used so far, EMI load and total debt at a glance.','Top spending categories as a chart. Tap any tile to jump to the full detail.']],
+  ['fa-list-check','#34d399','Spend','Everything you earn and spend. Five tabs along the top:',['<b>Summary:</b> net liquid wealth, income vs expenses, daily spending chart, what stands out, account-wise in/out and category-wise spending with budget and last-month comparison, plus your biggest expenses. Pick any month.','<b>Feed:</b> every transaction with search, filters and edit/delete.','<b>Trends:</b> weekly, monthly, category and net cash-flow charts.','<b>Calendar:</b> tap a date to see that day’s income and expenses.','<b>Recurring:</b> all your loans and recurring bills in one place with Paid fully / Paid partly buttons, plus add rent, maintenance, electricity and similar bills.']],
+  ['fa-plus','#a78bfa','Plus button (quick add)','One tap to record things from anywhere:',['<b>Income, Spent, Transfer:</b> add a transaction. Transfers move money between your accounts and are never counted as income or spending.','<b>Recurring:</b> a pop-up with every loan EMI and recurring bill so you can mark them paid in a tap. Paying an EMI creates an expense (category EMI, loan name as note).','<b>Add new loan:</b> create a loan without opening the Loans tab.']],
+  ['fa-chart-pie','#f59e0b','Plan (Budget)','Decide how much each category may use. Tabs:',['<b>Overview:</b> monthly budgets by category with required vs planned amounts, progress and an Add budget button.','<b>Horizons:</b> longer-term allocations such as a trip or annual expenses.','<b>History:</b> past months compared with what you planned.','<b>Goals:</b> savings targets and monthly contribution needed.','<b>Financial Insights:</b> cash flow, budget performance and category trends for any date range.']],
+  ['fa-scale-balanced','#fb7185','Loans','Every loan with an accurate balance and months left. Tabs:',['<b>Summary:</b> total outstanding, EMI paid vs pending this month, and a compact tile per loan with progress, interest left, payoff month and Paid fully / Paid partly buttons. Finished loans move to Closed loans.','<b>Trends:</b> debt-free path by loan, principal vs interest, and EMI load over time.','<b>Payoff:</b> forecasts and what-if scenarios for faster repayment.','Months left is calculated from balance, EMI and interest rate, and drops by one each time you mark an EMI paid.']],
+  ['fa-wallet','#22d3ee','Money','Your financial health in one screen:',['Net worth, cash runway, savings rate, EMI load and the expected cash at month end.','Payments coming up in the next 14 days and a 6-month cash-flow chart.','Safe-to-spend estimate, spending pressure, loan priorities and suggested next actions.','Your savings goals with progress.']],
+  ['fa-user','#c4b5fd','You (Profile)','Account and settings:',['Personal details and cloud sign-in, manual Sync now and cloud status.','AI Advisor on/off, default timezone, theme and preferences.','Financial intelligence emails: daily, weekly, mid-month and monthly dashboards sent as a single image.','This guide.']]
  ];
- const rows=pages.map(([title,desc],i)=>`<details class="ft-profile-help"><summary><span class="ft-profile-help-num">${i+1}</span><span class="flex-1 min-w-0"><b>${title}</b><small>What this page does</small></span><i class="fa-solid fa-chevron-down text-slate-500 text-xs"></i></summary><p>${desc}</p></details>`).join('');
- ftProfileShell(`<div class="flex items-center justify-between gap-3 mb-3"><button type="button" onclick="openFinTrackProfile()" class="ft-profile-back"><i class="fa-solid fa-arrow-left"></i> Your Profile</button><span class="text-[10px] text-slate-400">User guide</span></div>
- <div class="ft-profile-panel p-4 mb-3"><div class="flex items-center gap-3"><span class="ft-profile-icon !w-11 !h-11"><i class="fa-solid fa-book-open"></i></span><div><h3 class="font-black text-base">About FinTrack</h3><p class="ft-profile-sub">A simple guide to every page and its features.</p></div></div><p class="text-xs text-slate-400 mt-3">Open each section to understand what it is for and how to use it. Use the relevant page to enter or update information; this guide does not change your financial records.</p></div><div class="space-y-2">${rows}</div><div class="ft-profile-panel p-3 mt-3"><b class="text-xs">Useful habits</b><ul class="list-disc pl-4 mt-2 space-y-1 text-[11px] text-slate-400"><li>Record transactions regularly and choose the correct account.</li><li>Keep loan balances, EMIs and interest rates current.</li><li>Review required and planned budgets separately.</li><li>Use Sync Now after important changes and confirm the connected status.</li><li>Export a backup periodically and protect your sign-in credentials.</li></ul></div>`);
+ const rows=sec.map(([icon,color,title,intro,pts],i)=>`<details class="ft-profile-help" ${i===0?'open':''}><summary><span class="ft-profile-icon" style="color:${color}"><i class="fa-solid ${icon}"></i></span><span class="flex-1 min-w-0"><b>${title}</b><small>${intro}</small></span><i class="fa-solid fa-chevron-down text-slate-500 text-xs"></i></summary><ul class="ft-about-list">${pts.map(p=>`<li>${p}</li>`).join('')}</ul></details>`).join('');
+ const tips=['Record transactions daily, even small ones. Every chart and report depends on them.','Mark EMIs and bills paid from Spend → Recurring or the Plus button so loans and balances stay correct.','Keep account balances and loan details current. Use Edit if something drifts.','Use Transfer for moving money between your own accounts so income and spending stay accurate.','Open the app once a day so your email report has fresh data.'];
+ ftProfileShell(`<div class="max-w-md mx-auto"><div class="flex items-center justify-between gap-3 mb-3"><button type="button" onclick="openFinTrackProfile()" class="ft-profile-back"><i class="fa-solid fa-arrow-left"></i> Your Profile</button><span class="text-[10px] text-slate-400">About me</span></div>
+ <div class="ft-profile-panel p-4 mb-3" style="background:radial-gradient(ellipse at 100% 0%,rgba(34,211,238,.18),transparent 55%),linear-gradient(145deg,rgba(9,27,48,.97),rgba(5,15,30,.98))"><div class="flex items-center gap-3"><span class="ft-profile-icon !w-11 !h-11" style="color:#22d3ee"><i class="fa-solid fa-wallet"></i></span><div><h3 class="font-black text-base">About FinTrack</h3><p class="ft-profile-sub">Your personal money tracker and planner</p></div></div>
+ <p class="text-[12px] text-slate-300 mt-3 leading-relaxed">FinTrack keeps your income, spending, accounts, budgets, loans and goals in one place. Data is saved on your device first and can be backed up to your cloud account. Open a section below to see what each tab does.</p></div>
+ <div class="space-y-2">${rows}</div>
+ <div class="ft-profile-panel p-3.5 mt-3"><b class="text-xs">Getting the most from FinTrack</b><ul class="ft-about-list !p-0 !pl-4 mt-2">${tips.map(t=>`<li>${t}</li>`).join('')}</ul></div></div>`);
  document.getElementById('ftProfilePage').dataset.view='about';
 }
 // FinTrack Advisor visibility preference. This controls only the advisor entry point;
@@ -6624,6 +6657,7 @@ function ftToggleAIChatEnabled(){
  if(typeof notify==='function')notify(next?'FinTrack Advisor enabled.':'FinTrack Advisor disabled.');
  openFinTrackProfile();
 }
+function ftProfileSection(title){return `<div class="text-[10px] uppercase tracking-[.16em] text-slate-500 font-bold px-1 mt-4 mb-1.5">${title}</div>`;}
 function openFinTrackProfile(){
  document.getElementById('ftPersistentNav')?.classList.remove('hidden');updateFinTrackNav('profile');
  ['hubViewContainer','dailyModuleContainer','plannerModuleContainer','debtModuleContainer','ftInsightsPage','ftPlanningWorkspace','ftMoneyManagerPage'].forEach(id=>document.getElementById(id)?.classList.add('hidden'));
@@ -6635,18 +6669,33 @@ function openFinTrackProfile(){
  const initials=displayName.split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0]).join('').toUpperCase()||'FT';
  const online=typeof navigator==='undefined'||navigator.onLine!==false;
  const status=online?(cloudSyncInProgress?'Syncing':(user&&firestoreDB?'Connected':'Not connected')):'Offline';
- const statusColor=status==='Connected'?'text-emerald-300':status==='Syncing'?'text-amber-300':'text-slate-400';
- const row=(icon,title,sub,action,tone='')=>`<button type="button" class="ft-profile-row" onclick="${action}"><span class="ft-profile-icon" style="${tone}"><i class="fa-solid ${icon}"></i></span><span class="flex-1 min-w-0"><span class="block font-bold">${title}</span>${sub?`<span class="ft-profile-sub">${sub}</span>`:''}</span><i class="fa-solid fa-chevron-right text-slate-400 text-[10px]"></i></button>`;
- ftProfileShell(`<div class="mb-3"><p class="text-[10px] uppercase tracking-[.18em] text-cyan-300 font-bold">ACCOUNT & HELP</p><h2 class="text-xl font-black text-white mt-1">Your Profile</h2></div>
- <div class="ft-profile-panel mb-3"><button type="button" class="w-full flex items-center gap-3 p-3 text-left" onclick="ftOpenPersonalDetails()"><span class="w-12 h-12 rounded-full flex items-center justify-center text-sm font-black text-white shrink-0" style="background:linear-gradient(135deg,#3b82f6,#7c3aed)">${ftProfileEscape(initials)}</span><span class="flex-1 min-w-0"><b class="block text-sm text-white">${ftProfileEscape(displayName)}</b><span class="ft-profile-sub break-all">${ftProfileEscape(email)}</span><span class="text-[10px] text-cyan-300 block mt-1">View / edit personal details</span></span><i class="fa-solid fa-chevron-right text-slate-300"></i></button></div>
- <div class="ft-profile-panel mb-3"><button id="ftProfileSyncButton" type="button" class="ft-profile-row" onclick="manualSyncNow()"><span class="ft-profile-icon" style="color:#38bdf8"><i class="fa-solid fa-arrows-rotate"></i></span><span class="flex-1 min-w-0"><span class="block font-bold">Sync Now</span><span class="ft-profile-sub">Manually sync your saved records with your cloud account</span></span><i class="fa-solid fa-chevron-right text-slate-400 text-[10px]"></i></button><div class="px-3 py-2 border-t border-white/5"><p id="ftProfileSyncResult" role="status" class="text-[10px] text-slate-400">Automatic sync remains enabled. Select Sync Now to run a manual sync.</p></div>${row('fa-cloud','Cloud Status',`${status} · ${email}`,'openAuthModal()','color:#34d399')}<div class="px-3 pb-3 text-[10px] text-slate-500">Cloud Status opens sign in / sign up. Sync is available after connecting your account.</div></div>
- <div class="ft-profile-panel mb-3"><button id="ftProfileAIChatToggle" type="button" class="ft-profile-row" onclick="ftToggleAIChatEnabled()"><span class="ft-profile-icon" style="color:#a78bfa"><i class="fa-solid fa-comments"></i></span><span class="flex-1 min-w-0"><span class="block font-bold">FinTrack AI Advisor</span><span class="ft-profile-sub">${ftIsAIChatEnabled()?'Enabled · Advisor icon is available':'Disabled · Advisor icon is hidden'}</span></span><span id="ftProfileAIChatState" class="text-[10px] font-extrabold rounded-full px-2 py-1 ${ftIsAIChatEnabled()?'text-emerald-300 bg-emerald-500/10':'text-slate-400 bg-slate-500/10'}">${ftIsAIChatEnabled()?'ON':'OFF'}</span><i class="fa-solid fa-chevron-right text-slate-400 text-[10px]"></i></button><div class="px-3 pb-3 text-[10px] text-slate-500">Turn the advisor entry point on or off. Your conversations and financial records are not deleted when disabled.</div></div>
- ${ftRenderTimezoneSetting()}
- <div class="ft-profile-panel mb-3">${row('fa-gear','App Preferences','Theme and application configuration','openUnifiedSettings()','color:#a78bfa')}${row('fa-circle-info','About FinTrack','Learn what each page and feature does','ftOpenAboutFinTrack()','color:#22d3ee')}${row('fa-envelope','Financial Intelligence Emails','Daily, weekly, mid-month and monthly financial reviews','ftOpenEmailReportSettings()','color:#fbbf24')}</div>
- <div class="ft-profile-panel p-3"><b class="text-xs">Helpful account practices</b><ul class="list-disc pl-4 mt-2 space-y-1 text-[11px] text-slate-400"><li>Keep your email account secure and use a strong password.</li><li>Check Cloud Status after manual sync.</li><li>Keep a separate backup of important financial data.</li></ul></div>
- <p class="text-center text-[10px] text-slate-600 mt-4">FinTrack · Your money, your decisions</p>`);
+ const statusColor=status==='Connected'?'text-emerald-300 bg-emerald-500/10':status==='Syncing'?'text-amber-300 bg-amber-500/10':'text-slate-300 bg-slate-500/15';
+ const aiOn=ftIsAIChatEnabled();
+ let nTx=0,nAcc=0,nLoan=0;try{nTx=(expenseRecords||[]).length;nAcc=(accountsList||[]).length;nLoan=ftLoanStates().filter(s=>s.active&&s.balance>=1).length;}catch(_){}
+ const row=(icon,title,sub,action,tone='',extra='')=>`<button type="button" class="ft-profile-row" onclick="${action}"><span class="ft-profile-icon" style="${tone}"><i class="fa-solid ${icon}"></i></span><span class="flex-1 min-w-0"><span class="block font-bold text-[13px]">${title}</span>${sub?`<span class="ft-profile-sub">${sub}</span>`:''}</span>${extra}<i class="fa-solid fa-chevron-right text-slate-500 text-[10px]"></i></button>`;
+ ftProfileShell(`<div class="max-w-md mx-auto">
+ <button type="button" onclick="ftOpenPersonalDetails()" class="w-full text-left rounded-2xl p-4 border border-white/10 relative overflow-hidden" style="background:radial-gradient(ellipse at 90% 0%,rgba(124,58,237,.35),transparent 55%),linear-gradient(135deg,rgba(15,35,75,.97),rgba(7,15,32,.98))">
+  <div class="flex items-center gap-3"><span class="w-14 h-14 rounded-full flex items-center justify-center text-base font-black text-white shrink-0" style="background:linear-gradient(135deg,#3b82f6,#7c3aed);box-shadow:0 6px 18px #4f46e555">${ftProfileEscape(initials)}</span>
+  <span class="flex-1 min-w-0"><b class="block text-base text-white truncate">${ftProfileEscape(displayName)}</b><span class="block text-[11px] text-slate-300 truncate">${ftProfileEscape(email)}</span><span class="inline-flex items-center gap-1 mt-1.5 text-[9px] font-extrabold rounded-full px-2 py-0.5 ${statusColor}"><i class="fa-solid fa-circle text-[5px]"></i>${status}</span></span>
+  <span class="text-[10px] text-cyan-300 font-bold shrink-0">Edit <i class="fa-solid fa-chevron-right text-[9px]"></i></span></div>
+  <div class="grid grid-cols-3 gap-2 mt-3.5 pt-3 border-t border-white/10 text-center"><div><div class="text-sm font-black font-mono-val text-white">${nTx.toLocaleString('en-IN')}</div><div class="text-[9px] text-slate-400">Transactions</div></div><div><div class="text-sm font-black font-mono-val text-white">${nAcc}</div><div class="text-[9px] text-slate-400">Accounts</div></div><div><div class="text-sm font-black font-mono-val text-white">${nLoan}</div><div class="text-[9px] text-slate-400">Active loans</div></div></div>
+ </button>
+ ${ftProfileSection('Account & sync')}
+ <div class="ft-profile-panel"><button id="ftProfileSyncButton" type="button" class="ft-profile-row" onclick="manualSyncNow()"><span class="ft-profile-icon" style="color:#38bdf8"><i class="fa-solid fa-arrows-rotate"></i></span><span class="flex-1 min-w-0"><span class="block font-bold text-[13px]">Sync now</span><span class="ft-profile-sub">Back up your records to your cloud account</span></span><i class="fa-solid fa-chevron-right text-slate-500 text-[10px]"></i></button>
+ ${row('fa-cloud','Cloud status',ftProfileEscape(status)+' · '+ftProfileEscape(email),'openAuthModal()','color:#34d399')}
+ <div class="px-3.5 py-2 border-t border-white/5"><p id="ftProfileSyncResult" role="status" class="text-[10px] text-slate-400 leading-snug">Automatic sync stays on. Use Sync now for a manual backup. Cloud status opens sign in / sign up.</p></div></div>
+ ${ftProfileSection('Preferences')}
+ <div class="ft-profile-panel"><button id="ftProfileAIChatToggle" type="button" class="ft-profile-row" onclick="ftToggleAIChatEnabled()"><span class="ft-profile-icon" style="color:#a78bfa"><i class="fa-solid fa-comments"></i></span><span class="flex-1 min-w-0"><span class="block font-bold text-[13px]">FinTrack AI Advisor</span><span class="ft-profile-sub">${aiOn?'Advisor icon is visible':'Advisor icon is hidden. Your data is kept.'}</span></span><span id="ftProfileAIChatState" class="text-[10px] font-extrabold rounded-full px-2.5 py-1 ${aiOn?'text-emerald-300 bg-emerald-500/10':'text-slate-400 bg-slate-500/10'}">${aiOn?'ON':'OFF'}</span></button>
+ ${row('fa-gear','App preferences','Theme and app configuration','openUnifiedSettings()','color:#a78bfa')}
+ ${row('fa-envelope','Financial intelligence emails','Daily, weekly, mid-month and monthly reports','ftOpenEmailReportSettings()','color:#fbbf24')}</div>
+ ${ftRenderTimezoneSetting().replace('ft-profile-panel mb-3 p-3','ft-profile-panel p-3 mt-2.5')}
+ ${ftProfileSection('Help')}
+ <div class="ft-profile-panel">${row('fa-circle-info','About me · App guide','What each tab does and how to use it','ftOpenAboutFinTrack()','color:#22d3ee')}
+ <details class="px-3.5 py-2.5 border-t border-white/5"><summary class="text-[12px] font-bold cursor-pointer list-none flex items-center gap-2"><span class="ft-profile-icon" style="color:#34d399"><i class="fa-solid fa-shield-halved"></i></span><span class="flex-1">Good account practices</span><i class="fa-solid fa-chevron-down text-slate-500 text-[10px]"></i></summary><ul class="list-disc pl-5 mt-2 space-y-1 text-[11px] text-slate-400"><li>Keep your email account secure and use a strong password.</li><li>Check cloud status after a manual sync.</li><li>Keep a separate backup of important financial data.</li></ul></details></div>
+ <p class="text-center text-[10px] text-slate-600 mt-5">FinTrack · Your money, your decisions</p></div>`);
  page.dataset.view='home';
 }
+
 
 // -------------------------------------------------------------
 // DAILY EMAIL REPORT — Google Apps Script bridge (optional add-on)
@@ -8805,6 +8854,82 @@ function render(){
 window.ftRenderMoneyOverview=render;
 const prev=window.openFinTrackMoneyManager;
 if(typeof prev==='function'&&!prev.__moWrapped){const w=function(){const r=prev.apply(this,arguments);try{render();}catch(e){console.warn(e);}return r;};w.__moWrapped=true;window.openFinTrackMoneyManager=w;}
+})();
+</script>
+<script id="ft-summary-extras">
+(function(){
+'use strict';
+const esc=v=>escapeHTML(String(v==null?'':v));
+const money=v=>formatINR(Math.round(Number(v)||0));
+const fmt=v=>{const n=Math.abs(+v||0),s=(+v||0)<0?'-':'';return s+'₹'+(n>=1e7?(n/1e7).toFixed(1)+'Cr':n>=1e5?(n/1e5).toFixed(n>=1e6?0:1)+'L':n>=1e3?(n/1e3).toFixed(n>=1e4?0:1)+'k':Math.round(n));};
+const pal=['#38bdf8','#f59e0b','#a78bfa','#34d399','#fb7185','#facc15','#22d3ee','#94a3b8'];
+const addM=(k,n)=>{const p=k.split('-').map(Number),d=new Date(p[0],p[1]-1+n,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');};
+const tile=(label,val,sub,color)=>`<div class="glass-card rounded-xl p-2.5 min-w-0"><div class="text-[9px] uppercase tracking-wider text-slate-400 font-bold">${label}</div><div class="text-[13px] font-black font-mono-val leading-tight mt-0.5 ${color||''}">${val}</div><div class="text-[9px] text-slate-400 mt-0.5 leading-snug truncate">${sub||''}</div></div>`;
+const delta=(cur,prev,upBad)=>{if(!(prev>0))return '';const c=Math.round((cur-prev)/prev*100);const bad=upBad?c>0:c<0;return `<span class="${Math.abs(c)<3?'text-slate-400':bad?'text-rose-300':'text-emerald-300'}">${c>=0?'↑':'↓'}${Math.abs(c)}% vs last mo</span>`;};
+function extras(){
+ const sel=document.getElementById('dailyDashMonthSelector');if(!sel||!document.getElementById('ftSumKpis2'))return;
+ const today=ftDateKeyInTimezone(),curM=today.slice(0,7),mk=sel.value||curM,isCur=mk===curM,prevK=addM(mk,-1);
+ const [yy,mm]=mk.split('-').map(Number),dim=new Date(yy,mm,0).getDate();
+ const dom=isCur?Number(today.slice(8,10)):(mk<curM?dim:0);
+ const recs=(Array.isArray(expenseRecords)?expenseRecords:[]).filter(Boolean);
+ const inM=r=>String(r.date||'').startsWith(mk),inP=r=>String(r.date||'').startsWith(prevK);
+ const sum=(f)=>recs.filter(f).reduce((a,r)=>a+(parseFloat(r.amount)||0),0);
+ const inc=sum(r=>inM(r)&&r.type==='Income'),exp=sum(r=>inM(r)&&r.type==='Expense'),pInc=sum(r=>inP(r)&&r.type==='Income'),pExp=sum(r=>inP(r)&&r.type==='Expense');
+ const set=(id,h)=>{const e=document.getElementById(id);if(e)e.innerHTML=h;};
+ set('ftSumInDelta',delta(inc,pInc,false));set('ftSumOutDelta',delta(exp,pExp,true));
+ const sr=inc>0?(inc-exp)/inc*100:null;set('ftSumSavingsRate',sr===null?'':`<span class="${sr<10?'text-rose-300':sr<20?'text-amber-300':'text-emerald-300'}">${Math.round(sr)}% saved</span>`);
+ const used=inc>0?exp/inc*100:(exp>0?100:0);set('ftSumUsedPct',inc>0?Math.round(used)+'% of income':(exp>0?'no income recorded':''));
+ const bar=document.getElementById('ftSumUsedBar');if(bar){bar.style.width=Math.min(100,used).toFixed(0)+'%';bar.style.background=used>100?'#fb7185':used>80?'#f59e0b':'#34d399';}
+ // detail numbers
+ const exps=recs.filter(r=>inM(r)&&r.type==='Expense'),byDay={};exps.forEach(r=>{const d=Number(String(r.date).slice(8,10));byDay[d]=(byDay[d]||0)+(parseFloat(r.amount)||0);});
+ const days=Math.max(1,dom),avg=exp/days,proj=isCur&&dom>0?exp/dom*dim:exp;
+ let noSpend=0;for(let d=1;d<=dom;d++)if(!byDay[d])noSpend++;
+ const big=exps.slice().sort((a,b)=>(parseFloat(b.amount)||0)-(parseFloat(a.amount)||0))[0];
+ const cnt=recs.filter(r=>inM(r)&&(r.type==='Income'||r.type==='Expense')).length;
+ set('ftSumKpis2',
+  tile('Avg per day',money(avg),dom?`over ${dom} day${dom>1?'s':''}`:'')+
+  tile(isCur?'Month-end pace':'Month total',isCur&&dom<7?'—':money(proj),isCur&&dom<7?'needs 7 days of data':isCur&&pExp>0?(proj>=pExp?'↑':'↓')+Math.abs(Math.round((proj-pExp)/pExp*100))+'% vs last month':(pExp>0?'last month '+fmt(pExp):''),isCur&&dom>=7&&pExp>0&&proj>pExp*1.1?'text-rose-300':'')+
+  tile('No-spend days',noSpend+' of '+dom,dom?Math.round(noSpend/dom*100)+'% of days':'')+
+  tile('Biggest expense',big?money(big.amount):'—',big?esc(String(big.note||big.category||'').slice(0,22)):'')+
+  tile('Transactions',String(cnt),'income + expenses')+
+  tile('Spent / income',inc>0?Math.round(exp/inc*100)+'%':'—',inc>0?`${fmt(exp)} of ${fmt(inc)}`:'no income yet'));
+ // daily chart
+ const c=document.getElementById('ftSumDailyChart');
+ if(c&&typeof Chart!=='undefined'){try{ftApplyChartDefaults();}catch(_){}
+  const old=Chart.getChart(c);if(old)old.destroy();
+  const labels=[],data=[],cols=[];const maxV=Math.max(0,...Object.values(byDay),0);
+  for(let d=1;d<=dim;d++){labels.push(String(d));data.push(Math.round(byDay[d]||0));cols.push(d>dom&&isCur?'rgba(148,163,184,.12)':(byDay[d]===maxV&&maxV>0?'#fb7185':'#38bdf8'));}
+  new Chart(c.getContext('2d'),{type:'bar',data:{labels,datasets:[{label:'Spent',data,backgroundColor:cols,borderRadius:2,order:1},{type:'line',label:'Daily average',data:labels.map(()=>Math.round(avg)),borderColor:'#facc15',borderWidth:1.2,borderDash:[4,3],pointRadius:0,order:0}]},
+   options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{title:i=>'Day '+i[0].label,label:x=>x.dataset.label+': '+formatINR(x.parsed.y)}}},scales:{x:{grid:{display:false},ticks:{maxTicksLimit:10,maxRotation:0}},y:{beginAtZero:true,ticks:{maxTicksLimit:4,callback:v=>fmt(v)}}}}});
+  set('ftSumDailyNote',maxV>0?'peak day '+fmt(maxV)+' · avg '+fmt(avg):'no spending yet');}
+ // insights
+ const ins=[];
+ if(inc>0)ins.push(sr>=20?`You are saving <b class="text-emerald-300">${Math.round(sr)}%</b> of income, above the 20% guideline.`:sr>=0?`Saving rate is <b class="${sr<10?'text-rose-300':'text-amber-300'}">${Math.round(sr)}%</b>. Aim for 20% or more.`:`Spending is <b class="text-rose-300">${fmt(exp-inc)}</b> more than income this month.`);
+ const cats={};exps.forEach(r=>{cats[r.category]=(cats[r.category]||0)+(parseFloat(r.amount)||0);});
+ const top=Object.entries(cats).sort((a,b)=>b[1]-a[1])[0];
+ if(top&&exp>0)ins.push(`<b class="text-white">${esc(top[0])}</b> is your biggest category at <b>${Math.round(top[1]/exp*100)}%</b> of spending (${fmt(top[1])}).`);
+ if(isCur&&pExp>0&&dom>=7)ins.push(`At this pace you will spend <b class="${proj>pExp?'text-rose-300':'text-emerald-300'}">${fmt(proj)}</b> this month, ${proj>pExp?'above':'below'} last month's ${fmt(pExp)}.`);
+ const wd=[0,0,0,0,0,0,0],wc=[0,0,0,0,0,0,0];for(let d=1;d<=dom;d++){const w=new Date(yy,mm-1,d).getDay();wd[w]+=byDay[d]||0;wc[w]++;}
+ const wa=wd.map((v,i)=>wc[i]>=2?v/wc[i]:0),wi=wa.indexOf(Math.max(...wa));
+ if(wa[wi]>0&&avg>0&&wa[wi]>avg*1.3)ins.push(`<b class="text-white">${['Sundays','Mondays','Tuesdays','Wednesdays','Thursdays','Fridays','Saturdays'][wi]}</b> cost the most, about ${fmt(wa[wi])} a day against ${fmt(avg)} overall.`);
+ if(big&&exp>0&&(parseFloat(big.amount)||0)/exp>0.25)ins.push(`One expense, <b>${esc(String(big.note||big.category))}</b>, is <b>${Math.round((parseFloat(big.amount)||0)/exp*100)}%</b> of the month's spending.`);
+ set('ftSumInsights',ins.length?ins.slice(0,4).map(t=>`<p class="text-[11px] text-slate-300 leading-snug pl-3 relative"><span class="absolute left-0 top-1.5 w-1.5 h-1.5 rounded-full bg-amber-300"></span>${t}</p>`).join(''):'<p class="text-[11px] text-slate-500">Add a few transactions to see insights.</p>');
+ // accounts: mix + account-wise table
+ const bal=calculateAccountBalances(),names=(accountsList||[]).map(a=>a.name);
+ const pos=names.map(n=>[n,Math.max(0,bal[n]||0)]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]),tot=pos.reduce((a,x)=>a+x[1],0);
+ set('ftSumAccMix',tot>0?`<div class="flex h-2 rounded-full overflow-hidden">${pos.map((x,i)=>`<span style="width:${(x[1]/tot*100).toFixed(1)}%;background:${pal[Math.min(i,7)]}"></span>`).join('')}</div><div class="flex flex-wrap gap-x-3 gap-y-0.5 mt-1.5">${pos.slice(0,5).map((x,i)=>`<span class="text-[9px] text-slate-400"><i class="inline-block w-1.5 h-1.5 rounded-full mr-1" style="background:${pal[i]}"></i>${esc(x[0])} ${Math.round(x[1]/tot*100)}%</span>`).join('')}</div>`:'');
+ const row={};names.forEach(n=>row[n]={i:0,o:0,ti:0,to:0});
+ recs.filter(inM).forEach(r=>{const a=parseFloat(r.amount)||0,src=String(r.account||'').trim(),dst=String(r.toAccount||'').trim();
+  if(r.type==='Income'&&row[src])row[src].i+=a;else if(r.type==='Expense'&&row[src])row[src].o+=a;else if(r.type==='Transfer'){if(row[src])row[src].to+=a;if(row[dst])row[dst].ti+=a;}});
+ const rows=names.map(n=>({n,...row[n]})).filter(x=>x.i+x.o+x.ti+x.to>0);
+ set('ftSumAccTable',rows.length?`<div class="rounded-xl border border-white/[0.06] overflow-hidden"><div class="grid text-[9px] uppercase text-slate-500 font-bold px-2.5 py-1.5 bg-white/[0.03]" style="grid-template-columns:1.4fr 1fr 1fr 1fr"><span>This month</span><span class="text-right">In</span><span class="text-right">Out</span><span class="text-right">Net</span></div>${rows.map(x=>{const net=x.i-x.o;return `<div class="grid text-[11px] px-2.5 py-1.5 border-t border-white/[0.05] items-center cursor-pointer" style="grid-template-columns:1.4fr 1fr 1fr 1fr" onclick="openSummaryDrilldown('account','${esc(x.n).replace(/'/g,'&#39;')}','${mk}')"><span class="font-bold truncate pr-1">${esc(x.n)}</span><span class="text-right text-emerald-300 font-mono-val">${fmt(x.i)}</span><span class="text-right text-amber-300 font-mono-val">${fmt(x.o)}</span><span class="text-right font-mono-val ${net<0?'text-rose-300':'text-slate-200'}">${fmt(net)}</span></div>${x.ti+x.to>0?`<div class="px-2.5 pb-1 text-[9px] text-slate-500">transfers: ${x.ti>0?'in '+fmt(x.ti):''}${x.ti>0&&x.to>0?' · ':''}${x.to>0?'out '+fmt(x.to):''} (not counted above)</div>`:''}`;}).join('')}</div>`:'<p class="text-[10px] text-slate-500">No account activity this month.</p>');
+ // top expenses
+ const tops=exps.slice().sort((a,b)=>(parseFloat(b.amount)||0)-(parseFloat(a.amount)||0)).slice(0,5);
+ set('ftSumTop',tops.length?tops.map((r,i)=>`<div class="flex items-center gap-2 py-1.5 ${i?'border-t border-white/5':''}"><span class="w-5 h-5 rounded-full text-[9px] font-black flex items-center justify-center shrink-0" style="background:${pal[i]};color:#0a0f1f">${i+1}</span><div class="min-w-0 flex-1"><div class="text-[11px] font-bold truncate">${esc(r.note||r.subcategory||r.category)}</div><div class="text-[9px] text-slate-400 truncate">${esc(r.category)}${r.subcategory?' · '+esc(r.subcategory):''} · ${esc(String(r.date).slice(5).split('-').reverse().join('/'))} · ${esc(r.account||'')}</div></div><div class="text-[11px] font-black font-mono-val text-amber-200">${money(r.amount)}</div></div>`).join(''):'<p class="text-[10px] text-slate-500">No expenses this month.</p>');
+}
+window.ftSummaryExtras=extras;
+const orig=window.renderDailySummary;
+if(typeof orig==='function'&&!orig.__sx){const w=function(){const r=orig.apply(this,arguments);try{extras();}catch(e){console.warn('Summary extras failed',e);}return r;};w.__sx=true;window.renderDailySummary=w;}
 })();
 </script>
 </body></html>
