@@ -1098,6 +1098,7 @@ body { overscroll-behavior-y: none !important; }
     <!-- MODULE 0: ASYMMETRIC BENTO HUB                                -->
     <!-- ************************************************************* -->
     <div id="hubViewContainer" class="space-y-3.5 page-turn-in">
+      <button type="button" id="ftDueBanner" hidden style="display:none" onclick="ftOpenDueSheet()" aria-label="Upcoming dues"><span id="ftDueBannerText"></span><span id="ftDueBannerAmt"></span><i class="fa-solid fa-chevron-right" style="font-size:9px"></i></button>
       <section id="ftRedesignHome" class="space-y-4 pb-3">
         <div class="ft-home-card p-5 ft-total-balance-card" aria-label="Total balance and account breakdown" style="background:radial-gradient(ellipse at 88% 8%,rgba(124,58,237,.22),transparent 38%),radial-gradient(ellipse at 12% 100%,rgba(14,165,233,.12),transparent 48%),linear-gradient(135deg,#0b1429,#080f20 68%,#17102e);border-color:rgba(139,92,246,.65);position:relative;overflow:hidden">
           <i class="fa-solid fa-wallet ft-balance-watermark" aria-hidden="true"></i>
@@ -1348,6 +1349,8 @@ body { overscroll-behavior-y: none !important; }
           <div id="liveAccountBalancesContainer" class="ft-spend-account-carousel flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2" aria-label="Swipe through account balance cards"></div>
           <div id="ftSumAccTable"></div>
         </div>
+
+        <div id="ftSafeSpend"></div>
 
         <div class="grid grid-cols-3 gap-2">
           <div class="glass-card rounded-xl p-2.5">
@@ -8985,4 +8988,271 @@ const orig=window.renderDailySummary;
 if(typeof orig==='function'&&!orig.__sx){const w=function(){const r=orig.apply(this,arguments);try{extras();}catch(e){console.warn('Summary extras failed',e);}return r;};w.__sx=true;window.renderDailySummary=w;}
 })();
 </script>
+<style id="ft-smart-css">
+#ftDueBanner{align-items:center;gap:.5rem;height:34px;padding:0 .7rem;border-radius:.85rem;border:1px solid rgba(129,140,248,.35);background:linear-gradient(90deg,rgba(79,70,229,.22),rgba(15,23,42,.6));color:#e0e7ff;width:100%;cursor:pointer}
+#ftDueBanner.ft-due-warn{border-color:rgba(251,191,36,.45);background:linear-gradient(90deg,rgba(245,158,11,.2),rgba(15,23,42,.6));color:#fde68a}
+#ftDueBanner.ft-due-bad{border-color:rgba(251,113,133,.5);background:linear-gradient(90deg,rgba(244,63,94,.22),rgba(15,23,42,.6));color:#fecdd3}
+#ftDueBanner #ftDueBannerText{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;font-weight:700;line-height:1}
+#ftDueBanner #ftDueBannerAmt{font-size:11px;font-weight:800;font-family:ui-monospace,monospace;line-height:1;white-space:nowrap}
+/* The banner sits OUTSIDE #ftRedesignHome so the Home layout rules (first-of-type etc.) are untouched. */
+#ftDueBanner:not([hidden])~#ftRedesignHome{margin-top:.35rem!important}
+#ftSafeSpend details>summary{list-style:none;cursor:pointer}
+#ftSafeSpend details>summary::-webkit-details-marker{display:none}
+</style>
+<script id="ft-smart-features">
+(function(){
+'use strict';
+const esc=v=>escapeHTML(String(v==null?'':v));
+const money=v=>formatINR(Math.round(Number(v)||0));
+const fmt=v=>{const n=Math.abs(+v||0),s=(+v||0)<0?'-':'';return s+'₹'+(n>=1e7?(n/1e7).toFixed(1)+'Cr':n>=1e5?(n/1e5).toFixed(n>=1e6?0:1)+'L':n>=1e3?(n/1e3).toFixed(n>=1e4?0:1)+'k':Math.round(n));};
+const todayKey=()=>ftDateKeyInTimezone();
+const pad=n=>String(n).padStart(2,'0');
+const dayDiff=(a,b)=>Math.round((Date.parse(a+'T12:00:00Z')-Date.parse(b+'T12:00:00Z'))/864e5);
+const addM=(k,n)=>{const p=k.split('-').map(Number),d=new Date(p[0],p[1]-1+n,1);return d.getFullYear()+'-'+pad(d.getMonth()+1);};
+const ord=d=>d+((d%100>=11&&d%100<=13)?'th':({1:'st',2:'nd',3:'rd'}[d%10]||'th'));
+const lc=s=>String(s==null?'':s).trim().toLowerCase();
+const num=v=>parseFloat(v)||0;
+const REQ_RE=/\b(emi|loan|rent|insurance|premium|tax|tuition|school|mortgage|maintenance|electricity|utilities|utility|water|bills?)\b/i;
+const LOAN_RE=/\b(emi|loan|mortgage)\b/i;
+
+/* ---------- shared helpers ---------- */
+function budgetRows(mk){try{return (typeof getOrInitializeMonthBudget==='function'?getOrInitializeMonthBudget(mk):(monthlyBudgets||{})[mk])||[];}catch(_){return [];}}
+function rowNature(b){return lc(b&&b.nature);}
+function isPositive(b){return ['positive','saving','savings','goal'].indexOf(rowNature(b))>=0;}
+function reqAmt(b){return Math.max(0,num(b&&(b.requiredAmount!==undefined?b.requiredAmount:b.required)));}
+function planAmt(b){return Math.max(0,num(b&&(b.plannedAmount!==undefined?b.plannedAmount:b.planned)));}
+// Required = a fixed obligation (rent, EMI, utilities…) or a category whose plan equals its required amount
+function isRequired(cat,rows){
+ if(REQ_RE.test(String(cat||'')))return true;
+ const b=(rows||[]).find(x=>lc(x.category)===lc(cat));
+ return !!(b&&!isPositive(b)&&rowNature(b)==='essential'&&reqAmt(b)>0&&planAmt(b)<=reqAmt(b)*1.05);
+}
+function monthEndKey(mk){const p=mk.split('-').map(Number);return mk+'-'+pad(new Date(p[0],p[1],0).getDate());}
+function recRows(){return ft42Load(FT42_KEY.recurring).map((r,i)=>Object.assign({},r,{_i:i}));}
+// Due dates of a schedule from its current nextDate up to (and including) endKey
+function occurrencesUntil(r,endKey){
+ const out=[];let d=String(r.nextDate||''),g=0;
+ while(d&&d<=endKey&&g++<40){out.push(d);const n=ft50NextDue({nextDate:d,frequency:r.frequency});if(!n||n<=d)break;d=n;}
+ return out;
+}
+// Amount still to pay for a schedule up to endKey (current cycle minus what is already paid, plus later cycles)
+function recRemaining(r,endKey){
+ const v=ftRecView(r),total=num(r.amount),occ=occurrencesUntil(r,endKey);
+ if(!occ.length)return 0;
+ const first=v.rolled?total:Math.max(0,total-v.paid);
+ return first+total*(occ.length-1);
+}
+
+/* ===================================================================
+   1) SAFE TO SPEND (Spend > Summary)
+   =================================================================== */
+function calcSafe(){
+ const today=todayKey(),mk=today.slice(0,7),dom=Number(today.slice(8,10)),dim=Number(monthEndKey(mk).slice(8,10)),endKey=monthEndKey(mk),daysLeft=dim-dom+1;
+ const recs=(Array.isArray(expenseRecords)?expenseRecords:[]).filter(Boolean);
+ const rows=budgetRows(mk);
+ const inM=r=>String(r.date||'').startsWith(mk);
+ const recv=recs.filter(r=>inM(r)&&r.type==='Income').reduce((a,r)=>a+num(r.amount),0);
+ const exps=recs.filter(r=>inM(r)&&r.type==='Expense');
+ const spent=exps.reduce((a,r)=>a+num(r.amount),0);
+ const sched=recRows();
+ // income still expected: recurring income schedules not yet received this month
+ let due=0;sched.filter(r=>lc(r.type)==='income').forEach(r=>{due+=recRemaining(r,endKey);});
+ let expected=recv+due,basis='this month';
+ if(!(expected>0)){
+  const hist=[1,2,3].map(n=>recs.filter(r=>String(r.date||'').startsWith(addM(mk,-n))&&r.type==='Income').reduce((a,r)=>a+num(r.amount),0)).filter(v=>v>0);
+  if(hist.length){expected=hist.reduce((a,b)=>a+b,0)/hist.length;basis='avg of last '+hist.length+' month'+(hist.length>1?'s':'');}
+  else return {none:true,spent,dom,dim,daysLeft};
+ }
+ // committed money that still has to leave
+ const ls=(typeof ftLoanStates==='function')?ftLoanStates():[];
+ const emi=ls.filter(s=>s.active&&!s.paidFull).reduce((a,s)=>a+Math.max(0,s.pending),0);
+ const bills=sched.filter(r=>lc(r.type)!=='income').reduce((a,r)=>a+recRemaining(r,endKey),0);
+ const billCats=new Set(sched.filter(r=>lc(r.type)!=='income').map(r=>lc(r.category)));
+ const actualOf=c=>exps.filter(r=>lc(r.category)===lc(c)).reduce((a,r)=>a+num(r.amount),0);
+ let essentials=0,savings=0;const essList=[];
+ rows.forEach(b=>{
+  if(!b||!b.category)return;
+  if(isPositive(b)){const rem=Math.max(0,(planAmt(b)||reqAmt(b))-actualOf(b.category));savings+=rem;return;}
+  if(!isRequired(b.category,rows))return;
+  if(LOAN_RE.test(b.category)||billCats.has(lc(b.category)))return;           // loans and scheduled bills are counted exactly above
+  const rem=Math.max(0,(reqAmt(b)||planAmt(b))-actualOf(b.category));
+  if(rem>0){essentials+=rem;essList.push([b.category,rem]);}
+ });
+ const committed=emi+bills+essentials+savings;
+ const free=expected-spent-committed;
+ // today's optional spend (not rent / EMI / bills / savings contributions)
+ const optToday=exps.filter(r=>r.date===today&&!isRequired(r.category,rows)&&!(rows.find(b=>lc(b.category)===lc(r.category))&&isPositive(rows.find(b=>lc(b.category)===lc(r.category))))).reduce((a,r)=>a+num(r.amount),0);
+ const base=free+optToday;                                                          // free money before today's optional spending
+ const allowance=Math.max(0,base)/Math.max(1,daysLeft);
+ const left=allowance-optToday;
+ const bal=(typeof calculateAccountBalances==='function')?calculateAccountBalances():{};
+ const cash=Object.values(bal).reduce((a,v)=>a+Math.max(0,num(v)),0);
+ const mustPay=emi+bills+essentials;
+ return {none:false,today,dom,dim,daysLeft,recv,due,expected,basis,spent,emi,bills,essentials,savings,committed,free,optToday,allowance,left,cash,mustPay,cashAfter:cash-mustPay,essList};
+}
+function renderSafe(){
+ const host=document.getElementById('ftSafeSpend');if(!host)return;
+ const sel=document.getElementById('dailyDashMonthSelector'),cur=todayKey().slice(0,7);
+ if(sel&&sel.value&&sel.value!==cur){host.innerHTML='';return;}                      // only meaningful for the running month
+ let s;try{s=calcSafe();}catch(e){console.warn('Safe to spend failed',e);host.innerHTML='';return;}
+ if(s.none){host.innerHTML=`<div class="glass-card rounded-2xl p-3"><h3 class="text-xs font-bold text-white mb-1"><i class="fa-solid fa-shield-heart text-emerald-300 mr-1"></i>Safe to spend today</h3><p class="text-[11px] text-slate-400">Add this month's income (or a recurring income) and I'll work out how much you can spend freely each day after EMIs, bills and savings.</p></div>`;return;}
+ const over=s.free<0,pctUsed=s.allowance>0?Math.min(100,s.optToday/s.allowance*100):(s.optToday>0?100:0);
+ const tone=over||s.left<0?'#fb7185':s.left<s.allowance*0.4?'#f59e0b':'#34d399',chip=over?'Overcommitted':s.left<0?'Over today':s.left<s.allowance*0.4?'Tight':'On track';
+ const row=(l,v,c,sub)=>`<div class="flex items-baseline justify-between gap-2 py-1 border-t border-white/5"><span class="text-[11px] text-slate-300 min-w-0">${l}${sub?`<span class="block text-[9px] text-slate-500">${sub}</span>`:''}</span><span class="text-[11px] font-bold font-mono-val ${c||'text-white'} whitespace-nowrap">${v}</span></div>`;
+ const cashWarn=s.cashAfter<0?`<p class="text-[10px] text-rose-300 mt-2"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Cash in your accounts (${fmt(s.cash)}) is ${fmt(-s.cashAfter)} short of what is still due this month (${fmt(s.mustPay)}).</p>`:'';
+ const parts=[s.emi>0?'EMIs '+fmt(s.emi):'',s.bills>0?'bills '+fmt(s.bills):'',s.essentials>0?'essentials '+fmt(s.essentials):'',s.savings>0?'savings '+fmt(s.savings):''].filter(Boolean).join(' · ');
+ host.innerHTML=`<div class="glass-card rounded-2xl p-3" style="border:1px solid ${tone}55">
+  <div class="flex items-center justify-between"><h3 class="text-xs font-bold text-white"><i class="fa-solid fa-shield-heart text-emerald-300 mr-1"></i>Safe to spend today</h3><span class="text-[9px] font-extrabold px-2 py-0.5 rounded-full" style="background:${tone}22;color:${tone}">${chip}</span></div>
+  <div class="flex items-end justify-between gap-2 mt-1.5"><div><div class="text-[26px] leading-none font-black font-mono-val" style="color:${tone}">${s.left<0?'-':''}${money(Math.abs(s.left))}</div><div class="text-[10px] text-slate-400 mt-1">${s.left<0?'over today\'s allowance':'left today'} · allowance ${money(s.allowance)} a day</div></div>
+   <div class="text-right text-[10px] text-slate-400 leading-snug">${s.daysLeft} day${s.daysLeft>1?'s':''} left<br><b class="text-slate-200">${money(Math.max(0,s.free))}</b> free this month</div></div>
+  <div class="h-1.5 rounded-full bg-white/10 mt-2 overflow-hidden"><div style="width:${pctUsed.toFixed(0)}%;background:${tone};height:100%"></div></div>
+  <div class="flex justify-between text-[9px] text-slate-500 mt-1"><span>Optional spent today ${money(s.optToday)}</span><span>${Math.round(pctUsed)}% of allowance</span></div>
+  ${cashWarn}
+  <details class="mt-2"><summary class="text-[10px] text-cyan-300 font-semibold flex items-center gap-1"><i class="fa-solid fa-chevron-down text-[8px]"></i> How this is worked out</summary>
+   <div class="mt-1.5">
+    ${row('Income this month',money(s.expected),'text-emerald-300',s.recv>0&&s.due>0?`received ${fmt(s.recv)} + due ${fmt(s.due)}`:s.basis==='this month'?'received so far':'estimated: '+s.basis)}
+    ${row('− Spent so far',money(s.spent),'text-rose-300')}
+    ${row('− Still to pay this month',money(s.committed),'text-amber-300',parts||'nothing pending')}
+    ${row('= Free for the rest of the month',(s.free<0?'-':'')+money(Math.abs(s.free)),over?'text-rose-300':'text-white')}
+    ${row('÷ days left (incl. today)',String(s.daysLeft),'text-slate-300')}
+    <p class="text-[9px] text-slate-500 mt-1.5">Optional spending = everything except rent, EMIs, bills and savings. Those are already set aside above, so they never eat into today's amount.</p>
+   </div></details></div>`;
+}
+window.ftRenderSafeSpend=renderSafe;window.ftCalcSafeSpend=calcSafe;
+(function(){const o=window.renderDailySummary;if(typeof o==='function'&&!o.__safe){const w=function(){const r=o.apply(this,arguments);try{renderSafe();}catch(e){console.warn(e);}return r;};w.__safe=true;window.renderDailySummary=w;}})();
+
+/* ===================================================================
+   2) RECURRING AUTO-DETECT
+   =================================================================== */
+const DISMISS_KEY='ft_recdetect_dismissed_v1';
+const MON='jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec';
+const normName=t=>String(t||'').toLowerCase().replace(new RegExp('\\b('+MON+')[a-z]*\\b','g'),' ').replace(/[\d₹.,:\/\-_#()]+/g,' ').replace(/\s+/g,' ').trim();
+function dismissed(){try{return JSON.parse(localStorage.getItem(DISMISS_KEY)||'[]')||[];}catch(_){return [];}}
+function detect(){
+ const today=todayKey(),mk=today.slice(0,7),since=addM(mk,-7)+'-01';
+ const all=(Array.isArray(expenseRecords)?expenseRecords:[]).filter(r=>r&&(r.type==='Expense'||r.type==='Income')&&!r.emiLoanKey&&String(r.category)!=='EMI'&&!r.recurringOccurrenceId&&num(r.amount)>=50&&String(r.date||'')>=since&&String(r.date||'')<=today);
+ const groups=new Map();
+ all.forEach(r=>{const label=normName(r.note)||normName(r.subcategory);if(!label||label.length<3)return;const key=r.type+'|'+label+'|'+lc(r.category);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(r);});
+ const existing=ft42Load(FT42_KEY.recurring),skip=new Set(dismissed()),out=[];
+ groups.forEach((list,key)=>{
+  if(skip.has(key))return;
+  const byM={};list.forEach(r=>{(byM[r.date.slice(0,7)]=byM[r.date.slice(0,7)]||[]).push(r);});
+  const months=Object.keys(byM).sort();
+  if(months.length<2||months.some(m=>byM[m].length>2))return;                      // frequent purchases (coffee, fuel) are not bills
+  // the latest run of consecutive months
+  let streak=[months[months.length-1]];
+  for(let i=months.length-2;i>=0;i--){if(addM(months[i],1)===streak[0])streak.unshift(months[i]);else break;}
+  if(streak.length<2)return;
+  if(streak[streak.length-1]<addM(mk,-1))return;                                    // went quiet: probably stopped
+  const reps=streak.map(m=>byM[m].slice().sort((a,b)=>a.date.localeCompare(b.date)).pop());
+  const amts=reps.map(r=>num(r.amount)),avg=amts.reduce((a,b)=>a+b,0)/amts.length,spread=(Math.max(...amts)-Math.min(...amts))/avg;
+  if(spread>0.35)return;
+  const days=reps.map(r=>Number(r.date.slice(8,10))).sort((a,b)=>a-b),med=days[Math.floor(days.length/2)];
+  if(days.some(d=>Math.abs(d-med)>6))return;
+  const last=reps[reps.length-1],fixed=spread<=0.08,amount=fixed?num(last.amount):Math.round(avg);
+  const name=String(last.note||last.subcategory||last.category).replace(/\s*\d{1,2}[-\/]\d{1,2}([-\/]\d{2,4})?\s*$/,'').trim().slice(0,32)||last.category;
+  // already scheduled?
+  if(existing.some(e=>normName(e.name)===normName(name)||(lc(e.type)===lc(last.type)&&lc(e.category)===lc(last.category)&&Math.abs(num(e.amount)-amount)<=amount*0.05)))return;
+  out.push({key,id:last.id,name,type:last.type,amount,fixed,category:last.category,months:streak.length,day:med,lastDate:last.date,confidence:streak.length>=3&&fixed?'high':'medium'});
+ });
+ return out.sort((a,b)=>b.amount-a.amount);
+}
+function createRecurringFromTx(t,name,freq,variable){
+ const rows=ft42Load(FT42_KEY.recurring);
+ if(rows.some(r=>lc(r.name)===lc(name)&&Math.abs(num(r.amount)-num(t.amount))<0.005))return null;
+ const next=ftMkNextDate(t,freq);if(!next)return null;
+ const rid='rec_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,8),income=t.type==='Income';
+ rows.push({id:rid,name,type:income?'income':'expense',amount:num(t.amount),frequency:freq,nextDate:next,category:t.category||'',subcategory:t.subcategory||'',account:t.account||'',variable:!!variable,paidOccurrences:[t.date],lastRecordedDate:t.date,sourceTransactionId:t.id,autoDetected:true,createdAt:new Date().toISOString()});
+ t.recurringOccurrenceId=rid+'@'+t.date;
+ ft50SavePlannerKey(FT42_KEY.recurring,rows);
+ return next;
+}
+window.ftSugAdd=function(i){
+ const s=(window.__ftSug||[])[i];if(!s)return;
+ const t=(expenseRecords||[]).find(r=>String(r.id)===String(s.id));if(!t){notify('That transaction is no longer there.');return;}
+ const next=createRecurringFromTx(t,s.name,'Monthly',!s.fixed);
+ if(!next){notify('Could not add this schedule (it may already exist).');return;}
+ ftAfterPaymentRecorded();notify(`${s.name} added as recurring. Next due ${next}.`);
+};
+window.ftSugDismiss=function(i){
+ const s=(window.__ftSug||[])[i];if(!s)return;
+ const d=dismissed();d.push(s.key);try{localStorage.setItem(DISMISS_KEY,JSON.stringify(d));}catch(_){}
+ ftRenderSuggestions();
+};
+window.ftSugCustomize=function(i){const s=(window.__ftSug||[])[i];if(!s)return;try{ftCloseRecurringSheet();}catch(_){}ftMakeRecurring(s.id);};
+window.ftSugMore=function(ctx){window.__ftSugAll=window.__ftSugAll||{};window.__ftSugAll[ctx]=!window.__ftSugAll[ctx];ftRenderSuggestions();};
+function sugHtml(ctx,list){
+ if(!list.length)return '';
+ const all=!!(window.__ftSugAll&&window.__ftSugAll[ctx]),shown=all?list:list.slice(0,3);
+ return `<div class="rounded-xl border border-violet-400/25 bg-violet-500/[0.07] p-2.5 mb-3"><div class="flex items-center justify-between"><span class="text-[10px] font-extrabold uppercase tracking-wider text-violet-200"><i class="fa-solid fa-wand-magic-sparkles mr-1"></i>Looks recurring · ${list.length}</span><span class="text-[9px] text-slate-400">found in your history</span></div>${shown.map(s=>{const i=list.indexOf(s);return `<div class="flex items-center gap-2 py-1.5 mt-1 border-t border-white/5"><div class="min-w-0 flex-1"><div class="text-[12px] font-bold truncate">${esc(s.name)} <span class="text-[9px] font-semibold ${s.type==='Income'?'text-emerald-300':'text-slate-400'}">${s.type==='Income'?'income':esc(s.category)}</span></div><div class="text-[10px] text-slate-400 leading-snug">${s.fixed?'':'~'}${money(s.amount)} · Monthly · ${s.months} months in a row · around the ${ord(s.day)}</div><button type="button" onclick="ftSugCustomize(${i})" class="text-[10px] text-violet-200 underline">edit first</button></div><button type="button" onclick="ftSugAdd(${i})" class="rounded-lg bg-violet-600 px-2.5 py-1.5 text-[10px] font-bold">Add</button><button type="button" onclick="ftSugDismiss(${i})" class="rounded-lg bg-white/10 w-7 h-7 text-[10px]" aria-label="Not recurring"><i class="fa-solid fa-xmark"></i></button></div>`;}).join('')}${list.length>3?`<button type="button" onclick="ftSugMore('${ctx}')" class="mt-1 text-[10px] text-violet-200 underline">${all?'Show fewer':'Show '+(list.length-3)+' more'}</button>`:''}</div>`;
+}
+function ftRenderSuggestions(){
+ let list=[];try{list=detect();}catch(e){console.warn('Auto-detect failed',e);}
+ window.__ftSug=list;
+ [['p','ftLoanEmiList'],['s','ftRecSheetLoans']].forEach(([ctx,anchorId])=>{
+  const anchor=document.getElementById(anchorId);if(!anchor||!anchor.parentElement)return;
+  let box=document.getElementById('ftRecSuggest_'+ctx);
+  if(!box){box=document.createElement('div');box.id='ftRecSuggest_'+ctx;anchor.parentElement.insertBefore(box,anchor);}
+  box.innerHTML=sugHtml(ctx,list);
+ });
+}
+window.ftRenderSuggestions=ftRenderSuggestions;window.ftDetectRecurring=detect;
+['ft50RenderRecurring','ftRecSheetRender'].forEach(n=>{const o=window[n];if(typeof o==='function'&&!o.__sug){const w=function(){const r=o.apply(this,arguments);try{ftRenderSuggestions();}catch(e){console.warn(e);}return r;};w.__sug=true;window[n]=w;}});
+
+/* ===================================================================
+   3) DUE-DATE REMINDERS (Home banner + sheet)
+   =================================================================== */
+const WINDOW_DAYS=7;
+function dueItems(){
+ const today=todayKey(),mk=today.slice(0,7),endM=monthEndKey(mk),horizon=(function(){const d=new Date(today+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+WINDOW_DAYS);return d.toISOString().slice(0,10);})(),out=[];
+ try{(ftLoanStates()||[]).forEach(s=>{
+  if(!s.active||s.paidFull||!(s.pending>0.5))return;
+  const dd=s.dueDay?Math.min(s.dueDay,Number(endM.slice(8,10))):0,date=dd?mk+'-'+pad(dd):endM;
+  if(date>horizon)return;
+  out.push({kind:'emi',name:s.name,amount:s.pending,date,auto:!!s.autoPay,note:s.paid>0?'part paid':(dd?'':'month-end'),loan:true});
+ });}catch(e){console.warn(e);}
+ recRows().forEach(r=>{
+  if(lc(r.type)==='income')return;
+  const v=ftRecView(r),date=String(r.nextDate||'');if(!date||date>horizon)return;
+  if(dayDiff(today,date)>90)return;                                                  // abandoned schedule: do not nag forever
+  const amt=v.rolled?num(r.amount):Math.max(0,num(r.amount)-v.paid);if(amt<0.5)return;
+  out.push({kind:'bill',name:r.name,amount:amt,date,note:v.paid>0?'part paid':(r.variable?'estimate':'')});
+ });
+ out.forEach(o=>{o.days=dayDiff(o.date,today);});
+ return out.sort((a,b)=>a.days-b.days||b.amount-a.amount);
+}
+const whenText=d=>d<0?'overdue '+(-d)+'d':d===0?'today':d===1?'tomorrow':'in '+d+' days';
+function renderBanner(){
+ const b=document.getElementById('ftDueBanner'),hub=document.getElementById('hubViewContainer');if(!b)return;
+ let items=[];try{items=dueItems();}catch(e){console.warn('Due banner failed',e);}
+ window.__ftDue=items;
+ if(!items.length){b.setAttribute('hidden','');b.style.display='none';if(hub)hub.classList.remove('ft-has-due');return;}
+ const over=items.filter(i=>i.days<0),total=items.reduce((a,i)=>a+i.amount,0),first=items[0],more=items.length-1;
+ b.className=over.length?'ft-due-bad':(first.days<=1?'ft-due-warn':'');
+ b.removeAttribute('hidden');b.style.display='flex';if(hub)hub.classList.add('ft-has-due');
+ const icon=over.length?'<i class="fa-solid fa-triangle-exclamation"></i>':'<i class="fa-solid fa-bell"></i>';
+ const head=over.length?`${over.length} overdue`:`${items.length} due`;
+ b.querySelector('#ftDueBannerText').innerHTML=`${icon}&nbsp; ${esc(first.name)} · ${whenText(first.days)}${more>0?` +${more} more`:''}`;
+ b.querySelector('#ftDueBannerAmt').textContent=fmt(total);
+ b.setAttribute('aria-label',`${head}, ${money(total)}. Tap for details`);
+}
+window.ftOpenDueSheet=function(){
+ const items=window.__ftDue||dueItems();
+ let el=document.getElementById('ftDueSheet');if(el)el.remove();
+ el=document.createElement('div');el.id='ftDueSheet';el.style.cssText='position:fixed;inset:0;z-index:100070';
+ const groups=[['Overdue',i=>i.days<0,'text-rose-300'],['Due today',i=>i.days===0,'text-amber-300'],['Next '+WINDOW_DAYS+' days',i=>i.days>0,'text-indigo-200']];
+ const body=groups.map(([t,f,c])=>{const l=items.filter(f);if(!l.length)return '';return `<div class="mt-3"><div class="text-[10px] font-extrabold uppercase tracking-wider ${c} mb-1">${t} · ${l.length} · ${money(l.reduce((a,i)=>a+i.amount,0))}</div>${l.map(i=>`<div class="flex items-center gap-2 py-2 border-t border-white/5"><span class="w-7 h-7 rounded-lg bg-white/5 flex items-center justify-center text-[11px] ${c}"><i class="fa-solid ${i.loan?'fa-file-invoice-dollar':'fa-receipt'}"></i></span><div class="min-w-0 flex-1"><div class="text-[12px] font-bold truncate">${esc(i.name)}</div><div class="text-[10px] text-slate-400">${esc(i.date)} · ${whenText(i.days)}${i.auto?' · auto-debit':''}${i.note?' · '+esc(i.note):''}</div></div><div class="text-[12px] font-black font-mono-val">${money(i.amount)}</div></div>`).join('')}</div>`;}).join('');
+ el.innerHTML=`<div onclick="ftCloseDueSheet()" style="position:absolute;inset:0;background:rgba(2,6,23,.72)"></div><div style="position:absolute;left:0;right:0;bottom:0;max-height:80vh;overflow-y:auto" class="rounded-t-3xl border-t border-white/10 bg-slate-950 p-4 pb-8"><div class="flex items-center justify-between"><h2 class="text-base font-black"><i class="fa-solid fa-bell text-amber-300 mr-1"></i> Coming up</h2><button type="button" onclick="ftCloseDueSheet()" class="rounded-full bg-white/10 w-8 h-8" aria-label="Close"><i class="fa-solid fa-xmark"></i></button></div>${body||'<p class="text-[12px] text-slate-400 mt-3">Nothing due in the next '+WINDOW_DAYS+' days.</p>'}<button type="button" onclick="ftCloseDueSheet();ftOpenRecurringSheet()" class="mt-4 w-full rounded-xl bg-emerald-600 py-3 text-sm font-bold">Mark as paid</button></div>`;
+ document.body.appendChild(el);
+};
+window.ftCloseDueSheet=function(){const el=document.getElementById('ftDueSheet');if(el)el.remove();};
+window.ftRenderDueBanner=renderBanner;window.ftDueItems=dueItems;
+(function(){const o=window.renderHubOverview;if(typeof o==='function'&&!o.__due){const w=function(){const r=o.apply(this,arguments);try{renderBanner();}catch(e){console.warn(e);}return r;};w.__due=true;window.renderHubOverview=w;}})();
+const boot=()=>{try{renderBanner();}catch(_){}};
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>setTimeout(boot,900));else setTimeout(boot,900);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)boot();});
+setInterval(boot,5*60*1000);
+})();
+</script>
+
 </body></html>
