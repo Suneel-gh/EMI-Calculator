@@ -1116,26 +1116,35 @@ function paintDashboard_(P, m) {
   head(M, y, cw, '📈  Cash flow', T.text);
   P.rect(M + cw - 104, y + 14, 8, 8, T.inc, { round: true }); P.text(M + cw - 92, y + 10, 44, 16, 'Income', 7.6, T.muted, false, A.S);
   P.rect(M + cw - 52, y + 14, 8, 8, T.exp, { round: true }); P.text(M + cw - 40, y + 10, 40, 16, 'Spent', 7.6, T.muted, false, A.S);
-  const tr = m.trend, px = M + 14, pw = cw - 28, baseY = y + chH - 36, plotH = chH - 36 - 46;
-  const maxV = Math.max(1, ...tr.map(r => Math.max(r.income, r.expense)));
-  [0, 0.5, 1].forEach(f => P.rect(px, baseY - plotH * f, pw, 0.6, f === 0 ? T.dim : T.line));
-  const slot = pw / tr.length, bw = Math.min(22, Math.max(6, Math.floor((slot - 8) / 2))), pts = [];
+  const tr = m.trend, live = tr.filter(r => !r.missing), anyInc = live.some(r => r.income > 0);
+  const px = M + 14, pw = cw - 28, baseY = y + chH - 38, topY = y + 54, plotH = baseY - topY;
+  const maxV = Math.max(1, ...live.map(r => Math.max(r.income, r.expense))) * 1.12;   // headroom so the tallest bar never touches its label
+  const spendVals = live.map(r => r.expense), peakV = Math.max(0, ...spendVals), peakB = live.find(r => r.expense === peakV && peakV > 0);
+  const avgV = live.length ? spendVals.reduce((a2, b2) => a2 + b2, 0) / live.length : 0;
+  const unit = { daily: 'day', weekly: 'week', biweekly: 'period', monthly: 'month' }[m.ranges.period] || 'period';
+  // one-line takeaway under the title: what the bars say at a glance
+  const hasAvg = live.length >= 3 && avgV > 0;
+  if (hasAvg) { P.rect(M + 12, y + 35, 3.5, 0.9, T.amber); P.rect(M + 18, y + 35, 3.5, 0.9, T.amber); }
+  P.text(M + (hasAvg ? 24 : 12), y + 28, cw - 36, 14, live.length ? 'Avg spend ' + short(avgV) + '/' + unit + (peakB ? '  ·  Peak ' + trim(peakB.label, 10) + ' ' + short(peakV) : '') : 'No history yet', 7.8, T.muted, false, A.S);
+  P.rect(px, baseY, pw, 0.8, T.dim);
+  const slot = pw / tr.length, bw = anyInc ? Math.min(12, Math.max(6, Math.floor((slot - 14) / 2))) : Math.min(16, Math.max(6, Math.floor(slot - 12))), gp = anyInc ? 5 : 0, dim = c => ftMix_(c, T.card, 0.42);
+  // dotted average line, drawn first so bars and labels sit on top of it
+  if (hasAvg) { const ay = baseY - avgV / maxV * plotH; for (let dx = px; dx < px + pw - 4; dx += 7) P.rect(dx, ay, 3.5, 0.9, T.amber); }
   tr.forEach((r, i) => {
     const mid = px + i * slot + slot / 2;
-    if (r.missing) P.text(px + i * slot, baseY - 18, slot, 14, 'n/a', 7.4, T.dim, false, A.C);
+    if (r.missing) P.text(px + i * slot, baseY - 16, slot, 12, 'n/a', 7, T.dim, false, A.C);
     else {
       const ih = r.income > 0 ? Math.max(3, Math.round(r.income / maxV * plotH)) : 0, eh = r.expense > 0 ? Math.max(3, Math.round(r.expense / maxV * plotH)) : 0;
-      if (ih) P.rect(mid - bw - 1, baseY - ih, bw, ih, T.inc);
-      if (eh) P.rect(mid + 1, baseY - eh, bw, eh, T.exp);
-      if (eh) P.text(mid - 8, Math.max(y + 30, baseY - eh - 14), bw + 18, 12, short(r.expense), 7, T.exp, true, A.C);
-      if (ih && tr.length <= 6) P.text(mid - bw - 12, Math.max(y + 30, baseY - ih - 14), bw + 14, 12, short(r.income), 7, T.inc, true, A.C);
-      pts.push({ x: mid + 1 + bw / 2, y: baseY - (eh || 1) });
-      P.text(px + i * slot, baseY + 16, slot, 12, sgn(r.net), 7, r.net >= 0 ? T.inc : T.exp, true, A.C);
+      const ex = anyInc ? mid + gp / 2 : mid - bw / 2, ix = mid - bw - gp / 2, isPeak = !!peakB && r === peakB;
+      if (ih) P.rect(ix, baseY - ih, bw, ih, T.inc, { round: true });
+      if (eh) P.rect(ex, baseY - eh, bw, eh, isPeak ? T.exp : dim(T.exp), { round: true });
+      else P.rect(ex, baseY - 2, bw, 2, T.dim);                                  // an empty day is a small tick, not a missing bar
+      if (eh && (isPeak || tr.length <= 7)) P.text(ex + bw / 2 - 22, baseY - eh - 13, 44, 12, short(r.expense), 7, isPeak ? T.exp : T.muted, true, A.C);
+      if (ih && tr.length <= 6) P.text(ix + bw / 2 - 22, baseY - ih - 13, 44, 12, short(r.income), 7, T.inc, true, A.C);
+      P.text(px + i * slot, baseY + 14, slot, 12, sgn(r.net), 7, r.net >= 0 ? T.inc : T.exp, true, A.C);
     }
-    P.text(px + i * slot - 2, baseY + 3, slot + 4, 12, trim(r.label, 10), 7.2, T.muted, true, A.C);
+    P.text(px + i * slot - 2, baseY + 2, slot + 4, 12, trim(r.label, 10), 7.2, T.muted, false, A.C);
   });
-  for (let i = 1; i < pts.length; i++) P.line(pts[i - 1].x, pts[i - 1].y, pts[i].x, pts[i].y, T.amber, 1.6);
-  pts.forEach(p => P.ell(p.x, p.y, 2.6, T.amber, T.card));
   P.text(M + 12, y + chH - 17, 60, 12, 'Net', 6.8, T.dim, true, A.S);
 
   // period summary card (replaces the separate KPI tiles)
