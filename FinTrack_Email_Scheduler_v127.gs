@@ -1097,78 +1097,40 @@ function paintDashboard_(P, m) {
   chip(W - M - 236, 60, 236, 18, '#1e1b4b', '🗓️  ' + m.rangeLabel, '#ffffff', 8.6);
   y = HDR + 3 + G + 2;
 
-  /* ---------- 1. alert ---------- */
-  const al = m.alert, alH = 38 + al.lines.length * 24;
-  P.rect(M, y, UW, alH, al.bg, { border: al.border }); P.rect(M, y, 5, alH, al.accent);
-  P.text(M + 18, y + 8, UW - 30, 18, al.badge, 11, al.fg, true, A.S);
-  al.lines.forEach((ln, i) => {
-    const ly = y + 33 + i * 24;
-    chip(M + 18, ly + 1, 86, 16, al.accent, ln.tag, '#0a0f1f', 7);
-    P.text(M + 114, ly, UW - 128, 18, trim(ln.text, 118), 9.6, al.body, false, A.S);
-  });
-  y += alH + G;
-
   const dInc = prev ? ftPct_(cur.income, prev.income) : null, dExp = prev ? ftPct_(cur.expense, prev.expense) : null;
-  const has = cur.count > 0;
-  /* ---------- trend chart + month-to-date ---------- */
-  const chH = 212, cw = Math.round(UW * 0.57), mw = UW - cw - G;
-  panel(M, y, cw, chH, T.sky);
-  head(M, y, cw, '📈  Cash flow', T.text);
-  P.rect(M + cw - 104, y + 14, 8, 8, T.inc, { round: true }); P.text(M + cw - 92, y + 10, 44, 16, 'Income', 7.6, T.muted, false, A.S);
-  P.rect(M + cw - 52, y + 14, 8, 8, T.exp, { round: true }); P.text(M + cw - 40, y + 10, 40, 16, 'Spent', 7.6, T.muted, false, A.S);
-  const tr = m.trend, live = tr.filter(r => !r.missing), anyInc = live.some(r => r.income > 0);
-  const px = M + 14, pw = cw - 28, baseY = y + chH - 38, topY = y + 54, plotH = baseY - topY;
-  const maxV = Math.max(1, ...live.map(r => Math.max(r.income, r.expense))) * 1.12;   // headroom so the tallest bar never touches its label
-  const spendVals = live.map(r => r.expense), peakV = Math.max(0, ...spendVals), peakB = live.find(r => r.expense === peakV && peakV > 0);
-  const avgV = live.length ? spendVals.reduce((a2, b2) => a2 + b2, 0) / live.length : 0;
-  const unit = { daily: 'day', weekly: 'week', biweekly: 'period', monthly: 'month' }[m.ranges.period] || 'period';
-  // one-line takeaway under the title: what the bars say at a glance
-  const hasAvg = live.length >= 3 && avgV > 0;
-  if (hasAvg) { P.rect(M + 12, y + 35, 3.5, 0.9, T.amber); P.rect(M + 18, y + 35, 3.5, 0.9, T.amber); }
-  P.text(M + (hasAvg ? 24 : 12), y + 28, cw - 36, 14, live.length ? 'Avg spend ' + short(avgV) + '/' + unit + (peakB ? '  ·  Peak ' + trim(peakB.label, 10) + ' ' + short(peakV) : '') : 'No history yet', 7.8, T.muted, false, A.S);
-  P.rect(px, baseY, pw, 0.8, T.dim);
-  const slot = pw / tr.length, bw = anyInc ? Math.min(12, Math.max(6, Math.floor((slot - 14) / 2))) : Math.min(16, Math.max(6, Math.floor(slot - 12))), gp = anyInc ? 5 : 0, dim = c => ftMix_(c, T.card, 0.42);
-  // dotted average line, drawn first so bars and labels sit on top of it
-  if (hasAvg) { const ay = baseY - avgV / maxV * plotH; for (let dx = px; dx < px + pw - 4; dx += 7) P.rect(dx, ay, 3.5, 0.9, T.amber); }
-  tr.forEach((r, i) => {
-    const mid = px + i * slot + slot / 2;
-    if (r.missing) P.text(px + i * slot, baseY - 16, slot, 12, 'n/a', 7, T.dim, false, A.C);
-    else {
-      const ih = r.income > 0 ? Math.max(3, Math.round(r.income / maxV * plotH)) : 0, eh = r.expense > 0 ? Math.max(3, Math.round(r.expense / maxV * plotH)) : 0;
-      const ex = anyInc ? mid + gp / 2 : mid - bw / 2, ix = mid - bw - gp / 2, isPeak = !!peakB && r === peakB;
-      if (ih) P.rect(ix, baseY - ih, bw, ih, T.inc, { round: true });
-      if (eh) P.rect(ex, baseY - eh, bw, eh, isPeak ? T.exp : dim(T.exp), { round: true });
-      else P.rect(ex, baseY - 2, bw, 2, T.dim);                                  // an empty day is a small tick, not a missing bar
-      if (eh && (isPeak || tr.length <= 7)) P.text(ex + bw / 2 - 22, baseY - eh - 13, 44, 12, short(r.expense), 7, isPeak ? T.exp : T.muted, true, A.C);
-      if (ih && tr.length <= 6) P.text(ix + bw / 2 - 22, baseY - ih - 13, 44, 12, short(r.income), 7, T.inc, true, A.C);
-      P.text(px + i * slot, baseY + 14, slot, 12, sgn(r.net), 7, r.net >= 0 ? T.inc : T.exp, true, A.C);
-    }
-    P.text(px + i * slot - 2, baseY + 2, slot + 4, 12, trim(r.label, 10), 7.2, T.muted, false, A.C);
-  });
-  P.text(M + 12, y + chH - 17, 60, 12, 'Net', 6.8, T.dim, true, A.S);
+  const has = cur.count > 0, mt = m.mtd, isMonthly = m.ranges.period === 'monthly';
 
-  // period summary card (replaces the separate KPI tiles)
-  const mx = M + cw + G, mt = m.mtd, isMonthly = m.ranges.period === 'monthly';
-  const pr = cur.income > 0 ? cur.net / cur.income * 100 : null;
-  panel(mx, y, mw, chH, T.net);
-  head(mx, y, mw, '🗓️  This ' + ({ daily: 'window', weekly: 'week', biweekly: 'fortnight', monthly: 'month' }[m.ranges.period] || 'period'), T.text);
-  [['Income', cur.income, T.inc, dInc, false], ['Spent', cur.expense, T.exp, dExp, true], ['Net', cur.net, cur.net >= 0 ? T.inc : T.exp, null, false]].forEach((r, i) => {
-    const ry = y + 34 + i * 30;
-    P.text(mx + 12, ry, 70, 16, r[0], 8.8, T.muted, false, A.S); P.text(mx + 50, ry, mw - 62, 16, has ? money(r[1]) : '—', 11, r[2], true, A.E);
-    if (r[3] !== null && r[3] !== undefined) P.text(mx + 12, ry + 14, mw - 24, 12, ftArrow_(r[3]) + ' vs ' + trim(m.ranges.comparisonLabel, 18), 7.4, (r[4] ? r[3] > 0 : r[3] < 0) ? T.exp : T.inc, false, A.E);
-    if (i < 2) P.rect(mx + 12, ry + 27, mw - 24, 0.6, T.line);
-  });
-  const spentPct = cur.income > 0 ? Math.min(100, cur.expense / cur.income * 100) : (cur.expense > 0 ? 100 : 0);
-  P.text(mx + 12, y + 126, mw - 24, 12, cur.income > 0 ? 'Saved ' + Math.round(pr) + '% · spent ' + Math.round(cur.expense / cur.income * 100) + '% of income' : 'No income in this window', 7.8, T.muted, false, A.S);
-  P.rect(mx + 12, y + 141, mw - 24, 7, T.track, { round: true });
-  if (spentPct > 0) P.rect(mx + 12, y + 141, Math.max(6, (mw - 24) * spentPct / 100), 7, cur.expense > cur.income ? T.exp : spentPct > 80 ? T.amber : T.inc, { round: true });
-  if (!isMonthly) P.text(mx + 12, y + 154, mw - 24, 26, 'Month so far: ' + short(mt.income) + ' in · ' + short(mt.expense) + ' out · net ' + sgn(mt.net), 7.8, T.text, false, A.S);
-  const tf = m.transfers, rc = m.recon;
-  P.text(mx + 12, y + 181, mw - 24, 12, '🔁 ' + (tf.count ? tf.count + ' transfer' + (tf.count > 1 ? 's' : '') + ' (' + short(tf.amount) + ') excluded' : 'No transfers in this window'), 7.2, T.muted, false, A.S);
-  P.text(mx + 12, y + 195, mw - 24, 12, rc ? (rc.ok ? '✓ Matches your FinTrack app' : '⚠ Differs from app by ' + money(Math.abs(rc.incomeDiff) + Math.abs(rc.expenseDiff))) : 'Not cross-checked (older snapshot)', 7.2, rc ? (rc.ok ? T.inc : T.amber) : T.dim, true, A.S);
-  y += chH + G;
+  /* ---------- 1. KPI dashboard (income / spent / net + savings bar) ---------- */
+  {
+    const pr = cur.income > 0 ? cur.net / cur.income * 100 : null, tf = m.transfers, rc = m.recon;
+    const kH = 148;
+    panel(M, y, UW, kH, T.net);
+    head(M, y, UW, '📊  KPI DASHBOARD', T.text, { daily: 'this window', weekly: 'this week', biweekly: 'this fortnight', monthly: 'this month' }[m.ranges.period] || '');
+    const tw = (UW - 24 - 16) / 3;
+    [['INCOME', cur.income, T.inc, dInc, false, '#0f3b30'], ['SPENT', cur.expense, T.exp, dExp, true, '#45192a'], ['NET', cur.net, cur.net >= 0 ? T.inc : T.exp, null, false, cur.net >= 0 ? '#0f3b30' : '#45192a']].forEach((k, i) => {
+      const kx = M + 12 + i * (tw + 8), ky = y + 34;
+      P.rect(kx, ky, tw, 62, T.card2, { round: true, border: T.line }); P.rect(kx + 8, ky + 8, 14, 3, k[2]);
+      P.text(kx + 4, ky + 11, tw - 8, 12, k[0], 7.4, T.muted, true, A.S);
+      P.text(kx + 4, ky + 23, tw - 8, 22, has ? money(k[1]) : '—', 13.5, k[2], true, A.S);
+      if (k[3] !== null && k[3] !== undefined) {
+        const bad = k[4] ? k[3] > 5 : k[3] < -5, good = k[4] ? k[3] < -5 : k[3] > 5;
+        chip(kx + 10, ky + 44, 50, 13, bad ? '#45192a' : good ? '#0f3b30' : T.track, ftArrow_(k[3]), bad ? T.exp : good ? T.inc : T.muted, 7.4);
+        P.text(kx + 62, ky + 43, tw - 64, 14, 'vs ' + trim(m.ranges.comparisonLabel, 14), 6.8, T.dim, false, A.S);
+      } else if (i === 2 && pr !== null) {
+        chip(kx + 10, ky + 44, 62, 13, k[5], (pr >= 0 ? 'Saved ' : 'Overspent ') + Math.abs(Math.round(pr)) + '%', k[2], 7.4);
+      }
+    });
+    const spentPct = cur.income > 0 ? Math.min(100, cur.expense / cur.income * 100) : (cur.expense > 0 ? 100 : 0), by = y + 34 + 62 + 8;
+    P.text(M + 12, by, UW - 24, 12, cur.income > 0 ? 'Spent ' + Math.round(cur.expense / cur.income * 100) + '% of income' + (isMonthly ? '' : '   ·   Month so far: ' + short(mt.income) + ' in · ' + short(mt.expense) + ' out · net ' + sgn(mt.net)) : 'No income in this window', 7.8, T.muted, false, A.S);
+    P.rect(M + 12, by + 16, UW - 24, 7, T.track, { round: true });
+    if (spentPct > 0) P.rect(M + 12, by + 16, Math.max(6, (UW - 24) * spentPct / 100), 7, cur.expense > cur.income ? T.exp : spentPct > 80 ? T.amber : T.inc, { round: true });
+    const fy = by + 28;
+    P.text(M + 12, fy, UW / 2 - 12, 12, '🔁 ' + (tf.count ? tf.count + ' transfer' + (tf.count > 1 ? 's' : '') + ' (' + short(tf.amount) + ') excluded' : 'No transfers in this window'), 7.2, T.muted, false, A.S);
+    P.text(M + UW / 2, fy, UW / 2 - 12, 12, rc ? (rc.ok ? '✓ Matches your FinTrack app' : '⚠ Differs from app by ' + money(Math.abs(rc.incomeDiff) + Math.abs(rc.expenseDiff))) : 'Not cross-checked (older snapshot)', 7.2, rc ? (rc.ok ? T.inc : T.amber) : T.dim, true, A.E);
+    y += kH + G;
+  }
 
-  /* ---------- 3. accounts ---------- */
+  /* ---------- 2. accounts ---------- */
   const MAX_ACC = 18, accounts = m.accounts, accShown = accounts.slice(0, MAX_ACC), accHidden = accounts.length - accShown.length;
   const aCols = 3, aRows = Math.max(1, Math.ceil(accShown.length / aCols)), aH = 42 + aRows * 44 + (accHidden > 0 ? 14 : 0);
   const total = accounts.reduce((s, a) => s + a.balance, 0);
@@ -1185,6 +1147,57 @@ function paintDashboard_(P, m) {
   });
   if (accHidden > 0) P.text(M + 12, y + aH - 16, UW - 24, 12, '+ ' + accHidden + ' more accounts included in the consolidated balance', 7, T.muted, false, A.E);
   y += aH + G;
+
+  /* ---------- 3. cash-flow graph: full width, compact, with a scale ---------- */
+  {
+    const tr = m.trend, live = tr.filter(r => !r.missing), anyInc = live.some(r => r.income > 0);
+    const chH = 172, GX = 30;
+    panel(M, y, UW, chH, T.sky);
+    head(M, y, UW, '📈  CASH FLOW', T.text);
+    const lx = M + UW - 156;
+    P.rect(lx, y + 14, 8, 8, T.inc, { round: true }); P.text(lx + 11, y + 10, 40, 16, 'Income', 7.6, T.muted, false, A.S);
+    P.rect(lx + 56, y + 14, 8, 8, T.exp, { round: true }); P.text(lx + 67, y + 10, 36, 16, 'Spent', 7.6, T.muted, false, A.S);
+    const spendVals = live.map(r => r.expense), peakV = Math.max(0, ...spendVals), peakB = live.find(r => r.expense === peakV && peakV > 0);
+    const avgV = live.length ? spendVals.reduce((a2, b2) => a2 + b2, 0) / live.length : 0, hasAvg = live.length >= 3 && avgV > 0;
+    const unit = { daily: 'day', weekly: 'week', biweekly: 'period', monthly: 'month' }[m.ranges.period] || 'period';
+    P.text(M + 12, y + 26, UW - 24, 14, live.length ? 'Avg spend ' + short(avgV) + ' per ' + unit + (peakB ? '   ·   Peak ' + trim(peakB.label, 10) + ' ' + short(peakV) : '') + (hasAvg ? '   ·   - - - average' : '') : 'No history yet', 7.8, T.muted, false, A.S);
+    const px = M + 12 + GX, pw = UW - 24 - GX - 2, baseY = y + chH - 34, topY = y + 50, plotH = baseY - topY;
+    const rawMax = Math.max(1, ...live.map(r => Math.max(r.income, r.expense))) * 1.04, pow = Math.pow(10, Math.floor(Math.log10(rawMax)));
+    const maxV = pow * ([1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find(st => st * pow >= rawMax) || 10);
+    [1, 0.5].forEach(f => { const gy = baseY - f * plotH; P.rect(px, gy, pw, 0.5, T.line); P.text(M + 6, gy - 7, GX - 2, 12, short(maxV * f), 6.6, T.dim, false, A.E); });
+    P.rect(px, baseY, pw, 0.8, T.dim);
+    const slot = pw / tr.length, bw = anyInc ? Math.min(16, Math.max(6, Math.floor(slot * 0.3))) : Math.min(22, Math.max(8, Math.floor(slot * 0.45))), gp = anyInc ? 4 : 0, dim = c => ftMix_(c, T.card, 0.42);
+    if (hasAvg) { const ay = baseY - avgV / maxV * plotH; for (let dx = px; dx < px + pw - 4; dx += 7) P.rect(dx, ay, 3.5, 0.9, T.amber); }
+    P.text(M + 6, baseY + 14, GX - 2, 12, 'Net', 6.8, T.dim, true, A.E);
+    tr.forEach((r, i) => {
+      const mid = px + i * slot + slot / 2;
+      if (r.missing) P.text(px + i * slot, baseY - 16, slot, 12, 'n/a', 7, T.dim, false, A.C);
+      else {
+        const ih = r.income > 0 ? Math.max(3, Math.round(r.income / maxV * plotH)) : 0, eh = r.expense > 0 ? Math.max(3, Math.round(r.expense / maxV * plotH)) : 0;
+        const ex = anyInc ? mid + gp / 2 : mid - bw / 2, ix = mid - bw - gp / 2, isPeak = !!peakB && r === peakB;
+        if (ih) P.rect(ix, baseY - ih, bw, ih, T.inc, { round: true });
+        if (eh) P.rect(ex, baseY - eh, bw, eh, isPeak ? T.exp : dim(T.exp), { round: true });
+        else P.rect(ex, baseY - 2, bw, 2, T.dim);
+        if (eh && (isPeak || tr.length <= 7)) P.text(ex + bw / 2 - 22, baseY - eh - 12, 44, 12, short(r.expense), 6.8, isPeak ? T.exp : T.muted, true, A.C);
+        if (ih && tr.length <= 6) P.text(ix + bw / 2 - 22, baseY - ih - 12, 44, 12, short(r.income), 6.8, T.inc, true, A.C);
+        P.text(px + i * slot, baseY + 14, slot, 12, sgn(r.net), 7, r.net >= 0 ? T.inc : T.exp, true, A.C);
+      }
+      P.text(px + i * slot - 2, baseY + 2, slot + 4, 12, trim(r.label, 10), 7.2, T.muted, false, A.C);
+    });
+    y += chH + G;
+  }
+
+  /* ---------- 4. alert ---------- */
+  const al = m.alert, alH = 38 + al.lines.length * 24;
+  P.rect(M, y, UW, alH, al.bg, { border: al.border }); P.rect(M, y, 5, alH, al.accent);
+  P.text(M + 18, y + 8, UW - 30, 18, al.badge, 11, al.fg, true, A.S);
+  al.lines.forEach((ln, i) => {
+    const ly = y + 33 + i * 24;
+    chip(M + 18, ly + 1, 86, 16, al.accent, ln.tag, '#0a0f1f', 7);
+    P.text(M + 114, ly, UW - 128, 18, trim(ln.text, 118), 9.6, al.body, false, A.S);
+  });
+  y += alH + G;
+
 
   /* ---------- 3b. debt overview (monthly only) ---------- */
   if (m.debt) {
