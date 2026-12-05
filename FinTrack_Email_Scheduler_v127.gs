@@ -508,12 +508,12 @@ function buildAlert_(m) {
   const money = m.money, cur = m.current, prev = m.previousValid ? m.previous : null;
   const lines = []; let level = 0;                  // 0 green, 1 amber, 2 red
   const bump = n => { if (n > level) level = n; };
-  const spendRows = m.categoryRows.filter(c => !c.positive && c.target > 0);
+  const spendRows = m.categoryRows.filter(c => !c.positive && c.target > 0 && !ftIsRequired_(m.categoryRows, c.category));   // required commitments (rent, EMI…) are not something to cut
 
   // Category line
   const over = spendRows.filter(c => c.actual > c.target).sort((a, b) => (b.actual - b.target) - (a.actual - a.target));
   const near = spendRows.filter(c => c.pct >= 85 && c.actual <= c.target).sort((a, b) => b.pct - a.pct);
-  const topCat = Object.entries(cur.categories).sort((a, b) => b[1] - a[1])[0];
+  const topCat = Object.entries(cur.categories).filter(e => !ftIsRequired_(m.categoryRows, e[0])).sort((a, b) => b[1] - a[1])[0];
   if (over.length) {
     const c = over[0]; bump(2);
     lines.push({ tag: 'CATEGORY', text: c.category + ' is over its monthly plan by ' + money(c.actual - c.target) + ' (' + Math.round(c.pct) + '% of ' + money(c.target) + ' used)' + (over.length > 1 ? ' · +' + (over.length - 1) + ' more over plan' : '') });
@@ -699,6 +699,16 @@ function buildDebt_(m) {
   return { rows: rows, total: total, emi: emi, wRate: wRate, cats: cats, longest: longest, freeBy: freeBy, priciest: priciest, asOf: m.generatedLabel };
 }
 
+/* ---------- required (fixed obligations) vs optional (discretionary) spending ---------- */
+const FT_REQUIRED_RE = /\b(emi|loan|rent|insurance|premium|tax|tuition|school|mortgage|maintenance|electricity|utilities|utility|water|bills?)\b/i;
+function ftIsRequired_(rows, name) {
+  const key = String(name || '').trim().toLowerCase();
+  if (FT_REQUIRED_RE.test(key)) return true;
+  const r = (rows || []).find(x => String(x.category).trim().toLowerCase() === key);
+  // A category whose plan equals its required amount has no discretionary headroom: it is a fixed commitment.
+  return !!(r && r.hasBudget && !r.positive && r.nature === 'essential' && r.required > 0 && r.planned <= r.required * 1.05);
+}
+
 /* ---------- month progress (for plan pace) ---------- */
 // Notes often repeat the subcategory and carry a trailing date; strip the date and keep only text that adds information.
 function ftCleanNote_(note, name) {
@@ -719,33 +729,39 @@ function buildInsights_(m) {
   const cur = m.current, prev = m.previousValid ? m.previous : null, r = m.ranges;
   const days = ftDaysBetween_(r.start, r.end), genKey = m.generated.getTime() ? dateKey_(m.generated) : '';
   const observed = days.filter(d => !genKey || d <= genKey);
-  const perDay = days.map(d => ({ date: d, value: Number(cur.byDay[d]) || 0 }));
-  const avgDay = days.length ? cur.expense / days.length : 0, prevAvg = prev && days.length ? prev.expense / days.length : null;
+  const isReq = name => ftIsRequired_(m.categoryRows, name), sumAmt = l => l.reduce((a2, t) => a2 + t.amount, 0);
+  const optRows = (cur.expenseRows || []).filter(t => !isReq(t.category)), optByDay = {};
+  optRows.forEach(t => { optByDay[t.date] = (optByDay[t.date] || 0) + t.amount; });
+  const optExp = sumAmt(optRows), reqExp = Math.max(0, cur.expense - optExp), prevOpt = prev ? sumAmt((prev.expenseRows || []).filter(t => !isReq(t.category))) : null;
+  const perDay = days.map(d => ({ date: d, value: Number(optByDay[d]) || 0 }));
+  const avgDay = days.length ? optExp / days.length : 0, prevAvg = prevOpt !== null && days.length ? prevOpt / days.length : null;
   const peak = perDay.slice().sort((a, b) => b.value - a.value)[0];
   let rhythm;
   if (r.period === 'daily') {
-    rhythm = { title: 'DAILY SPEND', bars: perDay.map(x => ({ label: ftFmtDate_(x.date, 'EEE'), sub: ftFmtDate_(x.date, 'd'), value: x.value, missing: !!genKey && x.date > genKey })) };
+    rhythm = { title: 'OPTIONAL SPEND BY DAY', bars: perDay.map(x => ({ label: ftFmtDate_(x.date, 'EEE'), sub: ftFmtDate_(x.date, 'd'), value: x.value, missing: !!genKey && x.date > genKey })) };
   } else {
     const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], sums = [0, 0, 0, 0, 0, 0, 0];
     perDay.forEach(x => { sums[(ftDow_(x.date) + 6) % 7] += x.value; });
-    rhythm = { title: 'SPEND BY WEEKDAY', bars: names.map((n, i) => ({ label: n, sub: '', value: sums[i], missing: false })) };
+    rhythm = { title: 'OPTIONAL SPEND BY WEEKDAY', bars: names.map((n, i) => ({ label: n, sub: '', value: sums[i], missing: false })) };
   }
   const maxBar = Math.max.apply(null, rhythm.bars.map(b => b.value).concat([0]));
   rhythm.bars.forEach(b => { b.hi = maxBar > 0 && b.value === maxBar; });
-  const topTxns = (cur.expenseRows || []).slice().sort((a, b) => b.amount - a.amount).slice(0, 5)
-    .map(t => ({ date: t.date, label: t.note || t.subcategory || t.category, category: t.category, amount: t.amount, share: cur.expense > 0 ? t.amount / cur.expense * 100 : 0 }));
-  const cats = Object.entries(cur.categories).filter(e => e[1] > 0).sort((a, b) => b[1] - a[1]);
+  const topTxns = optRows.slice().sort((a, b) => b.amount - a.amount).slice(0, 5)
+    .map(t => ({ date: t.date, label: t.note || t.subcategory || t.category, category: t.category, amount: t.amount, share: optExp > 0 ? t.amount / optExp * 100 : 0 }));
+  const cats = Object.entries(cur.categories).filter(e => e[1] > 0 && !isReq(e[0])).sort((a, b) => b[1] - a[1]);
   const shares = cats.slice(0, 6).map(e => ({ name: e[0], amount: e[1], pct: cur.expense > 0 ? e[1] / cur.expense * 100 : 0 }));
   const rest = cats.slice(6).reduce((s, e) => s + e[1], 0);
   if (rest > 0) shares.push({ name: 'Other', amount: rest, pct: cur.expense > 0 ? rest / cur.expense * 100 : 0 });
-  return { days: days.length, avgDay: avgDay, avgDelta: prevAvg !== null ? ftPct_(avgDay, prevAvg) : null, peak: peak && peak.value > 0 ? peak : null,
-    noSpendDays: observed.filter(d => !(cur.byDay[d] > 0)).length, observedDays: observed.length, rhythm: rhythm, topTxns: topTxns, shares: shares };
+  if (reqExp > 0) shares.push({ name: 'Required', amount: reqExp, pct: cur.expense > 0 ? reqExp / cur.expense * 100 : 0, required: true });
+  return { optExp: optExp, reqExp: reqExp, days: days.length, avgDay: avgDay, avgDelta: prevAvg !== null ? ftPct_(avgDay, prevAvg) : null, peak: peak && peak.value > 0 ? peak : null,
+    noSpendDays: observed.filter(d => !(optByDay[d] > 0)).length, observedDays: observed.length, rhythm: rhythm, topTxns: topTxns, shares: shares };
 }
 
 /* ---------- deep dive (5) ---------- */
 function buildDeepDive_(m) {
   const cur = m.current, prev = m.previousValid ? m.previous : null;
-  return Object.entries(cur.categories).filter(e => e[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 3).map(e => {
+  const optTotal = Object.entries(cur.categories).filter(e => e[1] > 0 && !ftIsRequired_(m.categoryRows, e[0])).reduce((a2, e) => a2 + e[1], 0);
+  return Object.entries(cur.categories).filter(e => e[1] > 0 && !ftIsRequired_(m.categoryRows, e[0])).sort((a, b) => b[1] - a[1]).slice(0, 3).map(e => {
     const name = e[0], amt = e[1], key = name.trim().toLowerCase();
     const all = Object.entries((cur.subcategories || {})[key] || {}).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]);
     const subs = all.slice(0, 4).map(x => {
@@ -758,7 +774,7 @@ function buildDeepDive_(m) {
     const rest = all.slice(4);
     const rowsOf = (cur.expenseRows || []).filter(t => String(t.category || '').trim().toLowerCase() === key), big = rowsOf.slice().sort((a, b) => b.amount - a.amount)[0];
     const nDays = Math.max(1, ftDaysBetween_(m.ranges.start, m.ranges.end).length);
-    return { name: name, txns: rowsOf.length, perDay: amt / nDays, largest: big ? { label: ftCleanNote_(big.note, '') || big.subcategory || big.category, amount: big.amount } : null, amount: amt, share: cur.expense > 0 ? amt / cur.expense * 100 : 0,
+    return { optShare: optTotal > 0 ? amt / optTotal * 100 : 0, name: name, txns: rowsOf.length, perDay: amt / nDays, largest: big ? { label: ftCleanNote_(big.note, '') || big.subcategory || big.category, amount: big.amount } : null, amount: amt, share: cur.expense > 0 ? amt / cur.expense * 100 : 0,
       deltaPct: prev ? ftPct_(amt, Number((prev.categories || {})[name]) || 0) : null, isNew: !!prev && !(Number((prev.categories || {})[name]) > 0),
       subs: subs, otherAmount: rest.reduce((s, x) => s + x[1], 0), otherCount: rest.length,
       spark: m.trend.map(b => b.missing ? null : Number((b.categories || {})[name]) || 0), sparkFrom: m.trend.length ? m.trend[0].label : '', sparkTo: m.trend.length ? m.trend[m.trend.length - 1].label : '' };
@@ -1258,27 +1274,30 @@ function paintDashboard_(P, m) {
   const cw3 = (UW - 24 - 2 * 12) / 3;
   cats.forEach((c, i) => {
     const bx = M + 12 + (i % 3) * (cw3 + 12), by = y + 40 + Math.floor(i / 3) * 58, ic = categoryIcon_(c.category), pct = c.pct;
-    const col = pct === null ? T.muted : c.positive ? (pct >= 100 ? T.inc : T.amber) : pct > 100 ? T.exp : pct >= 80 ? T.amber : T.inc;
-    P.text(bx, by, cw3, 14, ic[0] + ' ' + trim(c.category, 15), 8.4, T.text, true, A.S);
+    const req = !c.positive && ftIsRequired_(m.categoryRows, c.category);
+    const col = pct === null ? T.muted : req ? (pct > 105 ? T.amber : T.sky) : c.positive ? (pct >= 100 ? T.inc : T.amber) : pct > 100 ? T.exp : pct >= 80 ? T.amber : T.inc;
+    P.text(bx, by, cw3, 14, ic[0] + ' ' + trim(c.category, req ? 12 : 15), 8.4, T.text, true, A.S);
+    if (req) P.text(bx + cw3 - 56, by, 56, 14, 'REQUIRED', 6.4, T.dim, true, A.E);
     P.text(bx, by + 14, cw3 * 0.4, 14, pct === null ? 'no plan' : Math.round(pct) + '%', 9.4, col, true, A.S);
     P.text(bx + cw3 * 0.3, by + 14, cw3 * 0.7, 14, pct === null ? short(c.actual) : short(c.actual) + ' / ' + short(c.target), 8.2, T.muted, false, A.E);
     P.rect(bx, by + 31, cw3, 5, T.track, { round: true });
     if (pct !== null && pct > 0) P.rect(bx, by + 31, Math.max(5, cw3 * Math.min(1, pct / 100)), 5, col, { round: true });
     // "where you should be today" marker, then a one-line verdict: left / over, daily allowance and month-end pace
-    if (pct !== null && mp.left > 0) P.rect(bx + cw3 * mp.frac - 0.6, by + 28, 1.4, 11, T.text);
+    if (pct !== null && mp.left > 0 && !req) P.rect(bx + cw3 * mp.frac - 0.6, by + 28, 1.4, 11, T.text);
     if (pct !== null) {
       const rem = c.target - c.actual, pace = mp.elapsed >= 5 && mp.left > 0 ? c.actual / mp.elapsed * mp.dim : null;
       let txt, tc = T.muted;
-      if (c.positive) { txt = pct >= 100 ? 'Goal met ✓' : 'To go ' + short(rem); tc = pct >= 100 ? T.inc : T.muted; }
+      if (req) { txt = rem > 0.5 ? 'Due ' + short(rem) : rem < -0.5 ? 'Paid · ' + short(-rem) + ' above plan' : 'Paid ✓'; tc = rem < -0.5 ? T.amber : rem > 0.5 ? T.muted : T.inc; }
+      else if (c.positive) { txt = pct >= 100 ? 'Goal met ✓' : 'To go ' + short(rem); tc = pct >= 100 ? T.inc : T.muted; }
       else if (rem < 0) { txt = 'Over ' + short(-rem) + (pace !== null ? ' · pace ' + short(pace) : ''); tc = T.exp; }
       else { txt = 'Left ' + short(rem) + (mp.left > 0 ? ' · ' + short(rem / mp.left) + '/day' : ''); if (pace !== null && pace > c.target * 1.05) { txt += ' · pace ' + short(pace); tc = T.amber; } }
       P.text(bx, by + 38, cw3, 13, txt, 7.4, tc, false, A.S);
     }
   });
   {
-    const sp = m.categoryRows.filter(c => !c.positive && c.target > 0), pt = sp.reduce((a2, c) => a2 + c.target, 0), pu = sp.reduce((a2, c) => a2 + c.actual, 0), over = sp.filter(c => c.actual > c.target).length;
+    const sp = m.categoryRows.filter(c => !c.positive && c.target > 0 && !ftIsRequired_(m.categoryRows, c.category)), pt = sp.reduce((a2, c) => a2 + c.target, 0), pu = sp.reduce((a2, c) => a2 + c.actual, 0), over = sp.filter(c => c.actual > c.target).length;
     P.rect(M + 12, y + cH - 22, UW - 24, 0.6, T.line);
-    P.text(M + 12, y + cH - 19, UW - 24, 14, sp.length ? 'Plan ' + short(pt) + ' · used ' + short(pu) + ' (' + Math.round(pt > 0 ? pu / pt * 100 : 0) + '%) · ' + over + ' of ' + sp.length + ' over plan · day ' + mp.elapsed + '/' + mp.dim + (mp.left > 0 ? '  |  marker = where you should be today' : '') : 'No monthly plan found for this month.', 7.4, T.muted, false, A.S);
+    P.text(M + 12, y + cH - 19, UW - 24, 14, sp.length ? 'Optional plan ' + short(pt) + ' · used ' + short(pu) + ' (' + Math.round(pt > 0 ? pu / pt * 100 : 0) + '%) · ' + over + ' of ' + sp.length + ' over · day ' + mp.elapsed + '/' + mp.dim + (mp.left > 0 ? '  |  marker = where you should be today' : '') : 'No monthly plan found for this month.', 7.4, T.muted, false, A.S);
   }
   y += cH + G;
 
@@ -1289,14 +1308,14 @@ function paintDashboard_(P, m) {
   const top3 = dd.reduce((s, c) => s + c.amount, 0);
   const ddH = 40 + 62 + cardH + 12 + 178 + 12;
   panel(M, y, UW, ddH, '#a78bfa');
-  head(M, y, UW, '🔎  DEEP DIVE · TOP 3 CATEGORIES', T.text, dd.length && cur.expense > 0 ? 'Top 3 = ' + Math.round(top3 / cur.expense * 100) + '% of period spend' : '');
+  head(M, y, UW, '🔎  DEEP DIVE · OPTIONAL SPENDING', T.text, cur.expense > 0 ? 'Optional ' + short(ins.optExp) + ' (' + Math.round(ins.optExp / cur.expense * 100) + '%) · Required ' + short(ins.reqExp) : '');
   let dy = y + 40;
   // where every rupee went (stacked share bar)
-  P.text(M + 12, dy, 300, 12, 'WHERE EVERY RUPEE WENT', 7.4, T.muted, true, A.S);
+  P.text(M + 12, dy, 380, 12, 'WHERE EVERY RUPEE WENT  (required in grey)', 7.4, T.muted, true, A.S);
   if (ins.shares.length) {
     let sx = M + 12;
     ins.shares.forEach((s, i) => {
-      const w = Math.max(2, IW * s.pct / 100), col = FT_PALETTE[Math.min(i, FT_PALETTE.length - 1)];
+      const w = Math.max(2, IW * s.pct / 100), col = s.required ? '#64748b' : FT_PALETTE[Math.min(i, FT_PALETTE.length - 1)];
       P.rect(sx, dy + 14, w, 18, col);
       if (w >= 40) P.text(sx, dy + 14, w, 18, Math.round(s.pct) + '%', 8, '#0a0f1f', true, A.C);
       sx += w;
@@ -1304,12 +1323,13 @@ function paintDashboard_(P, m) {
     const lw = IW / 4;
     ins.shares.slice(0, 8).forEach((s, i) => {
       const lx = M + 12 + (i % 4) * lw, ly = dy + 36 + Math.floor(i / 4) * 13;
-      P.ell(lx + 4, ly + 6, 3.5, FT_PALETTE[Math.min(i, FT_PALETTE.length - 1)]);
+      P.ell(lx + 4, ly + 6, 3.5, s.required ? '#64748b' : FT_PALETTE[Math.min(i, FT_PALETTE.length - 1)]);
       P.text(lx + 11, ly, lw - 12, 12, trim(s.name, 13) + ' ' + short(s.amount), 7.4, T.muted, false, A.S);
     });
   } else P.text(M + 12, dy + 16, IW, 16, 'No expense transactions in this period.', 9, T.muted, false, A.S);
   dy += 62;
   const pal = [T.sky, T.orange, T.net];
+  if (!dd.length) P.text(M + 12, dy + 8, IW, 18, 'No optional spending in this period. Everything spent was a required commitment.', 8.6, T.muted, false, A.S);
   dd.forEach((c, i) => {
     const bx = M + 12 + i * (dw + 8), by = dy, col = pal[i], ic = categoryIcon_(c.name);
     P.rect(bx, by, dw, cardH, T.card2, { border: T.line }); P.rect(bx, by, dw, 3, col);
@@ -1327,7 +1347,7 @@ function paintDashboard_(P, m) {
       last = { x: px2, y: py };
       if (j === sp.length - 1) P.ell(px2, py, 2.6, col, T.card2);
     });
-    P.text(spx, spy + sph + 2, spw, 11, Math.round(c.share) + '% of spend', 6.8, T.dim, false, A.S);
+    P.text(spx, spy + sph + 2, spw, 11, (Math.abs(c.optShare - c.share) < 1 ? Math.round(c.share) + '% of spend' : Math.round(c.optShare) + '% of optional · ' + Math.round(c.share) + '% of all'), 6.8, T.dim, false, A.S);
     P.rect(bx + 10, by + 104, dw - 20, 5, T.track, { round: true }); P.rect(bx + 10, by + 104, Math.max(5, (dw - 20) * Math.min(1, c.share / 100)), 5, col, { round: true });
     P.text(bx + 10, by + 112, dw - 20, 12, c.txns + ' txn' + (c.txns === 1 ? '' : 's') + ' · ' + short(c.perDay) + '/day', 7.6, T.text, true, A.S);
     if (c.largest) P.text(bx + 10, by + 124, dw - 20, 12, 'Top: ' + trim(c.largest.label, 11) + ' ' + short(c.largest.amount), 7.4, T.muted, false, A.S);
@@ -1368,15 +1388,15 @@ function paintDashboard_(P, m) {
   stat(M + 18 + (sw3 + 4) * 2, 'NO-SPEND', ins.noSpendDays + ' of ' + ins.observedDays, T.inc);
   const rx2 = M + 12 + hw + 8;
   P.rect(rx2, dy, hw, bh, T.card2, { border: T.line }); P.rect(rx2, dy, hw, 3, T.exp);
-  P.text(rx2 + 10, dy + 8, hw - 20, 14, '💸  BIGGEST TRANSACTIONS', 9, T.text, true, A.S);
-  if (!ins.topTxns.length) P.text(rx2 + 10, dy + 36, hw - 20, 16, 'No expenses in this period.', 8.6, T.muted, false, A.S);
+  P.text(rx2 + 10, dy + 8, hw - 20, 14, '💸  BIGGEST OPTIONAL SPENDS', 9, T.text, true, A.S);
+  if (!ins.topTxns.length) P.text(rx2 + 10, dy + 36, hw - 20, 16, 'No optional spending in this period.', 8.6, T.muted, false, A.S);
   ins.topTxns.forEach((t, i) => {
     const ty = dy + 30 + i * 28;
     P.ell(rx2 + 18, ty + 11, 8, FT_PALETTE[i], T.card2); P.text(rx2 + 10, ty + 3, 16, 16, String(i + 1), 7.6, '#0a0f1f', true, A.C);
     P.text(rx2 + 32, ty, hw * 0.5, 13, trim(t.label, 24), 8.6, T.text, true, A.S);
     P.text(rx2 + 32, ty + 13, hw * 0.5, 11, trim(t.category, 16) + ' · ' + ftFmtDate_(t.date, 'd MMM'), 6.8, T.muted, false, A.S);
     P.text(rx2 + hw * 0.5, ty, hw * 0.5 - 12, 13, money(t.amount), 9, T.exp, true, A.E);
-    P.text(rx2 + hw * 0.5, ty + 13, hw * 0.5 - 12, 11, Math.round(t.share) + '% of spend', 6.8, T.muted, false, A.E);
+    P.text(rx2 + hw * 0.5, ty + 13, hw * 0.5 - 12, 11, Math.round(t.share) + '% of optional', 6.8, T.muted, false, A.E);
   });
   y += ddH + G;
 
