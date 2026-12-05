@@ -124,7 +124,7 @@ function doPost(e) {
         return json_({ok:false,error});
       }
       props.setProperty(FT_PROP_SNAPSHOT,snapshotText);
-      recreateDailyTrigger_(time);
+      ensureDailyTrigger_(time);
     } else {
       deleteDailyTriggers_();
     }
@@ -313,16 +313,20 @@ function loadMultiSnapshot_() {
   return { snapshot: JSON.parse(text), meta };
 }
 
-function recreateMultiTriggers_(schedules) {
+function recreateMultiTriggers_(schedules, force) {
   const handlers = {
     weekly: 'sendWeeklyFinTrackEmail',
     biweekly: 'sendBiweeklyFinTrackEmail',
     monthly: 'sendMonthlyFinTrackEmail'
   };
+  const props = PropertiesService.getScriptProperties();
+  const want = Object.keys(handlers).filter(k => schedules[k] && schedules[k].enabled);
+  const sig = want.map(k => k + '|' + String(schedules[k].time || '08:00')).join(',');
   const existing = ScriptApp.getProjectTriggers();
-  existing.forEach(t => {
-    if (Object.values(handlers).indexOf(t.getHandlerFunction()) >= 0) ScriptApp.deleteTrigger(t);
-  });
+  const have = existing.filter(t => Object.values(handlers).indexOf(t.getHandlerFunction()) >= 0);
+  if (!force && have.length === want.length && props.getProperty(FT_PROP_TRIGGER_SIG + 'multi') === sig) return false;
+  have.forEach(t => ScriptApp.deleteTrigger(t));
+  props.setProperty(FT_PROP_TRIGGER_SIG + 'multi', sig);
   Object.keys(handlers).forEach(key => {
     const s = schedules[key];
     if (!s || !s.enabled) return;
@@ -362,7 +366,10 @@ function recreateMultiTriggers_(schedules) {
 
 const FT_TZ = 'Asia/Kolkata';
 const FT_PROP_LASTSENT_PREFIX = 'FT_REPORT_LASTSENT_';
-const FT_DUPLICATE_GUARD_MS = 18 * 3600 * 1000;
+// Only blocks a trigger that fires twice within minutes. It is stamped by TRIGGER sends only (never by manual runs),
+// otherwise a manual test in the afternoon would silently swallow the next morning's scheduled email.
+const FT_DUPLICATE_GUARD_MS = 3 * 3600 * 1000;
+const FT_PROP_TRIGGER_SIG = 'FT_TRIGGER_SIG_';
 const FT_NO_SUB = '(No subcategory recorded)';
 const FT_SPIKE_PCT = 30;          // a subcategory must be up at least this % vs the prior period...
 const FT_SPIKE_MIN_SHARE = 0.02;  // ...and the rise must be at least this share of total period spend.
@@ -904,6 +911,22 @@ function buildReportModel_(period, snapshot, now) {
 
 /* ---------- send ---------- */
 function runFinTrackReport_(period, evt) {
+  const isTrigger = !!(evt && evt.triggerUid);
+  Logger.log(period + ' report invoked by ' + (isTrigger ? 'trigger ' + evt.triggerUid : 'manual run') + ' at ' + Utilities.formatDate(new Date(), FT_TZ, 'yyyy-MM-dd HH:mm') + ' IST.');
+  try { runFinTrackReportCore_(period, evt); }
+  catch (err) {
+    // A scheduled run that fails is otherwise invisible. Tell the owner why, then rethrow so it shows in Executions.
+    if (isTrigger) {
+      try {
+        const to = Session.getEffectiveUser().getEmail();
+        if (to) MailApp.sendEmail({ to: to, subject: 'FinTrack ' + period + ' email was NOT sent', body: 'The scheduled ' + period + ' FinTrack email failed at ' + Utilities.formatDate(new Date(), FT_TZ, 'd MMM yyyy HH:mm') + ' IST.\n\nReason: ' + String(err && err.message || err) + '\n\nOpen FinTrack to publish a fresh snapshot, or run diagnoseFinTrackSchedule() in Apps Script.' });
+      } catch (_) {}
+    }
+    throw err;
+  }
+}
+
+function runFinTrackReportCore_(period, evt) {
   const props = PropertiesService.getScriptProperties();
   const cfg = period === 'daily'
     ? JSON.parse(props.getProperty(FT_PROP_CONFIG) || '{}')
@@ -933,7 +956,7 @@ function runFinTrackReport_(period, evt) {
     try { MailApp.sendEmail({ to: to, subject: subject, htmlBody: dashboardImagesHtml_(images), inlineImages: images.inlineImages, body: plain }); sent++; }
     catch (err) { failed.push(to + ': ' + String(err && err.message || err)); Logger.log('Send failed for ' + to + ': ' + err); }
   });
-  if (sent) props.setProperty(lastKey, String(Date.now()));
+  if (sent && evt && evt.triggerUid) props.setProperty(lastKey, String(Date.now()));
   Logger.log(period + ' report: sent ' + sent + '/' + recipients.length + '; range ' + model.ranges.start + '..' + model.ranges.end + '; snapshot age ' + (isFinite(model.ageHours) ? model.ageHours.toFixed(1) : 'unknown') + ' h.');
   if (failed.length) throw new Error(sent + ' of ' + recipients.length + ' sent. Failed: ' + failed.join(' | '));
 }
@@ -1529,13 +1552,24 @@ function installFinTrackV125Triggers() {
   const daily = JSON.parse(props.getProperty(FT_PROP_CONFIG) || '{}');
   const multi = JSON.parse(props.getProperty(FT_PROP_MULTI_CONFIG) || '{}');
   if (daily.enabled && Array.isArray(daily.recipients) && daily.recipients.length) recreateDailyTrigger_(daily.time || '08:00');
-  if (multi.schedules) recreateMultiTriggers_(multi.schedules);
+  if (multi.schedules) recreateMultiTriggers_(multi.schedules, true);
   Logger.log('FINTRACK_IMAGE_DASHBOARD_V127_0 installed. Daily=' + !!daily.enabled + '; weekly=' + !!(multi.schedules && multi.schedules.weekly && multi.schedules.weekly.enabled) + '; biweekly=' + !!(multi.schedules && multi.schedules.biweekly && multi.schedules.biweekly.enabled) + '; monthly=' + !!(multi.schedules && multi.schedules.monthly && multi.schedules.monthly.enabled));
   return 'FinTrack v127 report triggers rebuilt from existing saved settings.';
 }
 
+// Keeps the existing daily trigger when nothing changed. Rebuilding it on every FinTrack publish makes Google
+// pick a fresh random fire time inside the hour, which can push a day's email out or skip it.
+function ensureDailyTrigger_(time) {
+  const props = PropertiesService.getScriptProperties();
+  const mine = ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === FT_TRIGGER_HANDLER);
+  if (mine.length === 1 && props.getProperty(FT_PROP_TRIGGER_SIG + 'daily') === 'daily|' + time) return false;
+  recreateDailyTrigger_(time);
+  return true;
+}
+
 function recreateDailyTrigger_(time) {
   deleteDailyTriggers_();
+  PropertiesService.getScriptProperties().setProperty(FT_PROP_TRIGGER_SIG + 'daily', 'daily|' + time);
   const parts = time.split(':').map(Number);
   const hour = Math.max(0, Math.min(23, parts[0]));
   const minute = Math.max(0, Math.min(59, parts[1]));
@@ -1568,4 +1602,35 @@ function html_(value) {
 
 function json_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+
+
+/**
+ * Run this from the Apps Script editor when a scheduled email does not arrive.
+ * It prints the saved schedule, the installed triggers, the last trigger send and the snapshot age,
+ * and rebuilds any missing trigger.
+ */
+function diagnoseFinTrackSchedule() {
+  const props = PropertiesService.getScriptProperties();
+  const cfg = JSON.parse(props.getProperty(FT_PROP_CONFIG) || '{}');
+  const triggers = ScriptApp.getProjectTriggers().map(t => t.getHandlerFunction() + ' [' + t.getEventType() + ']');
+  Logger.log('Project time zone: ' + Session.getScriptTimeZone() + (Session.getScriptTimeZone() === 'Asia/Kolkata' ? '' : '  <-- MUST be Asia/Kolkata'));
+  Logger.log('Daily config: enabled=' + !!cfg.enabled + ', time=' + (cfg.time || '-') + ', recipients=' + ((cfg.recipients || []).length));
+  Logger.log('Installed triggers (' + triggers.length + '): ' + (triggers.join(' | ') || 'NONE'));
+  ['daily', 'weekly', 'biweekly', 'monthly'].forEach(p => {
+    const last = Number(props.getProperty(FT_PROP_LASTSENT_PREFIX + p)) || 0;
+    Logger.log(p + ' last scheduled send: ' + (last ? Utilities.formatDate(new Date(last), FT_TZ, 'yyyy-MM-dd HH:mm') + ' IST' : 'never (by trigger)'));
+  });
+  try {
+    const snap = JSON.parse(props.getProperty(FT_PROP_SNAPSHOT) || '{}');
+    const age = snap.generatedAt ? (Date.now() - Date.parse(snap.generatedAt)) / 3600000 : null;
+    Logger.log('Snapshot generated: ' + (snap.generatedAt || 'none') + (age === null ? '' : ' (' + age.toFixed(1) + ' h ago)'));
+  } catch (err) { Logger.log('Snapshot unreadable: ' + err); }
+  let fixed = '';
+  if (cfg.enabled && (cfg.recipients || []).length) {
+    const has = ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === FT_TRIGGER_HANDLER);
+    if (!has) { recreateDailyTrigger_(cfg.time || '08:00'); fixed = 'Daily trigger was MISSING and has been recreated. '; }
+  }
+  Logger.log(fixed || 'No repair needed for the daily trigger.');
+  return fixed || 'OK';
 }
