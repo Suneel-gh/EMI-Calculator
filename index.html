@@ -1098,17 +1098,17 @@ body { overscroll-behavior-y: none !important; }
     <!-- MODULE 0: ASYMMETRIC BENTO HUB                                -->
     <!-- ************************************************************* -->
     <div id="hubViewContainer" class="space-y-3.5 page-turn-in">
-      <button type="button" id="ftDueBanner" hidden style="display:none" onclick="ftOpenDueSheet()" aria-label="Upcoming dues"><span id="ftDueBannerText"></span><span id="ftDueBannerAmt"></span><i class="fa-solid fa-chevron-right" style="font-size:9px"></i></button>
       <section id="ftRedesignHome" class="space-y-4 pb-3">
         <div class="ft-home-card p-5 ft-total-balance-card" aria-label="Total balance and account breakdown" style="background:radial-gradient(ellipse at 88% 8%,rgba(124,58,237,.22),transparent 38%),radial-gradient(ellipse at 12% 100%,rgba(14,165,233,.12),transparent 48%),linear-gradient(135deg,#0b1429,#080f20 68%,#17102e);border-color:rgba(139,92,246,.65);position:relative;overflow:hidden">
           <i class="fa-solid fa-wallet ft-balance-watermark" aria-hidden="true"></i>
           <div class="ft-balance-topline cursor-pointer" role="button" tabindex="0" onclick="openLiquidAccountsBreakdown()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openLiquidAccountsBreakdown();}">
-            <div class="ft-balance-copy"><div class="text-sm text-slate-300 font-semibold flex items-center gap-2"><i class="fa-solid fa-wallet text-emerald-300"></i> Total Balance</div><div class="ft-balance-caption">Your money, at a glance</div><div class="ft-balance-subcaption">Across all accounts</div></div>
+            <div class="ft-balance-copy"><div class="text-sm text-slate-300 font-semibold flex items-center gap-2"><i class="fa-solid fa-wallet text-emerald-300"></i> Total Balance</div><div class="ft-balance-caption">Your money, at a glance</div><div class="ft-balance-subcaption"><span id="ftDueChip" class="ft-due-chip" role="button" tabindex="0" onclick="event.stopPropagation();ftOpenDueSheet()" onkeydown="if(event.key==='Enter'||event.key===' '){event.stopPropagation();event.preventDefault();ftOpenDueSheet();}">Across all accounts</span></div></div>
             <div class="ft-balance-value-wrap"><div id="ftHomeBalance" class="font-black tracking-tight text-right" style="color:#6ee7a8">₹0</div><button type="button" id="ftHomePrivacyToggle" class="ft-privacy-toggle" aria-label="Show financial values" aria-pressed="false" title="Show or hide balances, income and spending" onclick="toggleFinTrackHomePrivacy(event)"><i class="fa-solid fa-eye" aria-hidden="true"></i></button></div>
           </div>
-          <div class="grid grid-cols-2 gap-2 mt-5">
-            <button type="button" onclick="openHomeCashflowDrill('Income')" class="rounded-2xl p-3 border border-white/10 bg-white/5 text-left"><span class="text-xs text-slate-400 block">Income</span><div class="flex items-center justify-between gap-2"><strong id="ftHomeIncome" class="text-lg text-emerald-300">₹0</strong></div><div id="ftHomeIncomeTrend" class="text-[10px] text-emerald-300 flex items-center gap-1 mt-1" aria-label="Income trend"><svg width="42" height="16" viewBox="0 0 42 16" aria-hidden="true"><polyline points="1,12 8,9 15,11 22,5 29,7 36,2 41,3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>—</span></div><span class="text-[10px] text-slate-400 block mt-1">View transactions ↗</span></button>
-            <button type="button" onclick="openHomeCashflowDrill('Expense')" class="rounded-2xl p-3 border border-white/10 bg-white/5 text-left"><span class="text-xs text-slate-400 block">Spent</span><div class="flex items-center justify-between gap-2"><strong id="ftHomeSpent" class="text-lg text-pink-300">₹0</strong></div><div id="ftHomeSpentTrend" class="text-[10px] text-pink-300 flex items-center gap-1 mt-1" aria-label="Spending trend"><svg width="42" height="16" viewBox="0 0 42 16" aria-hidden="true"><polyline points="1,12 8,9 15,11 22,5 29,7 36,2 41,3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>—</span></div><span class="text-[10px] text-slate-400 block mt-1">View transactions ↗</span></button>
+          <div class="grid grid-cols-3 gap-1.5 mt-5 ft-home-flow3">
+            <button type="button" onclick="openHomeCashflowDrill('Income')" class="rounded-2xl p-2.5 border border-white/10 bg-white/5 text-left"><span class="text-xs text-slate-400 block">Income</span><div class="flex items-center justify-between gap-2"><strong id="ftHomeIncome" class="ft-flow-amt text-emerald-300">₹0</strong></div><div id="ftHomeIncomeTrend" class="text-[10px] text-emerald-300 flex items-center gap-1 mt-1" aria-label="Income trend"><svg width="42" height="16" viewBox="0 0 42 16" aria-hidden="true"><polyline points="1,12 8,9 15,11 22,5 29,7 36,2 41,3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>—</span></div><span class="text-[10px] text-slate-400 block mt-1">View ↗</span></button>
+            <button type="button" onclick="openHomeCashflowDrill('Expense')" class="rounded-2xl p-2.5 border border-white/10 bg-white/5 text-left"><span class="text-xs text-slate-400 block">Spent</span><div class="flex items-center justify-between gap-2"><strong id="ftHomeSpent" class="ft-flow-amt text-pink-300">₹0</strong></div><div id="ftHomeSpentTrend" class="text-[10px] text-pink-300 flex items-center gap-1 mt-1" aria-label="Spending trend"><svg width="42" height="16" viewBox="0 0 42 16" aria-hidden="true"><polyline points="1,12 8,9 15,11 22,5 29,7 36,2 41,3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>—</span></div><span class="text-[10px] text-slate-400 block mt-1">View ↗</span></button>
+            <button type="button" onclick="ftOpenSafeSpend()" class="rounded-2xl p-2.5 border border-white/10 bg-white/5 text-left" aria-label="Safe to spend today"><span class="text-xs text-slate-400 block">Safe today</span><div class="flex items-center justify-between gap-2"><strong id="ftHomeSafe" class="ft-flow-amt text-emerald-300">—</strong></div><div id="ftHomeSafeSub" class="text-[10px] text-slate-400 flex items-center gap-1 mt-1" style="height:15px;line-height:15px"><i class="fa-solid fa-shield-heart"></i><span>Not set</span></div><span class="text-[10px] text-slate-400 block mt-1">Details ↗</span></button>
           </div>
         </div>
         <div class="grid grid-cols-3 gap-2.5 ft-home-summary-tiles">
@@ -8047,7 +8047,7 @@ window.addEventListener('focus',()=>{if(!document.getElementById('hubViewContain
 (function(){
  'use strict';
  let visible=false;
- const ids=['ftHomeBalance','ftHomeIncome','ftHomeSpent'];
+ const ids=['ftHomeBalance','ftHomeIncome','ftHomeSpent','ftHomeSafe'];
  const mask='••••••';
  function apply(){
   ids.forEach(id=>{const el=document.getElementById(id);if(!el)return;
@@ -8989,13 +8989,18 @@ if(typeof orig==='function'&&!orig.__sx){const w=function(){const r=orig.apply(t
 })();
 </script>
 <style id="ft-smart-css">
-#ftDueBanner{align-items:center;gap:.5rem;height:34px;padding:0 .7rem;border-radius:.85rem;border:1px solid rgba(129,140,248,.35);background:linear-gradient(90deg,rgba(79,70,229,.22),rgba(15,23,42,.6));color:#e0e7ff;width:100%;cursor:pointer}
-#ftDueBanner.ft-due-warn{border-color:rgba(251,191,36,.45);background:linear-gradient(90deg,rgba(245,158,11,.2),rgba(15,23,42,.6));color:#fde68a}
-#ftDueBanner.ft-due-bad{border-color:rgba(251,113,133,.5);background:linear-gradient(90deg,rgba(244,63,94,.22),rgba(15,23,42,.6));color:#fecdd3}
-#ftDueBanner #ftDueBannerText{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;font-weight:700;line-height:1}
-#ftDueBanner #ftDueBannerAmt{font-size:11px;font-weight:800;font-family:ui-monospace,monospace;line-height:1;white-space:nowrap}
-/* The banner sits OUTSIDE #ftRedesignHome so the Home layout rules (first-of-type etc.) are untouched. */
-#ftDueBanner:not([hidden])~#ftRedesignHome{margin-top:.35rem!important}
+.ft-flow-amt{display:block;font-size:clamp(13px,4.05vw,16px);line-height:28px;font-weight:800;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.ft-home-flow3>button{min-width:0}
+.ft-home-flow3 [id$="Trend"],#ftHomeSafeSub{height:15px;line-height:15px;overflow:hidden}
+.ft-home-flow3 [id$="Trend"] svg{width:30px;height:14px;flex:0 0 auto}
+/* Due line lives in the existing caption row of the balance card, so it adds no height. */
+.ft-due-chip{margin-top:3px;display:inline-flex;align-items:center;gap:4px;max-width:100%;height:15px;line-height:13px;box-sizing:border-box;vertical-align:top}
+.ft-due-chip.on{padding:0 7px;border-radius:999px;border:1px solid rgba(129,140,248,.4);background:rgba(79,70,229,.2);color:#e0e7ff;font-size:10px;font-weight:700;cursor:pointer;white-space:nowrap;overflow:hidden}
+.ft-due-chip.on .t{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.ft-due-chip.warn{border-color:rgba(251,191,36,.5);background:rgba(245,158,11,.18);color:#fde68a}
+.ft-due-chip.bad{border-color:rgba(251,113,133,.55);background:rgba(244,63,94,.2);color:#fecdd3}
+.ft-due-chip.ok{border-color:rgba(52,211,153,.35);background:rgba(16,185,129,.12);color:#a7f3d0}
+body.ft-light .ft-due-chip.on{color:#3730a3}body.ft-light .ft-due-chip.warn{color:#92400e}body.ft-light .ft-due-chip.bad{color:#9f1239}body.ft-light .ft-due-chip.ok{color:#065f46}
 #ftSafeSpend details>summary{list-style:none;cursor:pointer}
 #ftSafeSpend details>summary::-webkit-details-marker{display:none}
 </style>
@@ -9203,8 +9208,8 @@ window.ftRenderSuggestions=ftRenderSuggestions;window.ftDetectRecurring=detect;
    3) DUE-DATE REMINDERS (Home banner + sheet)
    =================================================================== */
 const WINDOW_DAYS=7;
-function dueItems(){
- const today=todayKey(),mk=today.slice(0,7),endM=monthEndKey(mk),horizon=(function(){const d=new Date(today+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+WINDOW_DAYS);return d.toISOString().slice(0,10);})(),out=[];
+function dueItems(win){
+ const today=todayKey(),mk=today.slice(0,7),endM=monthEndKey(mk),horizon=(function(){const d=new Date(today+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+(win||WINDOW_DAYS));return d.toISOString().slice(0,10);})(),out=[];
  try{(ftLoanStates()||[]).forEach(s=>{
   if(!s.active||s.paidFull||!(s.pending>0.5))return;
   const dd=s.dueDay?Math.min(s.dueDay,Number(endM.slice(8,10))):0,date=dd?mk+'-'+pad(dd):endM;
@@ -9222,19 +9227,39 @@ function dueItems(){
  return out.sort((a,b)=>a.days-b.days||b.amount-a.amount);
 }
 const whenText=d=>d<0?'overdue '+(-d)+'d':d===0?'today':d===1?'tomorrow':'in '+d+' days';
+function nextUpcoming(){
+ // nearest thing due after the 7-day window: pending/scheduled items up to 45 days out, plus next month's EMI for loans already paid
+ const today=todayKey(),mk=today.slice(0,7),nm=addM(mk,1);let list=[];
+ try{list=dueItems(45).filter(i=>i.days>=0);}catch(_){}
+ try{(ftLoanStates()||[]).forEach(s=>{
+  if(!s.active||s.paidFull)return;
+  if(s.pending>0.5)return;                                                            // this month's EMI is covered by dueItems
+  const dd=s.dueDay?Math.min(s.dueDay,Number(monthEndKey(nm).slice(8,10))):0,date=dd?nm+'-'+pad(dd):monthEndKey(nm);
+  const days=dayDiff(date,today);if(days>45)return;
+  list.push({kind:'emi',name:s.name,amount:num(s.emiDue),date,days,loan:true,auto:!!s.autoPay});
+ });}catch(_){}
+ return list.sort((a,b)=>a.days-b.days)[0]||null;
+}
 function renderBanner(){
- const b=document.getElementById('ftDueBanner'),hub=document.getElementById('hubViewContainer');if(!b)return;
+ const c=document.getElementById('ftDueChip');if(!c)return;
  let items=[];try{items=dueItems();}catch(e){console.warn('Due banner failed',e);}
  window.__ftDue=items;
- if(!items.length){b.setAttribute('hidden','');b.style.display='none';if(hub)hub.classList.remove('ft-has-due');return;}
- const over=items.filter(i=>i.days<0),total=items.reduce((a,i)=>a+i.amount,0),first=items[0],more=items.length-1;
- b.className=over.length?'ft-due-bad':(first.days<=1?'ft-due-warn':'');
- b.removeAttribute('hidden');b.style.display='flex';if(hub)hub.classList.add('ft-has-due');
- const icon=over.length?'<i class="fa-solid fa-triangle-exclamation"></i>':'<i class="fa-solid fa-bell"></i>';
- const head=over.length?`${over.length} overdue`:`${items.length} due`;
- b.querySelector('#ftDueBannerText').innerHTML=`${icon}&nbsp; ${esc(first.name)} · ${whenText(first.days)}${more>0?` +${more} more`:''}`;
- b.querySelector('#ftDueBannerAmt').textContent=fmt(total);
- b.setAttribute('aria-label',`${head}, ${money(total)}. Tap for details`);
+ let cls='on ',html='';
+ if(!items.length){
+  let nx=null;try{nx=nextUpcoming();}catch(_){}
+  window.__ftNext=nx;
+  cls+='ok';
+  html=nx?`<i class="fa-solid fa-circle-check"></i><span class="t">Next: ${esc(nx.name)} · ${whenText(nx.days)}</span>`:`<i class="fa-solid fa-circle-check"></i><span class="t">No dues this week</span>`;
+  c.setAttribute('aria-label','Nothing due in the next '+WINDOW_DAYS+' days. Tap for details');
+ }else{
+  window.__ftNext=null;
+  const over=items.filter(i=>i.days<0),total=items.reduce((a,i)=>a+i.amount,0),first=items[0],more=items.length-1;
+  cls+=over.length?'bad':(first.days<=1?'warn':'');
+  const icon=over.length?'fa-triangle-exclamation':'fa-bell';
+  html=`<i class="fa-solid ${icon}"></i><span class="t">${esc(first.name)} · ${whenText(first.days)}${more>0?` +${more}`:''}</span><b style="font-family:ui-monospace,monospace">${fmt(total)}</b>`;
+  c.setAttribute('aria-label',`${over.length?over.length+' overdue':items.length+' due'}, ${money(total)}. Tap for details`);
+ }
+ c.className='ft-due-chip '+cls;c.innerHTML=html;
 }
 window.ftOpenDueSheet=function(){
  const items=window.__ftDue||dueItems();
@@ -9242,13 +9267,33 @@ window.ftOpenDueSheet=function(){
  el=document.createElement('div');el.id='ftDueSheet';el.style.cssText='position:fixed;inset:0;z-index:100070';
  const groups=[['Overdue',i=>i.days<0,'text-rose-300'],['Due today',i=>i.days===0,'text-amber-300'],['Next '+WINDOW_DAYS+' days',i=>i.days>0,'text-indigo-200']];
  const body=groups.map(([t,f,c])=>{const l=items.filter(f);if(!l.length)return '';return `<div class="mt-3"><div class="text-[10px] font-extrabold uppercase tracking-wider ${c} mb-1">${t} · ${l.length} · ${money(l.reduce((a,i)=>a+i.amount,0))}</div>${l.map(i=>`<div class="flex items-center gap-2 py-2 border-t border-white/5"><span class="w-7 h-7 rounded-lg bg-white/5 flex items-center justify-center text-[11px] ${c}"><i class="fa-solid ${i.loan?'fa-file-invoice-dollar':'fa-receipt'}"></i></span><div class="min-w-0 flex-1"><div class="text-[12px] font-bold truncate">${esc(i.name)}</div><div class="text-[10px] text-slate-400">${esc(i.date)} · ${whenText(i.days)}${i.auto?' · auto-debit':''}${i.note?' · '+esc(i.note):''}</div></div><div class="text-[12px] font-black font-mono-val">${money(i.amount)}</div></div>`).join('')}</div>`;}).join('');
- el.innerHTML=`<div onclick="ftCloseDueSheet()" style="position:absolute;inset:0;background:rgba(2,6,23,.72)"></div><div style="position:absolute;left:0;right:0;bottom:0;max-height:80vh;overflow-y:auto" class="rounded-t-3xl border-t border-white/10 bg-slate-950 p-4 pb-8"><div class="flex items-center justify-between"><h2 class="text-base font-black"><i class="fa-solid fa-bell text-amber-300 mr-1"></i> Coming up</h2><button type="button" onclick="ftCloseDueSheet()" class="rounded-full bg-white/10 w-8 h-8" aria-label="Close"><i class="fa-solid fa-xmark"></i></button></div>${body||'<p class="text-[12px] text-slate-400 mt-3">Nothing due in the next '+WINDOW_DAYS+' days.</p>'}<button type="button" onclick="ftCloseDueSheet();ftOpenRecurringSheet()" class="mt-4 w-full rounded-xl bg-emerald-600 py-3 text-sm font-bold">Mark as paid</button></div>`;
+ el.innerHTML=`<div onclick="ftCloseDueSheet()" style="position:absolute;inset:0;background:rgba(2,6,23,.72)"></div><div style="position:absolute;left:0;right:0;bottom:0;max-height:80vh;overflow-y:auto" class="rounded-t-3xl border-t border-white/10 bg-slate-950 p-4 pb-8"><div class="flex items-center justify-between"><h2 class="text-base font-black"><i class="fa-solid fa-bell text-amber-300 mr-1"></i> Coming up</h2><button type="button" onclick="ftCloseDueSheet()" class="rounded-full bg-white/10 w-8 h-8" aria-label="Close"><i class="fa-solid fa-xmark"></i></button></div>${body||('<p class="text-[12px] text-slate-400 mt-3"><i class="fa-solid fa-circle-check text-emerald-300 mr-1"></i>Nothing due in the next '+WINDOW_DAYS+' days.</p>'+(window.__ftNext?'<div class="mt-3 rounded-xl bg-white/5 p-3 flex items-center gap-2"><div class="min-w-0 flex-1"><div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Next up</div><div class="text-[12px] font-bold truncate">'+esc(window.__ftNext.name)+'</div><div class="text-[10px] text-slate-400">'+esc(window.__ftNext.date)+' · '+whenText(window.__ftNext.days)+'</div></div><div class="text-[12px] font-black font-mono-val">'+money(window.__ftNext.amount)+'</div></div>':''))}<button type="button" onclick="ftCloseDueSheet();ftOpenRecurringSheet()" class="mt-4 w-full rounded-xl bg-emerald-600 py-3 text-sm font-bold">Mark as paid</button></div>`;
  document.body.appendChild(el);
 };
 window.ftCloseDueSheet=function(){const el=document.getElementById('ftDueSheet');if(el)el.remove();};
 window.ftRenderDueBanner=renderBanner;window.ftDueItems=dueItems;
 (function(){const o=window.renderHubOverview;if(typeof o==='function'&&!o.__due){const w=function(){const r=o.apply(this,arguments);try{renderBanner();}catch(e){console.warn(e);}return r;};w.__due=true;window.renderHubOverview=w;}})();
-const boot=()=>{try{renderBanner();}catch(_){}};
+function setPriv(el,text){el.dataset.ftActualValue=text;if(!el.classList.contains('ft-money-hidden'))el.textContent=text;}
+function renderHomeSafe(){
+ const el=document.getElementById('ftHomeSafe'),sub=document.getElementById('ftHomeSafeSub');if(!el||!sub)return;
+ let s=null;try{s=calcSafe();}catch(e){console.warn('Home safe-to-spend failed',e);}
+ let color='#34d399',label='Add income',icon='fa-shield-heart',txt='—';
+ if(s&&!s.none){
+  const over=s.free<0;
+  color=over||s.left<0?'#fb7185':s.left<s.allowance*0.4?'#f59e0b':'#34d399';
+  label=over?'Overcommitted':s.left<0?'Over today':s.left<s.allowance*0.4?'Tight':'On track';
+  txt=(s.left<0?'-':'')+money(Math.abs(s.left));
+ }
+ el.style.color=color;setPriv(el,txt);
+ sub.style.color=color;sub.innerHTML='<i class="fa-solid '+icon+'"></i><span>'+label+'</span>';
+}
+window.ftRenderHomeSafe=renderHomeSafe;
+window.ftOpenSafeSpend=function(){
+ try{navigateToModule('daily');switchDailyScreen('dailySummaryScreen');}catch(e){console.warn(e);}
+ setTimeout(()=>{const h=document.getElementById('ftSafeSpend');if(h)h.scrollIntoView({block:'center',behavior:'smooth'});},350);
+};
+(function(){const o=window.refreshRedesignHome;if(typeof o==='function'&&!o.__safe){const w=function(){try{renderHomeSafe();}catch(e){console.warn(e);}const r=o.apply(this,arguments);try{renderBanner();}catch(e){console.warn(e);}return r;};w.__safe=true;window.refreshRedesignHome=w;}})();
+const boot=()=>{try{renderBanner();}catch(_){}try{renderHomeSafe();}catch(_){}};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>setTimeout(boot,900));else setTimeout(boot,900);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)boot();});
 setInterval(boot,5*60*1000);
