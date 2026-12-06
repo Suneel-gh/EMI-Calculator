@@ -1656,6 +1656,7 @@ body { overscroll-behavior-y: none !important; }
         </div>
       </section>
       <section id="plannerGoalsScreen" class="planner-screen hidden space-y-4">
+        <div id="ftSavingsTillDate"></div>
         <div class="glass-card rounded-3xl p-4 space-y-3"><div><h2 class="text-base font-black">Savings Goals</h2><p class="text-xs text-slate-400 mt-1">Goal planning lives inside Budget. Planned contributions are estimates only and are not counted as actual savings until recorded.</p><p class="text-[10px] text-slate-400 rounded-lg bg-white/5 p-2">Enter the target amount, amount already saved, target date, and optional planned monthly saving. Linking an account is for reference only; it does not move money or change the account balance.</p></div><div id="ft50GoalsSummary" class="grid grid-cols-3 gap-2"></div><form onsubmit="ft50AddGoal(event)" class="grid grid-cols-2 gap-2"><input id="ft50GoalName" required maxlength="80" placeholder="Goal name" class="col-span-2 rounded-xl bg-slate-900 border border-white/10 p-2.5 text-xs"><label class="block text-[10px] text-slate-400">Target amount (₹)<input id="ft50GoalTarget" aria-label="Target amount in rupees" type="number" min="1" step="0.01" required placeholder="e.g. 100000" class="mt-1 w-full rounded-xl bg-slate-900 border border-white/10 p-2.5 text-xs"></label><label class="block text-[10px] text-slate-400">Amount already saved (₹)<input id="ft50GoalSaved" aria-label="Amount already saved in rupees" type="number" min="0" step="0.01" required value="0" placeholder="e.g. 15000" class="mt-1 w-full rounded-xl bg-slate-900 border border-white/10 p-2.5 text-xs"></label><label class="block text-[10px] text-slate-400 col-span-2">Target date<input id="ft50GoalDate" type="date" required class="mt-1 w-full rounded-xl bg-slate-900 border border-white/10 p-2.5 text-xs"></label><label class="block text-[10px] text-slate-400">Planned monthly saving (₹)<input id="ft50GoalMonthly" aria-label="Planned monthly saving in rupees" type="number" min="0" step="0.01" value="0" placeholder="Optional monthly plan" class="mt-1 w-full rounded-xl bg-slate-900 border border-white/10 p-2.5 text-xs"></label><select id="ft50GoalPriority" class="rounded-xl bg-slate-900 border border-white/10 p-2.5 text-xs"><option>Normal</option><option>High</option><option>Essential</option></select><label class="col-span-2 block text-[10px] text-slate-400">Linked account (optional · reference only)<select id="ft50GoalAccount" class="mt-1 w-full rounded-xl bg-slate-900 border border-white/10 p-2.5 text-xs"></select></label><button class="col-span-2 rounded-xl bg-violet-600 p-3 text-xs font-bold">Add savings goal</button></form></div><div id="ft50GoalsList" class="space-y-3"></div>
       </section>
 
@@ -5599,7 +5600,7 @@ body { overscroll-behavior-y: none !important; }
       listContainer.innerHTML = states.map((s, i) => {
         const full = s.paidFull, part = s.paid > 0 && !full;
         const status = full ? `<span class="text-emerald-300">✓ Paid${s.autoPaid ? ' (auto)' : ''}</span>` : part ? `<span class="text-amber-300">${formatINR(s.pending)} pending</span>` : `<span class="text-rose-300">${formatINR(s.pending || s.emiDue)} due${s.dueDay ? ' · ' + s.dueDay + 'th' : ''}</span>`;
-        return `<div class="glass-card rounded-xl p-2.5 text-[10px] min-w-0 flex flex-col" data-alpha="${ft50Esc(s.name)}" data-emi="${s.emi}" data-outstanding="${Math.round(s.balance)}" data-months="${s.monthsLeft || 0}">
+        return `<div class="glass-card rounded-xl p-2.5 text-[10px] min-w-0 flex flex-col" data-paid="${full ? 1 : 0}" data-alpha="${ft50Esc(s.name)}" data-emi="${s.emi}" data-outstanding="${Math.round(s.balance)}" data-months="${s.monthsLeft || 0}">
           <div class="flex items-start justify-between gap-1"><strong class="text-[12px] text-white leading-tight break-words min-w-0">${ft50Esc(s.name)}</strong><span class="flex gap-0.5 shrink-0"><button type="button" onclick="editDebtEntryDirect('${s.recId}')" class="text-indigo-400 px-0.5" aria-label="Edit"><i class="fa-solid fa-pen-to-square"></i></button><button type="button" onclick="deleteDebtEntry('${s.recId}')" class="text-slate-500 px-0.5" aria-label="Delete"><i class="fa-solid fa-trash-can"></i></button></span></div>
           <span class="self-start mt-1 rounded-full bg-sky-500/15 text-sky-300 text-[8px] font-bold px-1.5 py-0.5">${ft50Esc(s.category)}</span>
           <div class="mt-1.5 text-[15px] font-black font-mono-val leading-none">${formatINR(s.balance)}</div>
@@ -9311,6 +9312,57 @@ const boot=()=>{try{renderBanner();}catch(_){}try{renderHomeSafe();}catch(_){}};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>setTimeout(boot,900));else setTimeout(boot,900);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)boot();});
 setInterval(boot,5*60*1000);
+})();
+</script>
+<style id="ft-paid-down-css">
+/* Paid-this-month loans always sit below the pending ones, whatever the sort, category filter or tile order. */
+#liabilitiesListContainer>[data-paid="1"]{order:2;border-color:rgba(52,211,153,.35)!important}
+#liabilitiesListContainer>[data-paid="1"][data-paid-row="1"]{margin-top:18px;position:relative}
+#liabilitiesListContainer>[data-paid-start="1"]{grid-column-start:1}
+#liabilitiesListContainer>[data-paid-start="1"]::before{content:"Paid this month";position:absolute;left:2px;top:-16px;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#6ee7b7}
+.ft-sav-bar{height:5px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
+.ft-sav-bar>i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#34d399,#22d3ee)}
+</style>
+<script id="ft-goal-savings">
+(function(){
+ // 1) loans: flag the first paid row so the "Paid this month" label and row break land correctly
+ function markPaid(){
+  const c=document.getElementById('liabilitiesListContainer');if(!c)return;
+  const paid=[...c.children].filter(e=>e.dataset&&e.dataset.paid==='1');
+  c.querySelectorAll('[data-paid-row],[data-paid-start]').forEach(e=>{e.removeAttribute('data-paid-row');e.removeAttribute('data-paid-start');});
+  paid.forEach((e,i)=>{if(i<2)e.dataset.paidRow='1';if(i===0)e.dataset.paidStart='1';});
+ }
+ function watch(){const c=document.getElementById('liabilitiesListContainer');if(!c||c.__ftPaidObs)return;c.__ftPaidObs=true;let t=0;new MutationObserver(()=>{cancelAnimationFrame(t);t=requestAnimationFrame(markPaid);}).observe(c,{childList:true});markPaid();}
+ document.addEventListener('DOMContentLoaded',watch);setTimeout(watch,0);setTimeout(watch,600);
+ // 2) goals: savings till date with subcategories
+ const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+ const norm=v=>String(v||'').trim().toLowerCase().replace(/[^a-z0-9]/g,'');
+ const fmt=v=>typeof formatINR==='function'?formatINR(v):'₹'+Math.round(v).toLocaleString('en-IN');
+ function dateLabel(k){const d=new Date(k+'T12:00:00');return isNaN(d)?'':d.toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'2-digit'});}
+ function calcSavings(){
+  const recs=Array.isArray(window.expenseRecords)?window.expenseRecords:(typeof expenseRecords!=='undefined'&&Array.isArray(expenseRecords)?expenseRecords:[]);
+  const today=new Date(),y=String(today.getFullYear()),mk=y+'-'+String(today.getMonth()+1).padStart(2,'0');
+  const groups=new Map();let total=0,month=0,year=0,count=0;
+  recs.forEach(r=>{
+   if(!['expense','spent','outflow'].includes(String(r.type||r.kind||r.transactionType||'').trim().toLowerCase()))return;
+   if(!['saving','savings'].includes(norm(r.category)))return;
+   const a=Math.max(0,Number(r.amount)||0);if(!a)return;
+   const name=String(r.subcategory||'').trim()||'Other / no subcategory',key=name.toLowerCase(),date=String(r.date||'').slice(0,10);
+   let g=groups.get(key);if(!g){g={name,total:0,n:0,last:'',month:0};groups.set(key,g);}
+   g.total+=a;g.n++;if(date>g.last)g.last=date;
+   total+=a;count++;if(date.slice(0,7)===mk){month+=a;g.month+=a;}if(date.slice(0,4)===y)year+=a;
+  });
+  return {total,month,year,count,rows:[...groups.values()].sort((a,b)=>b.total-a.total),mk};
+ }
+ function render(){
+  const el=document.getElementById('ftSavingsTillDate');if(!el)return;
+  const d=calcSavings();
+  if(!d.count){el.innerHTML='<div class="glass-card rounded-3xl p-4"><h3 class="text-sm font-black">Savings till date</h3><p class="text-xs text-slate-400 mt-1">No Savings transactions yet. Record an expense in the <b>Savings</b> category (with a subcategory such as Mutual funds or Gold) and it shows up here.</p></div>';return;}
+  const rows=d.rows.map((g,i)=>{const pct=d.total?g.total/d.total*100:0;return `<div class="py-2 ${i?'border-t border-white/5':''}"><div class="flex items-baseline justify-between gap-2"><span class="text-[12px] font-bold text-white min-w-0 truncate">${esc(g.name)}</span><span class="text-[12px] font-black font-mono-val text-emerald-300 shrink-0">${fmt(g.total)}</span></div><div class="ft-sav-bar mt-1.5"><i style="width:${Math.max(2,pct).toFixed(1)}%"></i></div><div class="flex justify-between text-[10px] text-slate-400 mt-1"><span>${pct.toFixed(0)}% of savings · ${g.n} entr${g.n===1?'y':'ies'}</span><span>${g.month>0?'This month '+fmt(g.month)+' · ':''}last ${esc(dateLabel(g.last))}</span></div></div>`;}).join('');
+  el.innerHTML=`<div class="glass-card rounded-3xl p-4"><div class="flex items-start justify-between gap-3"><div><div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Savings till date</div><div class="text-2xl font-black font-mono-val text-emerald-300 leading-tight">${fmt(d.total)}</div><div class="text-[10px] text-slate-500">${d.count} Savings transaction${d.count===1?'':'s'} · ${d.rows.length} subcategor${d.rows.length===1?'y':'ies'}</div></div><div class="text-right text-[10px] text-slate-400 shrink-0"><div>This month</div><div class="text-[13px] font-black text-white font-mono-val">${fmt(d.month)}</div><div class="mt-1">This year</div><div class="text-[13px] font-black text-white font-mono-val">${fmt(d.year)}</div></div></div><div class="mt-3">${rows}</div></div>`;
+ }
+ window.ftRenderSavingsTillDate=render;
+ const o=window.ft50RenderGoals;if(typeof o==='function'&&!o.__sav){const w=function(){const r=o.apply(this,arguments);try{render();}catch(e){console.warn('Savings till date failed',e);}return r;};w.__sav=true;window.ft50RenderGoals=w;}
 })();
 </script>
 
