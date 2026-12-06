@@ -9209,11 +9209,14 @@ function sugHtml(ctx,list){
 function ftRenderSuggestions(){
  let list=[];try{list=detect();}catch(e){console.warn('Auto-detect failed',e);}
  window.__ftSug=list;
- [['p','ftLoanEmiList'],['s','ftRecSheetLoans']].forEach(([ctx,anchorId])=>{
-  const anchor=document.getElementById(anchorId);if(!anchor||!anchor.parentElement)return;
+ // order everywhere: Loans & EMIs, then Recurring bills, then suggestions last
+ [['p','ft50RecurringList'],['s','ftRecSheetBills']].forEach(([ctx,anchorId])=>{
+  let anchor=document.getElementById(anchorId);if(!anchor||!anchor.parentElement)return;
+  if(ctx==='p')anchor=anchor.closest('.glass-card')||anchor;   // after the whole Recurring bills card
   let box=document.getElementById('ftRecSuggest_'+ctx);
-  if(!box){box=document.createElement('div');box.id='ftRecSuggest_'+ctx;anchor.parentElement.insertBefore(box,anchor);}
-  box.innerHTML=sugHtml(ctx,list);
+  if(!box){box=document.createElement('div');box.id='ftRecSuggest_'+ctx;}
+  if(box.previousElementSibling!==anchor)anchor.insertAdjacentElement('afterend',box);
+ box.innerHTML=sugHtml(ctx,list);
  });
 }
 window.ftRenderSuggestions=ftRenderSuggestions;window.ftDetectRecurring=detect;
@@ -9315,6 +9318,7 @@ setInterval(boot,5*60*1000);
 })();
 </script>
 <style id="ft-paid-down-css">
+#ftRecSuggest_p>div{margin-bottom:0!important}#ftRecSuggest_s>div{margin:12px 0 0!important}
 /* Paid-this-month loans always sit below the pending ones, whatever the sort, category filter or tile order. */
 #liabilitiesListContainer>[data-paid="1"]{order:2;border-color:rgba(52,211,153,.35)!important}
 #liabilitiesListContainer>[data-paid="1"][data-paid-row="1"]{margin-top:18px;position:relative}
