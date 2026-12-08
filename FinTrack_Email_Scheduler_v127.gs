@@ -366,6 +366,7 @@ function recreateMultiTriggers_(schedules, force) {
 
 const FT_TZ = 'Asia/Kolkata';
 const FT_PROP_LASTSENT_PREFIX = 'FT_REPORT_LASTSENT_';
+const FT_PROP_LASTRUN_PREFIX = 'FT_REPORT_LASTRUN_';   // last run of any kind + what happened (sent / skipped / error)
 // Only blocks a trigger that fires twice within minutes. It is stamped by TRIGGER sends only (never by manual runs),
 // otherwise a manual test in the afternoon would silently swallow the next morning's scheduled email.
 const FT_DUPLICATE_GUARD_MS = 3 * 3600 * 1000;
@@ -944,8 +945,11 @@ function buildReportModel_(period, snapshot, now) {
 function runFinTrackReport_(period, evt) {
   const isTrigger = !!(evt && evt.triggerUid);
   Logger.log(period + ' report invoked by ' + (isTrigger ? 'trigger ' + evt.triggerUid : 'manual run') + ' at ' + Utilities.formatDate(new Date(), FT_TZ, 'yyyy-MM-dd HH:mm') + ' IST.');
-  try { runFinTrackReportCore_(period, evt); }
+  const props0 = PropertiesService.getScriptProperties();
+  const note = outcome => { try { props0.setProperty(FT_PROP_LASTRUN_PREFIX + period, JSON.stringify({ at: Date.now(), trigger: isTrigger, outcome: String(outcome).slice(0, 300) })); } catch (_) {} };
+  try { note('started'); note(runFinTrackReportCore_(period, evt) || 'finished'); }
   catch (err) {
+    note('ERROR: ' + String(err && err.message || err));
     // A scheduled run that fails is otherwise invisible. Tell the owner why, then rethrow so it shows in Executions.
     if (isTrigger) {
       try {
@@ -962,7 +966,7 @@ function runFinTrackReportCore_(period, evt) {
   const cfg = period === 'daily'
     ? JSON.parse(props.getProperty(FT_PROP_CONFIG) || '{}')
     : ((JSON.parse(props.getProperty(FT_PROP_MULTI_CONFIG) || '{}').schedules || {})[period] || {});
-  if (!cfg.enabled) { Logger.log(period + ' report paused; skipped.'); return; }
+  if (!cfg.enabled) { Logger.log(period + ' report paused; skipped.'); return 'skipped: report is paused'; }
   const recipients = [...new Set((cfg.recipients || []).map(x => String(x).trim().toLowerCase()).filter(validEmail_))];
   if (!recipients.length) throw new Error('No valid recipients configured for the ' + period + ' report.');
 
@@ -970,7 +974,7 @@ function runFinTrackReportCore_(period, evt) {
   const lastKey = FT_PROP_LASTSENT_PREFIX + period;
   if (evt && evt.triggerUid) {
     const last = Number(props.getProperty(lastKey)) || 0;
-    if (Date.now() - last < FT_DUPLICATE_GUARD_MS) { Logger.log(period + ' report already sent ' + Math.round((Date.now() - last) / 60000) + ' min ago; duplicate trigger skipped.'); return; }
+    if (Date.now() - last < FT_DUPLICATE_GUARD_MS) { Logger.log(period + ' report already sent ' + Math.round((Date.now() - last) / 60000) + ' min ago; duplicate trigger skipped.'); return 'skipped: already sent ' + Math.round((Date.now() - last) / 60000) + ' min earlier'; }
   }
   if (MailApp.getRemainingDailyQuota() < recipients.length) throw new Error('Gmail daily recipient quota is insufficient for ' + recipients.length + ' recipient(s).');
 
@@ -990,6 +994,7 @@ function runFinTrackReportCore_(period, evt) {
   if (sent && evt && evt.triggerUid) props.setProperty(lastKey, String(Date.now()));
   Logger.log(period + ' report: sent ' + sent + '/' + recipients.length + '; range ' + model.ranges.start + '..' + model.ranges.end + '; snapshot age ' + (isFinite(model.ageHours) ? model.ageHours.toFixed(1) : 'unknown') + ' h.');
   if (failed.length) throw new Error(sent + ' of ' + recipients.length + ' sent. Failed: ' + failed.join(' | '));
+  return 'sent ' + sent + '/' + recipients.length;
 }
 
 /* ==========================================================================
@@ -1660,27 +1665,28 @@ function installFinTrackV125Triggers() {
 
 // Keeps the existing daily trigger when nothing changed. Rebuilding it on every FinTrack publish makes Google
 // pick a fresh random fire time inside the hour, which can push a day's email out or skip it.
+const FT_BACKUP_DELAY_H = 2;   // must stay below FT_DUPLICATE_GUARD_MS (3h) so a healthy morning send blocks the backup
+function ftWantedDailyTriggers_(time) { const h = Math.max(0, Math.min(23, Number(String(time).split(':')[0]))); return h + FT_BACKUP_DELAY_H <= 23 ? 2 : 1; }
+
 function ensureDailyTrigger_(time) {
   const props = PropertiesService.getScriptProperties();
   const mine = ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === FT_TRIGGER_HANDLER);
-  if (mine.length === 1 && props.getProperty(FT_PROP_TRIGGER_SIG + 'daily') === 'daily|' + time) return false;
+  if (mine.length === ftWantedDailyTriggers_(time) && props.getProperty(FT_PROP_TRIGGER_SIG + 'daily') === 'daily2|' + time) return false;
   recreateDailyTrigger_(time);
   return true;
 }
 
 function recreateDailyTrigger_(time) {
   deleteDailyTriggers_();
-  PropertiesService.getScriptProperties().setProperty(FT_PROP_TRIGGER_SIG + 'daily', 'daily|' + time);
+  PropertiesService.getScriptProperties().setProperty(FT_PROP_TRIGGER_SIG + 'daily', 'daily2|' + time);
   const parts = time.split(':').map(Number);
   const hour = Math.max(0, Math.min(23, parts[0]));
   const minute = Math.max(0, Math.min(59, parts[1]));
-  ScriptApp.newTrigger(FT_TRIGGER_HANDLER)
-    .timeBased()
-    .inTimezone('Asia/Kolkata')
-    .everyDays(1)
-    .atHour(hour)
-    .nearMinute(minute)
-    .create();
+  const make = h => ScriptApp.newTrigger(FT_TRIGGER_HANDLER).timeBased().inTimezone('Asia/Kolkata').everyDays(1).atHour(h).nearMinute(minute).create();
+  make(hour);
+  // Safety net: if Google skips the morning run, the same handler runs again 2h later. The 3h duplicate guard turns it into a
+  // no-op whenever the morning email already went out, so you never get two.
+  if (ftWantedDailyTriggers_(time) === 2) make(hour + FT_BACKUP_DELAY_H);
 }
 
 function deleteDailyTriggers_() {
@@ -1721,6 +1727,10 @@ function diagnoseFinTrackSchedule() {
   ['daily', 'weekly', 'biweekly', 'monthly'].forEach(p => {
     const last = Number(props.getProperty(FT_PROP_LASTSENT_PREFIX + p)) || 0;
     Logger.log(p + ' last scheduled send: ' + (last ? Utilities.formatDate(new Date(last), FT_TZ, 'yyyy-MM-dd HH:mm') + ' IST' : 'never (by trigger)'));
+    try {
+      const lr = JSON.parse(props.getProperty(FT_PROP_LASTRUN_PREFIX + p) || 'null');
+      Logger.log(p + ' last run: ' + (lr ? Utilities.formatDate(new Date(lr.at), FT_TZ, 'yyyy-MM-dd HH:mm') + ' IST (' + (lr.trigger ? 'trigger' : 'manual') + ') -> ' + lr.outcome : 'no record yet (recorded from the next run on)'));
+    } catch (_) {}
   });
   try {
     const snap = JSON.parse(props.getProperty(FT_PROP_SNAPSHOT) || '{}');
@@ -1729,8 +1739,8 @@ function diagnoseFinTrackSchedule() {
   } catch (err) { Logger.log('Snapshot unreadable: ' + err); }
   let fixed = '';
   if (cfg.enabled && (cfg.recipients || []).length) {
-    const has = ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === FT_TRIGGER_HANDLER);
-    if (!has) { recreateDailyTrigger_(cfg.time || '08:00'); fixed = 'Daily trigger was MISSING and has been recreated. '; }
+    const have = ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === FT_TRIGGER_HANDLER).length;
+    if (ensureDailyTrigger_(cfg.time || '08:00')) fixed = (have ? 'Daily triggers refreshed (morning run + 2h backup). ' : 'Daily trigger was MISSING and has been recreated. ');
   }
   Logger.log(fixed || 'No repair needed for the daily trigger.');
   return fixed || 'OK';
