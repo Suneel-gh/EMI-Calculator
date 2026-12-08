@@ -1002,9 +1002,26 @@ function runFinTrackReportCore_(period, evt) {
 
 function dashboardImagesHtml_(images) {
   const key = images.keys && images.keys[0];
-  const img = key ? '<img src="cid:' + key + '" alt="FinTrack financial dashboard" width="720" style="display:block;width:100%;max-width:720px;height:auto;border:0;margin:0 auto">' : '';
-  return '<!doctype html><html><body style="margin:0;padding:8px;background:#070b16;font-family:Arial,Helvetica,sans-serif"><div style="max-width:720px;margin:0 auto">' + img +
-    '<div style="font-size:11px;color:#8d9bc0;line-height:1.5;padding:8px 2px 0">' + html_(images.textSummary || '') + '</div></div></body></html>';
+  // The slide page can be wider than the drawn content (a default Slides page is 720pt wide, the content is 480pt).
+  // frac = content width / page width. The image is enlarged and shifted inside an overflow:hidden box so the empty
+  // side margins are cropped and the content fills the email width. Clients that ignore overflow simply show the full image.
+  const f = Math.min(1, Math.max(0.4, Number(images.contentFrac) || 1));
+  const crop = f < 0.985;
+  const imgStyle = crop
+    ? 'display:block;border:0;height:auto;max-width:none;width:' + (100 / f).toFixed(2) + '%;margin-left:-' + (((1 / f) - 1) / 2 * 100).toFixed(2) + '%'
+    : 'display:block;width:100%;height:auto;border:0';
+  const img = key ? '<div style="width:100%;overflow:hidden;border-radius:10px"><img src="cid:' + key + '" alt="FinTrack financial dashboard" width="720" style="' + imgStyle + '"></div>' : '';
+  return '<!doctype html><html><body style="margin:0;padding:4px;background:#070b16;font-family:Arial,Helvetica,sans-serif"><div style="max-width:720px;margin:0 auto">' + img +
+    '<div style="font-size:12px;color:#8d9bc0;line-height:1.5;padding:8px 4px 0">' + html_(images.textSummary || '') + '</div></div></body></html>';
+}
+
+function ftLargerThumbUrl_(url) {
+  // Slides thumbnail URLs (lh3.googleusercontent.com) accept a size suffix/param; only rewrite one that is already present.
+  const to = 2400;
+  if (/([?&]sz=w)\d+/i.test(url)) return url.replace(/([?&]sz=w)\d+/i, '$1' + to);
+  if (/=w\d{3,4}(?=$|[-?&])/i.test(url)) return url.replace(/=w\d{3,4}(?=$|[-?&])/i, '=w' + to);
+  if (/=s\d{3,4}(?=$|[-?&])/i.test(url)) return url.replace(/=s\d{3,4}(?=$|[-?&])/i, '=s' + to);
+  return url;
 }
 
 function buildDashboardImages_(model) {
@@ -1022,7 +1039,7 @@ function buildDashboardImages_(model) {
     const slide = pres.getSlides()[0];
     slide.getPageElements().forEach(e => e.remove());
     slide.getBackground().setSolidFill(FT_THEME.bg);
-    drawDashboard_(slide, pres.getPageWidth(), pres.getPageHeight(), model);
+    const layout = drawDashboard_(slide, pres.getPageWidth(), pres.getPageHeight(), model);
     pres.saveAndClose();
 
     const auth = { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() };
@@ -1033,12 +1050,20 @@ function buildDashboardImages_(model) {
     if (!info.contentUrl) throw new Error('Slides thumbnail response did not include contentUrl.');
     // Only send the OAuth token to Google-owned hosts.
     const trusted = /^https:\/\/[a-z0-9.-]+\.(googleusercontent|googleapis|google)\.com\//i.test(info.contentUrl);
-    const img = UrlFetchApp.fetch(info.contentUrl, { headers: trusted ? auth : {}, muteHttpExceptions: true });
+    let img = UrlFetchApp.fetch(info.contentUrl, { headers: trusted ? auth : {}, muteHttpExceptions: true });
     if (img.getResponseCode() < 200 || img.getResponseCode() >= 300) throw new Error('Dashboard PNG download failed (' + img.getResponseCode() + ').');
+    // Sharper image: when the thumbnail URL carries a width parameter, ask for a larger render. Falls back silently.
+    try {
+      const bigUrl = trusted ? ftLargerThumbUrl_(info.contentUrl) : '';
+      if (bigUrl && bigUrl !== info.contentUrl) {
+        const big = UrlFetchApp.fetch(bigUrl, { headers: auth, muteHttpExceptions: true });
+        if (big.getResponseCode() >= 200 && big.getResponseCode() < 300 && big.getBlob().getBytes().length > img.getBlob().getBytes().length) { img = big; Logger.log('Dashboard image: using the larger render.'); }
+      }
+    } catch (err) { Logger.log('Larger dashboard render skipped: ' + err); }
     const key = 'fintrackDashboard1', inlineImages = {};
     inlineImages[key] = img.getBlob().setName(key + '.png').setContentType('image/png');
     const s = model.current, m = model.money;
-    return { inlineImages: inlineImages, keys: [key],
+    return { inlineImages: inlineImages, keys: [key], contentFrac: layout.frac,
       textSummary: model.title + ' · ' + model.rangeLabel + '. Income ' + m(s.income) + ', expenses ' + m(s.expense) + ', net ' + m(s.net) + '.' };
   } finally {
     if (presId) { try { DriveApp.getFileById(presId).setTrashed(true); } catch (err) { Logger.log('Temporary dashboard cleanup warning: ' + err); } }
@@ -1078,7 +1103,7 @@ function ftSlidesTarget_(slide, k, offX) {
       const sh = slide.insertTextBox(String(str == null ? '' : str), X(x - 7.2), Y(y - 3.6), S(w + 14.4), S(h + 7.2));
       sh.setContentAlignment(top ? SA.ContentAlignment.TOP : SA.ContentAlignment.MIDDLE);
       const t = sh.getText(), st = t.getTextStyle();
-      st.setFontFamily(FT_FONT); st.setFontSize(Math.max(4, Math.max(size || 10, 8.2) * k)); st.setForegroundColor(color || FT_THEME.text); st.setBold(!!bold);
+      st.setFontFamily(FT_FONT); st.setFontSize(Math.max(4, Math.max(size || 10, 8.8) * k)); st.setForegroundColor(color || FT_THEME.text); st.setBold(!!bold);
       if (align) { const PA = SA.ParagraphAlignment; t.getParagraphStyle().setParagraphAlignment(align === 'END' ? PA.END : align === 'CENTER' ? PA.CENTER : PA.START); }
       return sh;
     }
@@ -1091,12 +1116,13 @@ function measureDashboard_(m) { return Math.ceil(paintDashboard_(ftNullTarget_()
 
 function drawDashboard_(slide, pageW, pageH, m) {
   const natural = measureDashboard_(m);
-  const k = Math.min(pageW / FT_W, pageH / natural);
+  const k = Math.min(pageW / FT_W, pageH / natural), frac = Math.min(1, FT_W * k / pageW);
   Logger.log('Dashboard layout: template ' + Math.round(pageW) + 'x' + Math.round(pageH) + ' pt; content ' + FT_W + 'x' + natural + ' pt; scale ' + k.toFixed(2) +
     (k < 0.95 ? ' WARNING: content is shrunk — set the template page to ' + FT_W + ' x ' + natural + ' pt (File > Page setup > Custom) for full-size text' : '') +
-    (pageH > natural * k * 1.08 ? ' NOTE: template is taller than needed; the bottom ' + Math.round(pageH - natural * k) + ' pt will be empty' : ''));
+    (pageH > natural * k * 1.08 ? ' NOTE: template is taller than needed; the bottom ' + Math.round(pageH - natural * k) + ' pt will be empty' : '') +
+    (frac < 0.985 ? ' NOTE: template is ' + Math.round(pageW) + ' pt wide but content is ' + Math.round(FT_W * k) + ' pt; the email crops the empty sides automatically. For the sharpest image set the template width to ' + FT_W + ' pt.' : ''));
   paintDashboard_(ftSlidesTarget_(slide, k, (pageW - FT_W * k) / 2), m);
-  return natural;
+  return { natural: natural, k: k, frac: frac };
 }
 
 function paintDashboard_(P, m) {
@@ -1148,11 +1174,11 @@ function paintDashboard_(P, m) {
         chip(kx + 10, ky + 44, 50, 13, bad ? '#45192a' : good ? '#0f3b30' : T.track, ftArrow_(k[3]), bad ? T.exp : good ? T.inc : T.muted, 7.4);
         P.text(kx + 62, ky + 43, tw - 64, 14, 'vs ' + trim(m.ranges.comparisonLabel, 14), 6.8, T.dim, false, A.S);
       } else if (i === 2 && pr !== null) {
-        chip(kx + 10, ky + 44, 62, 13, k[5], (pr >= 0 ? 'Saved ' : 'Overspent ') + Math.abs(Math.round(pr)) + '%', k[2], 7.4);
+        chip(kx + 10, ky + 44, 62, 13, k[5], pr >= 0 ? 'Saved ' + Math.round(pr) + '%' : (pr <= -300 ? 'Over by ' + short(-cur.net) : 'Overspent ' + Math.abs(Math.round(pr)) + '%'), k[2], 7.4);
       }
     });
     const spentPct = cur.income > 0 ? Math.min(100, cur.expense / cur.income * 100) : (cur.expense > 0 ? 100 : 0), by = y + 34 + 62 + 8;
-    P.text(M + 12, by, UW - 24, 12, cur.income > 0 ? 'Spent ' + Math.round(cur.expense / cur.income * 100) + '% of income' + (isMonthly ? '' : '   ·   Month so far: ' + short(mt.income) + ' in · ' + short(mt.expense) + ' out · net ' + sgn(mt.net)) : 'No income in this window', 7.8, T.muted, false, A.S);
+    P.text(M + 12, by, UW - 24, 12, cur.income > 0 ? (cur.expense >= cur.income * 3 ? 'Spent ' + (cur.expense / cur.income).toFixed(1) + '× your income (' + short(cur.expense - cur.income) + ' more than earned)' : cur.expense > cur.income ? 'Spent ' + Math.round(cur.expense / cur.income * 100) + '% of income (' + short(cur.expense - cur.income) + ' over)' : 'Spent ' + Math.round(cur.expense / cur.income * 100) + '% of income') + (isMonthly ? '' : '   ·   Month so far: ' + short(mt.income) + ' in · ' + short(mt.expense) + ' out · net ' + sgn(mt.net)) : 'No income in this window', 7.8, T.muted, false, A.S);
     P.rect(M + 12, by + 16, UW - 24, 7, T.track, { round: true });
     if (spentPct > 0) P.rect(M + 12, by + 16, Math.max(6, (UW - 24) * spentPct / 100), 7, cur.expense > cur.income ? T.exp : spentPct > 80 ? T.amber : T.inc, { round: true });
     const fy = by + 28;
