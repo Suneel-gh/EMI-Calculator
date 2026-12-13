@@ -1,0 +1,21 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>FinTrack Flow (test)</title><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"><link rel="stylesheet" href="css/app.css"></head><body><header class="top">
+  <span class="brand">Flow<small>test</small></span>
+  <span class="sp"></span>
+  <div class="monthnav" aria-label="Month" style="display:none">
+    <button data-act="monthPrev" aria-label="Previous month"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <span id="monthLabel" data-act="monthNow" role="button" tabindex="0" title="Jump to this month"></span>
+    <button data-act="monthNext" aria-label="Next month"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg></button>
+  </div>
+  <button class="iconbtn" id="privBtn" data-act="togglePriv" aria-label="Hide amounts"></button>
+</header>
+<main id="view"></main>
+<nav class="nav" id="nav" aria-label="Main"></nav>
+<div id="player" class="player" role="dialog" aria-modal="true" aria-label="Your month, story mode">
+  <div class="pg"></div>
+  <div class="ph"><span class="mute" style="font-weight:700;letter-spacing:.06em;text-transform:uppercase;font-size:11px">Your month</span><span><button data-act="playPause" aria-label="Pause"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8 5v14M16 5v14"/></svg></button><button data-act="playClose" aria-label="Close"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span></div>
+  <div class="tapl" data-act="playPrev"></div><div class="tapr" data-act="playNext"></div>
+  <div class="body" style="flex:1;display:flex;position:relative;z-index:4;pointer-events:none;overflow:auto"></div>
+</div>
+<div id="sheet" class="sheet"></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script src="js/engine.js"></script><script src="js/model.js"></script><script src="js/demo.js"></script><script src="js/store.js"></script><script src="js/ui-core.js"></script><script src="js/ui-sheets.js"></script><script src="js/view-spend.js"></script><script src="js/view-today.js"></script><script src="js/view-plan.js"></script><script src="js/view-loans.js"></script><script src="js/view-money.js"></script><script src="js/view-you.js"></script><script src="js/boot.js"></script></body></html>
