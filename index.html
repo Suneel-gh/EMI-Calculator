@@ -1001,7 +1001,7 @@ body.ft-light #ftProfilePage .ft-profile-back{color:#334155;background:#f8fafc}
   <!-- ================= TOP APP BAR ================= -->
   <header class="sticky top-0 z-30 bg-[#030712]/85 backdrop-blur-2xl border-b border-white/[0.07] px-4 py-3 safe-top">
     <div class="max-w-md mx-auto flex items-center justify-between">
-      <div class="flex items-center gap-3 cursor-pointer group" onclick="openInteractiveTitleSheet()">
+      <div class="flex items-center gap-3 cursor-pointer group" style="min-width:0;flex:1 1 auto" onclick="openInteractiveTitleSheet()">
         <div id="modeIcon" class="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 via-indigo-500 to-sky-400 flex items-center justify-center text-white font-bold text-base shadow-lg transition-transform group-hover:scale-105" aria-label="FinTrack finance">
           <i class="fa-solid fa-wallet"></i>
         </div>
@@ -1011,7 +1011,10 @@ body.ft-light #ftProfilePage .ft-profile-back{color:#334155;background:#f8fafc}
         </div>
       </div>
       
-      <div class="flex items-center gap-2">
+      <div class="flex items-center gap-2" style="flex-shrink:0">
+        <button type="button" id="ftRefreshBtn" onclick="ftRefreshApp()" aria-label="Refresh app" title="Refresh" style="width:32px;height:32px;flex-shrink:0" class="rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] flex items-center justify-center text-slate-300 hover:text-white transition active:scale-95 cursor-pointer">
+          <i class="fa-solid fa-rotate-right text-xs" id="ftRefreshIcon"></i>
+        </button>
         <button type="button" onclick="openAuthModal()" id="cloudStatusBtn" class="px-2.5 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-[10px] font-bold text-slate-300 hover:text-white transition flex items-center gap-1.5 cursor-pointer" title="Cloud Sync">
           <i class="fa-solid fa-cloud text-slate-500" id="cloudStatusIcon"></i>
           <span id="cloudStatusLabel">Offline</span>
@@ -2717,6 +2720,7 @@ body { overscroll-behavior-y: none !important; }
     }
 
     window.addEventListener('popstate', () => {
+      if (window.__ftBackOwned) return; // v10: ft-back-nav script owns back handling
       const openModals = [
         'titleDetailModal', 'liquidAccountsModal', 'configModal', 'spendPopupModal', 
         'debtPopupModal', 'authModal', 'settingsPopupModal', 'categoryModal', 
@@ -9370,4 +9374,111 @@ setInterval(boot,5*60*1000);
 })();
 </script>
 
+<style id="ft-back-refresh-css">
+html,body{overscroll-behavior-y:none!important}
+#ftRefreshIcon.ft-spin{animation:ftSpin .8s linear infinite}
+@keyframes ftSpin{to{transform:rotate(360deg)}}
+#ftBackToast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:100000;background:rgba(15,23,42,.96);color:#e2e8f0;border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:8px 16px;font-size:12px;font-weight:700;box-shadow:0 8px 24px #0006;pointer-events:none;opacity:0;transition:opacity .2s}
+#ftBackToast.show{opacity:1}
+</style>
+<script id="ft-back-nav">
+/* Android back gesture / swipe: close overlay -> previous in-app screen -> Home -> "press back again" -> exit.
+   Also: scroll-down never refreshes (document keeps scrollTop>=1 so WebView pull-to-refresh has nothing to grab) and a header refresh icon. */
+(function(){
+ 'use strict';
+ const SCREENS={daily:['dailyEntryScreen','dailySummaryScreen','dailyTrendsScreen','dailyCalendarScreen','dailyRecurringScreen','dailyReportsScreen'],planner:['plannerInputScreen','plannerDashboardScreen','plannerHorizonScreen','plannerHistoryScreen','plannerGoalsScreen'],debt:['entryScreen','dashboardScreen','trendsScreen','plannerScreen']};
+ const $=id=>document.getElementById(id);
+ const vis=id=>{const e=$(id);return !!e&&!e.classList.contains('hidden')&&getComputedStyle(e).display!=='none';};
+ const guard=fn=>{try{return fn();}catch(e){console.warn('ft-back',e);}};
+ const SENT={ft:'app'};
+ let stack=[],cur='hub',restoring=false,lastBack=0,toastT=0;
+
+ function sig(){
+  if(vis('ftProfilePage'))return 'profile:'+($('ftProfilePage').dataset.view||'');
+  if(vis('ftMoneyManagerPage'))return 'money';
+  if(vis('ftPlanningWorkspace'))return 'ws';
+  if(vis('ftInsightsPage'))return 'insights';
+  const m=typeof activeModule!=='undefined'?activeModule:'hub';
+  if(SCREENS[m]){const s=SCREENS[m].find(id=>vis(id));return m+':'+(s||'');}
+  return 'hub';
+ }
+ function restore(sg){
+  if(sg==='hub'||sg==='insights')return goFinTrackHome();
+  if(sg==='money')return openFinTrackMoneyManager();
+  if(sg==='ws')return openFinTrackWorkspace('forecast');
+  if(sg.indexOf('profile:')===0){const v=sg.slice(8);
+   if(v==='details'&&typeof ftOpenPersonalDetails==='function')return ftOpenPersonalDetails();
+   if(v==='about'&&typeof ftOpenAboutFinTrack==='function')return ftOpenAboutFinTrack();
+   if(v==='email'&&typeof ftOpenEmailReportSettings==='function')return ftOpenEmailReportSettings();
+   return openFinTrackProfile();}
+  const i=sg.indexOf(':'),m=sg.slice(0,i),sc=sg.slice(i+1);
+  navigateToModule(m,false);
+  if(sc){const fn={daily:'switchDailyScreen',planner:'switchPlannerScreen',debt:'switchDebtScreen'}[m];if(typeof window[fn]==='function')window[fn](sc);}
+ }
+ function track(){ // record view changes so "back" can return to the previous one
+  if(restoring)return;
+  const s=sig();
+  if(s!==cur){stack.push(cur);if(stack.length>40)stack.shift();cur=s;}
+ }
+ function overlays(){ // returns a closer for the top-most open overlay, or null
+  const ai=$('ftAIChat');
+  if(ai&&ai.classList.contains('ftai-open'))return()=>{const b=$('ftAIClose');b&&b.click();};
+  const due=$('ftDueSheet');if(due&&due.offsetParent!==null&&!due.classList.contains('hidden')&&typeof ftCloseDueSheet==='function')return()=>ftCloseDueSheet();
+  const mk=$('ftMkRecSheet');if(mk&&typeof ftMkRecClose==='function')return()=>ftMkRecClose();
+  const rs=$('ftRecSheet');if(rs&&!rs.classList.contains('hidden')&&typeof ftCloseRecurringSheet==='function')return()=>ftCloseRecurringSheet();
+  const mods=[...document.querySelectorAll('[id$="Modal"]')].filter(e=>{const cs=getComputedStyle(e);return cs.display!=='none'&&cs.visibility!=='hidden'&&!e.classList.contains('hidden')&&e.getBoundingClientRect().height>0;});
+  if(mods.length){const m=mods[mods.length-1];return()=>{if(typeof hideModal==='function')hideModal(m.id);else m.style.display='none';m.classList.add('hidden');m.classList.remove('flex');};}
+  return null;
+ }
+ function toast(msg){
+  let t=$('ftBackToast');if(!t){t=document.createElement('div');t.id='ftBackToast';document.body.appendChild(t);}
+  t.textContent=msg;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),1800);
+ }
+ function onBack(ev){
+  const atRoot=!(ev.state&&ev.state.ft); // popped our sentinel -> put it back so the next back is also ours
+  const close=guard(overlays);
+  if(close){if(atRoot)history.pushState(SENT,'');guard(close);setTimeout(()=>guard(track),60);return;}
+  track();
+  if(stack.length){
+   if(atRoot)history.pushState(SENT,'');
+   const prev=stack.pop();restoring=true;guard(()=>restore(prev));cur=prev;
+   setTimeout(()=>{restoring=false;cur=sig();},450);return;
+  }
+  if(cur!=='hub'||sig()!=='hub'){ if(atRoot)history.pushState(SENT,'');restoring=true;guard(goFinTrackHome);cur='hub';setTimeout(()=>{restoring=false;cur=sig();},450);return; }
+  // at Home with nothing open: double-back to exit
+  const now=Date.now();
+  if(now-lastBack<2000&&atRoot){ // second press: we are already on the root entry, so one more back leaves the app
+   window.removeEventListener('popstate',onBack);history.back();return;
+  }
+  lastBack=now;if(atRoot)history.pushState(SENT,'');toast('Press back again to exit');
+ }
+ // Only this script writes history; legacy pushState calls (modals/tabs/advisor) would leave stale entries.
+ const nativePush=history.pushState.bind(history);
+ history.pushState=function(state,title,url){ if(state&&state.ft)return nativePush(state,title,url); };
+ window.__ftBackOwned=true;
+ guard(()=>{history.replaceState({ftRoot:1},'');nativePush(SENT,'');});
+ window.addEventListener('popstate',onBack);
+ document.addEventListener('click',()=>{setTimeout(()=>guard(track),120);setTimeout(()=>guard(track),500);},true);
+ setInterval(()=>guard(track),800);
+
+ // ---- scrolling must never refresh: keep the document 1px below the top so WebView pull-to-refresh has nothing to start from
+ let nt=0;
+ function nudge(){const r=document.scrollingElement||document.documentElement;if(r&&r.scrollTop<1&&r.scrollHeight>r.clientHeight+3)r.scrollTop=1;}
+ window.addEventListener('scroll',()=>{clearTimeout(nt);nt=setTimeout(nudge,160);},{passive:true});
+ setTimeout(nudge,300);setInterval(nudge,1500);
+
+ // ---- refresh icon
+ window.ftRefreshApp=async function(){
+  const ic=$('ftRefreshIcon');ic&&ic.classList.add('ft-spin');
+  try{sessionStorage.setItem('ft_refresh_view',sig());}catch(_){}
+  try{
+   const lbl=($('cloudStatusLabel')||{}).textContent||'';
+   if(typeof manualSyncNow==='function'&&lbl&&!/offline/i.test(lbl))await Promise.race([Promise.resolve(manualSyncNow()),new Promise(r=>setTimeout(r,4000))]);
+  }catch(e){console.warn('sync before refresh',e);}
+  setTimeout(()=>location.reload(),150);
+ };
+ setTimeout(()=>{let v=null;try{v=sessionStorage.getItem('ft_refresh_view');sessionStorage.removeItem('ft_refresh_view');}catch(_){}
+  if(v&&v!=='hub'){restoring=true;guard(()=>restore(v));setTimeout(()=>{restoring=false;cur=sig();stack=['hub'];},500);}},1300);
+})();
+</script>
 </body></html>
