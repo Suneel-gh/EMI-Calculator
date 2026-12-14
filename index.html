@@ -8832,7 +8832,7 @@ function calc(){
  const billsLeft=recRows.filter(r=>String(r.nextDate||'')>=cur+'-01'&&String(r.nextDate||'')<=monthEnd&&String(r.type||'expense').toLowerCase()!=='income').reduce((a,r)=>a+Math.max(0,(Number(r.amount)||0)-ftRecPaid(r)),0);
  const incLeft=recRows.filter(r=>String(r.nextDate||'')>=cur+'-01'&&String(r.nextDate||'')<=monthEnd&&String(r.type||'expense').toLowerCase()==='income').reduce((a,r)=>a+Math.max(0,(Number(r.amount)||0)-ftRecPaid(r)),0);
  const since=addDays(today,-30);let varSpend=0,varDays=30;
- recs.forEach(r=>{if(!isExp(r))return;const d=String(r.date||'');if(d<since||d>today)return;if(r.emiLoanKey||r.recurringOccurrenceId||String(r.category||'')==='EMI')return;varSpend+=Number(r.amount)||0;});
+ recs.forEach(r=>{if(!isExp(r))return;const d=String(r.date||'');if(d<since||d>today)return;if(r.emiLoanKey||r.recurringOccurrenceId||String(r.category||'')==='EMI'||(window.ftIsFixedSpend&&window.ftIsFixedSpend(r)))return;varSpend+=Number(r.amount)||0;});
  const perDay=varSpend/varDays,daysLeft=Math.max(0,dim-dom),varLeft=perDay*daysLeft;
  const projected=liquid+incLeft-pendEmi-billsLeft-varLeft;
  let goals=[];try{goals=ft42Load(FT42_KEY.goals);}catch(_){}
@@ -8943,13 +8943,16 @@ function extras(){
  const used=inc>0?exp/inc*100:(exp>0?100:0);set('ftSumUsedPct',inc>0?Math.round(used)+'% of income':(exp>0?'no income recorded':''));
  const bar=document.getElementById('ftSumUsedBar');if(bar){bar.style.width=Math.min(100,used).toFixed(0)+'%';bar.style.background=used>100?'#fb7185':used>80?'#f59e0b':'#34d399';}
  // detail numbers
- const exps=recs.filter(r=>inM(r)&&r.type==='Expense'),byDay={};exps.forEach(r=>{const d=Number(String(r.date).slice(8,10));byDay[d]=(byDay[d]||0)+(parseFloat(r.amount)||0);});
- const days=Math.max(1,dom),avg=exp/days,proj=isCur&&dom>0?exp/dom*dim:exp;
+ const exps=recs.filter(r=>inM(r)&&r.type==='Expense'),byDay={};const isFx=r=>window.ftIsFixedSpend?window.ftIsFixedSpend(r):false;exps.forEach(r=>{if(isFx(r))return;const d=Number(String(r.date).slice(8,10));byDay[d]=(byDay[d]||0)+(parseFloat(r.amount)||0);});
+ const everyday=Object.values(byDay).reduce((a,b)=>a+b,0),fixedSp=Math.max(0,exp-everyday);
+ const days=Math.max(1,dom),avg=everyday/days;
+ let pendFixed=0;if(isCur){try{const sf=window.ftCalcSafeSpend&&window.ftCalcSafeSpend();if(sf&&!sf.none)pendFixed=(sf.emi||0)+(sf.bills||0);}catch(_){}}
+ const proj=isCur&&dom>0?avg*dim+fixedSp+pendFixed:exp;
  let noSpend=0;for(let d=1;d<=dom;d++)if(!byDay[d])noSpend++;
  const big=exps.slice().sort((a,b)=>(parseFloat(b.amount)||0)-(parseFloat(a.amount)||0))[0];
  const cnt=recs.filter(r=>inM(r)&&(r.type==='Income'||r.type==='Expense')).length;
  set('ftSumKpis2',
-  tile('Avg per day',money(avg),dom?`over ${dom} day${dom>1?'s':''}`:'')+
+  tile('Everyday avg / day',money(avg),dom?`${fmt(everyday)} over ${dom} day${dom>1?'s':''} · excl. EMI & bills ${fmt(fixedSp)}`:'')+
   tile(isCur?'Month-end pace':'Month total',isCur&&dom<7?'—':money(proj),isCur&&dom<7?'needs 7 days of data':isCur&&pExp>0?(proj>=pExp?'↑':'↓')+Math.abs(Math.round((proj-pExp)/pExp*100))+'% vs last month':(pExp>0?'last month '+fmt(pExp):''),isCur&&dom>=7&&pExp>0&&proj>pExp*1.1?'text-rose-300':'')+
   tile('No-spend days',noSpend+' of '+dom,dom?Math.round(noSpend/dom*100)+'% of days':'')+
   tile('Biggest expense',big?money(big.amount):'—',big?esc(String(big.note||big.category||'').slice(0,22)):'')+
@@ -9051,6 +9054,21 @@ function isRequired(cat,rows){
  const b=(rows||[]).find(x=>lc(x.category)===lc(cat));
  return !!(b&&!isPositive(b)&&rowNature(b)==='essential'&&reqAmt(b)>0&&planAmt(b)<=reqAmt(b)*1.05);
 }
+// Fixed spend = money that is committed rather than chosen day to day: EMI payments, recurring-bill payments,
+// rent/utility/insurance style required categories and savings contributions. "Everyday spend" is everything else.
+const __ftRowsCache={};
+window.ftIsFixedSpend=function(r){
+ if(!r)return false;
+ if(r.emiLoanKey||r.recurringOccurrenceId)return true;
+ const cat=String(r.category||''),sub=String(r.subcategory||'');
+ if(cat==='EMI'||LOAN_RE.test(cat)||LOAN_RE.test(sub))return true;
+ const mk=String(r.date||'').slice(0,7);
+ const rows=__ftRowsCache[mk]||(__ftRowsCache[mk]=budgetRows(mk));
+ if(isRequired(cat,rows))return true;
+ const b=rows.find(x=>lc(x.category)===lc(cat));
+ return !!(b&&isPositive(b));
+};
+setInterval(()=>{for(const k in __ftRowsCache)delete __ftRowsCache[k];},60000);
 function monthEndKey(mk){const p=mk.split('-').map(Number);return mk+'-'+pad(new Date(p[0],p[1],0).getDate());}
 function recRows(){return ft42Load(FT42_KEY.recurring).map((r,i)=>Object.assign({},r,{_i:i}));}
 // Due dates of a schedule from its current nextDate up to (and including) endKey
@@ -9105,14 +9123,15 @@ function calcSafe(){
  const committed=emi+bills+essentials+savings;
  const free=expected-spent-committed;
  // today's optional spend (not rent / EMI / bills / savings contributions)
- const optToday=exps.filter(r=>r.date===today&&!isRequired(r.category,rows)&&!(rows.find(b=>lc(b.category)===lc(r.category))&&isPositive(rows.find(b=>lc(b.category)===lc(r.category))))).reduce((a,r)=>a+num(r.amount),0);
+ const optToday=exps.filter(r=>r.date===today&&!window.ftIsFixedSpend(r)).reduce((a,r)=>a+num(r.amount),0);
  const base=free+optToday;                                                          // free money before today's optional spending
  const allowance=Math.max(0,base)/Math.max(1,daysLeft);
  const left=allowance-optToday;
  const bal=(typeof calculateAccountBalances==='function')?calculateAccountBalances():{};
  const cash=Object.values(bal).reduce((a,v)=>a+Math.max(0,num(v)),0);
  const mustPay=emi+bills+essentials;
- return {none:false,today,dom,dim,daysLeft,recv,due,expected,basis,spent,emi,bills,essentials,savings,committed,free,optToday,allowance,left,cash,mustPay,cashAfter:cash-mustPay,essList};
+ const everydaySpent=exps.filter(r=>!window.ftIsFixedSpend(r)).reduce((a,r)=>a+num(r.amount),0);
+ return {none:false,today,dom,dim,daysLeft,recv,due,expected,basis,spent,everydaySpent,fixedSpent:spent-everydaySpent,emi,bills,essentials,savings,committed,free,optToday,allowance,left,cash,mustPay,cashAfter:cash-mustPay,essList};
 }
 function renderSafe(){
  const host=document.getElementById('ftSafeSpend');if(!host)return;
@@ -9139,6 +9158,7 @@ function renderSafe(){
     ${row('− Still to pay this month',money(s.committed),'text-amber-300',parts||'nothing pending')}
     ${row('= Free for the rest of the month',(s.free<0?'-':'')+money(Math.abs(s.free)),over?'text-rose-300':'text-white')}
     ${row('÷ days left (incl. today)',String(s.daysLeft),'text-slate-300')}
+    ${row('Everyday spend so far',money(s.everydaySpent),'text-cyan-300',`${s.dom} day${s.dom>1?'s':''} · avg ${fmt(s.dom?s.everydaySpent/s.dom:0)}/day · EMIs, bills & savings excluded (${fmt(s.fixedSpent)})`)}
     <p class="text-[9px] text-slate-500 mt-1.5">Optional spending = everything except rent, EMIs, bills and savings. Those are already set aside above, so they never eat into today's amount.</p>
    </div></details></div>`;
 }
