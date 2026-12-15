@@ -1006,16 +1006,16 @@ function runFinTrackReportCore_(period, evt) {
  * ========================================================================== */
 
 function dashboardImagesHtml_(images) {
-  const key = images.keys && images.keys[0];
-  // The slide page can be wider than the drawn content (a default Slides page is 720pt wide, the content is 480pt).
-  // frac = content width / page width. The image is enlarged and shifted inside an overflow:hidden box so the empty
-  // side margins are cropped and the content fills the email width. Clients that ignore overflow simply show the full image.
+  // The dashboard is drawn in several equal-width slices so every slice is rendered at full resolution.
+  // They are stacked with no gap, so the email reads as one continuous image.
+  const keys = images.keys || [];
   const f = Math.min(1, Math.max(0.4, Number(images.contentFrac) || 1));
   const crop = f < 0.985;
   const imgStyle = crop
     ? 'display:block;border:0;height:auto;max-width:none;width:' + (100 / f).toFixed(2) + '%;margin-left:-' + (((1 / f) - 1) / 2 * 100).toFixed(2) + '%'
-    : 'display:block;width:100%;height:auto;border:0';
-  const img = key ? '<div style="width:100%;overflow:hidden;border-radius:10px"><img src="cid:' + key + '" alt="FinTrack financial dashboard" width="720" style="' + imgStyle + '"></div>' : '';
+    : 'display:block;width:100%;height:auto;border:0;margin:0;padding:0;line-height:0;font-size:0';
+  const img = keys.length ? '<div style="width:100%;overflow:hidden;border-radius:10px;line-height:0;font-size:0">' +
+    keys.map(key => '<div style="width:100%;overflow:hidden;line-height:0;font-size:0"><img src="cid:' + key + '" alt="FinTrack financial dashboard" width="720" style="' + imgStyle + '"></div>').join('') + '</div>' : '';
   return '<!doctype html><html><body style="margin:0;padding:4px;background:#dfe4ef;font-family:Arial,Helvetica,sans-serif"><div style="max-width:720px;margin:0 auto">' + img +
     '<div style="font-size:12px;color:#566188;line-height:1.5;padding:8px 4px 0">' + html_(images.textSummary || '') + '</div></div></body></html>';
 }
@@ -1033,42 +1033,41 @@ function buildDashboardImages_(model) {
   if (typeof SlidesApp === 'undefined' || typeof UrlFetchApp === 'undefined' || typeof DriveApp === 'undefined') {
     throw new Error('The dashboard image needs the Slides, Drive and UrlFetch services. Authorize the requested scopes and retry.');
   }
-  const templateId = String(typeof FT_DASHBOARD_TEMPLATE_ID !== 'undefined' ? FT_DASHBOARD_TEMPLATE_ID : '').trim();
-  if (!templateId || templateId === 'INSERT_SLIDES_TEMPLATE_ID_HERE') throw new Error('Set FT_DASHBOARD_TEMPLATE_ID to your Google Slides template presentation ID before sending.');
-
   let presId = '';
   try {
-    // The copy is created INSIDE the try so a failure anywhere below still trashes it.
-    presId = DriveApp.getFileById(templateId).makeCopy('FinTrack temporary email dashboard').getId();
-    const pres = SlidesApp.openById(presId);
-    const slide = pres.getSlides()[0];
-    slide.getPageElements().forEach(e => e.remove());
-    slide.getBackground().setSolidFill(FT_THEME.bg);
-    const layout = drawDashboard_(slide, pres.getPageWidth(), pres.getPageHeight(), model);
+    // Slides renders a slide thumbnail at a fixed pixel width, so one very tall slide comes out blurry on a phone.
+    // The dashboard is therefore drawn across several slides of a fresh 16:9 presentation, each rendered at full
+    // resolution and stacked in the email. (Falls back to the template copy if a presentation cannot be created.)
+    let pres;
+    try { pres = SlidesApp.create('FinTrack temporary email dashboard'); presId = pres.getId(); }
+    catch (err) {
+      Logger.log('SlidesApp.create failed (' + err + '); using the template copy.');
+      const templateId = String(typeof FT_DASHBOARD_TEMPLATE_ID !== 'undefined' ? FT_DASHBOARD_TEMPLATE_ID : '').trim();
+      if (!templateId || templateId === 'INSERT_SLIDES_TEMPLATE_ID_HERE') throw new Error('Could not create a Slides presentation and FT_DASHBOARD_TEMPLATE_ID is not set.');
+      presId = DriveApp.getFileById(templateId).makeCopy('FinTrack temporary email dashboard').getId();
+      pres = SlidesApp.openById(presId);
+    }
+    const layout = drawDashboardSlices_(pres, model);
+    const slideIds = layout.slideIds;
     pres.saveAndClose();
 
-    const auth = { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() };
-    const metaUrl = 'https://slides.googleapis.com/v1/presentations/' + encodeURIComponent(presId) + '/pages/' + encodeURIComponent(slide.getObjectId()) + '/thumbnail?thumbnailProperties.mimeType=PNG&thumbnailProperties.thumbnailSize=LARGE';
-    const meta = UrlFetchApp.fetch(metaUrl, { headers: auth, muteHttpExceptions: true });
-    if (meta.getResponseCode() < 200 || meta.getResponseCode() >= 300) throw new Error('Slides thumbnail API failed (' + meta.getResponseCode() + '): ' + meta.getContentText().slice(0, 300));
-    const info = JSON.parse(meta.getContentText());
-    if (!info.contentUrl) throw new Error('Slides thumbnail response did not include contentUrl.');
-    // Only send the OAuth token to Google-owned hosts.
-    const trusted = /^https:\/\/[a-z0-9.-]+\.(googleusercontent|googleapis|google)\.com\//i.test(info.contentUrl);
-    let img = UrlFetchApp.fetch(info.contentUrl, { headers: trusted ? auth : {}, muteHttpExceptions: true });
-    if (img.getResponseCode() < 200 || img.getResponseCode() >= 300) throw new Error('Dashboard PNG download failed (' + img.getResponseCode() + ').');
-    // Sharper image: when the thumbnail URL carries a width parameter, ask for a larger render. Falls back silently.
-    try {
-      const bigUrl = trusted ? ftLargerThumbUrl_(info.contentUrl) : '';
-      if (bigUrl && bigUrl !== info.contentUrl) {
-        const big = UrlFetchApp.fetch(bigUrl, { headers: auth, muteHttpExceptions: true });
-        if (big.getResponseCode() >= 200 && big.getResponseCode() < 300 && big.getBlob().getBytes().length > img.getBlob().getBytes().length) { img = big; Logger.log('Dashboard image: using the larger render.'); }
-      }
-    } catch (err) { Logger.log('Larger dashboard render skipped: ' + err); }
-    const key = 'fintrackDashboard1', inlineImages = {};
-    inlineImages[key] = img.getBlob().setName(key + '.png').setContentType('image/png');
+    const auth = { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, inlineImages = {}, keys = [];
+    slideIds.forEach((sid, i) => {
+      const metaUrl = 'https://slides.googleapis.com/v1/presentations/' + encodeURIComponent(presId) + '/pages/' + encodeURIComponent(sid) + '/thumbnail?thumbnailProperties.mimeType=PNG&thumbnailProperties.thumbnailSize=LARGE';
+      const meta = UrlFetchApp.fetch(metaUrl, { headers: auth, muteHttpExceptions: true });
+      if (meta.getResponseCode() < 200 || meta.getResponseCode() >= 300) throw new Error('Slides thumbnail API failed (' + meta.getResponseCode() + ') for part ' + (i + 1) + ': ' + meta.getContentText().slice(0, 300));
+      const info = JSON.parse(meta.getContentText());
+      if (!info.contentUrl) throw new Error('Slides thumbnail response did not include contentUrl.');
+      // Only send the OAuth token to Google-owned hosts.
+      const trusted = /^https:\/\/[a-z0-9.-]+\.(googleusercontent|googleapis|google)\.com\//i.test(info.contentUrl);
+      const img = UrlFetchApp.fetch(info.contentUrl, { headers: trusted ? auth : {}, muteHttpExceptions: true });
+      if (img.getResponseCode() < 200 || img.getResponseCode() >= 300) throw new Error('Dashboard PNG download failed (' + img.getResponseCode() + ') for part ' + (i + 1) + '.');
+      const key = 'fintrackDashboard' + (i + 1);
+      inlineImages[key] = img.getBlob().setName(key + '.png').setContentType('image/png');
+      keys.push(key);
+    });
     const s = model.current, m = model.money;
-    return { inlineImages: inlineImages, keys: [key], contentFrac: layout.frac,
+    return { inlineImages: inlineImages, keys: keys, contentFrac: layout.frac,
       textSummary: model.title + ' · ' + model.rangeLabel + '. Income ' + m(s.income) + ', expenses ' + m(s.expense) + ', net ' + m(s.net) + '.' };
   } finally {
     if (presId) { try { DriveApp.getFileById(presId).setTrashed(true); } catch (err) { Logger.log('Temporary dashboard cleanup warning: ' + err); } }
@@ -1091,8 +1090,11 @@ function ftMix_(a, b, t) {
 }
 
 /* Drawing target that writes real Slides shapes, scaled uniformly (k) into the template page. */
-function ftSlidesTarget_(slide, k, offX) {
-  const SA = SlidesApp, X = v => offX + v * k, Y = v => v * k, S = v => v * k;
+function ftSlidesTarget_(slide, k, offX, offY, pageH) {
+  offY = offY || 0;
+  const SA = SlidesApp, X = v => offX + v * k, Y = v => offY + v * k, S = v => v * k;
+  // Shapes entirely outside this slice are skipped (they belong to another slice); straddling shapes are clipped by the page edge.
+  const out = (y, h) => pageH ? (Y(y) + S(h) < -1 || Y(y) > pageH + 1) : false;
   const style = (sh, fill, border, bw) => {
     if (fill) sh.getFill().setSolidFill(fill); else sh.getFill().setTransparent();
     if (border) { sh.getBorder().getLineFill().setSolidFill(border); sh.getBorder().setWeight(Math.max(0.25, (bw || 0.75) * (bw > 2 ? k : 1))); } else sh.getBorder().setTransparent();
@@ -1101,14 +1103,16 @@ function ftSlidesTarget_(slide, k, offX) {
     rect(x, y, w, h, fill, o) {
       o = o || {};
       // Slides rounds corners at ~17% of the short side, so only small shapes are rounded.
+      if (out(y, h)) return null;
       const round = o.round && Math.min(w, h) <= 48;
       const sh = slide.insertShape(round ? SA.ShapeType.ROUND_RECTANGLE : SA.ShapeType.RECTANGLE, X(x), Y(y), S(w), Math.max(0.5, S(h)));
       style(sh, fill, o.border, o.bw); return sh;
     },
-    ell(cx, cy, r, fill, border) { const sh = slide.insertShape(SA.ShapeType.ELLIPSE, X(cx - r), Y(cy - r), S(r * 2), S(r * 2)); style(sh, fill, border, 0.75); return sh; },
-    ring(cx, cy, r, color, weight) { const sh = slide.insertShape(SA.ShapeType.ELLIPSE, X(cx - r), Y(cy - r), S(r * 2), S(r * 2)); style(sh, null, color, weight); return sh; },
-    line(x1, y1, x2, y2, color, w) { const l = slide.insertLine(SA.LineCategory.STRAIGHT, X(x1), Y(y1), X(x2), Y(y2)); l.getLineFill().setSolidFill(color); l.setWeight(Math.max(0.5, (w || 1.5) * k)); return l; },
+    ell(cx, cy, r, fill, border) { if (out(cy - r, r * 2)) return null; const sh = slide.insertShape(SA.ShapeType.ELLIPSE, X(cx - r), Y(cy - r), S(r * 2), S(r * 2)); style(sh, fill, border, 0.75); return sh; },
+    ring(cx, cy, r, color, weight) { if (out(cy - r, r * 2)) return null; const sh = slide.insertShape(SA.ShapeType.ELLIPSE, X(cx - r), Y(cy - r), S(r * 2), S(r * 2)); style(sh, null, color, weight); return sh; },
+    line(x1, y1, x2, y2, color, w) { if (out(Math.min(y1, y2) - 2, Math.abs(y2 - y1) + 4)) return null; const l = slide.insertLine(SA.LineCategory.STRAIGHT, X(x1), Y(y1), X(x2), Y(y2)); l.getLineFill().setSolidFill(color); l.setWeight(Math.max(0.5, (w || 1.5) * k)); return l; },
     text(x, y, w, h, str, size, color, bold, align, top) {
+      if (out(y - 3.6, h + 7.2)) return null;
       // Text boxes carry 7.2pt / 3.6pt insets; widen the box so the glyphs sit exactly inside x..x+w.
       const sh = slide.insertTextBox(String(str == null ? '' : str), X(x - 7.2), Y(y - 3.6), S(w + 14.4), S(h + 7.2));
       sh.setContentAlignment(top ? SA.ContentAlignment.TOP : SA.ContentAlignment.MIDDLE);
@@ -1124,15 +1128,22 @@ function ftNullTarget_() { const n = () => null; return { rect: n, ell: n, ring:
 const FT_W = 480;
 function measureDashboard_(m) { return Math.ceil(paintDashboard_(ftNullTarget_(), m)); }
 
-function drawDashboard_(slide, pageW, pageH, m) {
-  const natural = measureDashboard_(m);
-  const k = Math.min(pageW / FT_W, pageH / natural), frac = Math.min(1, FT_W * k / pageW);
-  Logger.log('Dashboard layout: template ' + Math.round(pageW) + 'x' + Math.round(pageH) + ' pt; content ' + FT_W + 'x' + natural + ' pt; scale ' + k.toFixed(2) +
-    (k < 0.95 ? ' WARNING: content is shrunk — set the template page to ' + FT_W + ' x ' + natural + ' pt (File > Page setup > Custom) for full-size text' : '') +
-    (pageH > natural * k * 1.08 ? ' NOTE: template is taller than needed; the bottom ' + Math.round(pageH - natural * k) + ' pt will be empty' : '') +
-    (frac < 0.985 ? ' NOTE: template is ' + Math.round(pageW) + ' pt wide but content is ' + Math.round(FT_W * k) + ' pt; the email crops the empty sides automatically. For the sharpest image set the template width to ' + FT_W + ' pt.' : ''));
-  paintDashboard_(ftSlidesTarget_(slide, k, (pageW - FT_W * k) / 2), m);
-  return { natural: natural, k: k, frac: frac };
+/* Draw the dashboard across n equal slides (slice i shows layout rows i*pageH/k .. (i+1)*pageH/k). */
+function drawDashboardSlices_(pres, m) {
+  const natural = measureDashboard_(m), pageW = pres.getPageWidth(), pageH = pres.getPageHeight();
+  const k0 = pageW / FT_W;
+  // n whole slides; k is chosen so the content fills them exactly (k <= k0, so it never overflows the width).
+  const n = Math.max(1, Math.floor(natural * k0 / pageH + 1e-6)), k = Math.min(k0, n * pageH / natural);
+  const offX = (pageW - FT_W * k) / 2, frac = Math.min(1, FT_W * k / pageW);
+  Logger.log('Dashboard layout: page ' + Math.round(pageW) + 'x' + Math.round(pageH) + ' pt; content ' + FT_W + 'x' + natural + ' units; scale ' + k.toFixed(3) + '; ' + n + ' slice(s).');
+  const slides = [pres.getSlides()[0]];
+  for (let i = 1; i < n; i++) slides.push(pres.appendSlide(SlidesApp.PredefinedLayout.BLANK));
+  slides.forEach((sl, i) => {
+    sl.getPageElements().forEach(e => e.remove());
+    sl.getBackground().setSolidFill(FT_THEME.bg);
+    paintDashboard_(ftSlidesTarget_(sl, k, offX, -i * pageH, pageH), m);
+  });
+  return { natural: natural, k: k, frac: 1, slideIds: slides.map(sl => sl.getObjectId()) };
 }
 
 function paintDashboard_(P, m) {
@@ -1284,7 +1295,7 @@ function paintDashboard_(P, m) {
     const pos = accounts.filter(a => a.balance > 0).slice(0, 8), neg = accounts.filter(a => a.balance < 0), hidden = accounts.filter(a => a.balance > 0).length - pos.length;
     const TH = 124, H = 44 + TH + 12 + (neg.length ? 16 : 0) + (hidden > 0 ? 14 : 0);
     panel(M, y, UW, H);
-    head(y, 'Account balances', accounts.length + ' account' + (accounts.length === 1 ? '' : 's'));
+    head(y, 'Account balances (' + accounts.length + ')');
     chip(M + UW - 190, y + 8, 176, 22, total < 0 ? T.tb : T.tg, 'Consolidated  ' + money(total), total < 0 ? T.exp : T.inc, 10);
     if (!pos.length) P.text(M + 14, y + 50, UW - 28, 18, accounts.length ? 'No account has a positive balance.' : 'No account balances in the snapshot.', 9, T.muted, false, A.S);
     else {
@@ -1298,8 +1309,8 @@ function paintDashboard_(P, m) {
           const h = raw[ai] * kk, col = FT_TILE_COLORS[pos.indexOf(a) % FT_TILE_COLORS.length];
           P.rect(gx, ay + 1.5, gwAdj - 3, h - 3, col, { round: true });
           const narrow = gwAdj < 110;
-          if (h >= 44) { P.text(gx + 8, ay + 5, gwAdj - 18, 13, trim(a.name, narrow ? 9 : 16), 9, '#ffffff', true, A.S); P.text(gx + 8, ay + 19, gwAdj - 18, 20, narrow ? currencyShort(a.balance) : money(a.balance), narrow ? 11 : 12.5, '#ffffff', true, A.S); }
-          else P.text(gx + 8, ay + 1.5, gwAdj - 18, h - 3, narrow ? trim(a.name, 7) + ' ' + short(a.balance) : trim(a.name, 10) + '  ' + money(a.balance), 9, '#ffffff', true, A.S);
+          if (h >= 44) { P.text(gx + 8, ay + 5, gwAdj - 18, 13, narrow ? trim(String(a.name).split(' ')[0], 9) : trim(a.name, 16), 9, '#ffffff', true, A.S); P.text(gx + 8, ay + 19, gwAdj - 18, 20, narrow ? currencyShort(a.balance) : money(a.balance), narrow ? 11 : 12.5, '#ffffff', true, A.S); }
+          else P.text(gx + 8, ay + 1.5, gwAdj - 18, h - 3, narrow ? trim(String(a.name).split(' ')[0], 8) + ' ' + short(a.balance) : trim(a.name, 10) + '  ' + money(a.balance), 9, '#ffffff', true, A.S);
           ay += h;
         });
         gx += gwAdj;
