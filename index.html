@@ -9441,6 +9441,7 @@ html,body{overscroll-behavior-y:none!important}
   if(s!==cur){stack.push(cur);if(stack.length>40)stack.shift();cur=s;}
  }
  function overlays(){ // returns a closer for the top-most open overlay, or null
+  if(typeof window.ftQuestOpen==='function'&&window.ftQuestOpen())return()=>{try{window.__ftQuestBack();}catch(_){}};
   const ai=$('ftAIChat');
   if(ai&&ai.classList.contains('ftai-open'))return()=>{const b=$('ftAIClose');b&&b.click();};
   const due=$('ftDueSheet');if(due&&due.offsetParent!==null&&!due.classList.contains('hidden')&&typeof ftCloseDueSheet==='function')return()=>ftCloseDueSheet();
@@ -9501,4 +9502,329 @@ html,body{overscroll-behavior-y:none!important}
   if(v&&v!=='hub'){restoring=true;guard(()=>restore(v));setTimeout(()=>{restoring=false;cur=sig();stack=['hub'];},500);}},1300);
 })();
 </script>
+<style id="ft-quest-css">
+#ftQuest{position:fixed;inset:0;z-index:100200;overflow-y:auto;-webkit-overflow-scrolling:touch;color:#eef2ff;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:radial-gradient(120% 70% at 85% -10%,rgba(124,92,255,.55),transparent 60%),radial-gradient(90% 60% at 0% 100%,rgba(14,165,233,.35),transparent 60%),#070b1a}
+#ftQuest[hidden]{display:none!important}
+#ftQuest *{box-sizing:border-box}
+.ftq-wrap{max-width:440px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;padding:calc(14px + env(safe-area-inset-top)) 18px calc(20px + env(safe-area-inset-bottom))}
+.ftq-top{display:flex;align-items:center;gap:10px}
+.ftq-seg{flex:1;display:flex;gap:4px}
+.ftq-seg i{flex:1;height:6px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden;position:relative}
+.ftq-seg i.on{background:linear-gradient(90deg,#34f0b0,#38d6ff)}
+.ftq-seg i.cur{background:rgba(255,255,255,.28)}
+.ftq-xp{font-size:11px;font-weight:800;padding:5px 10px;border-radius:99px;background:rgba(255,213,79,.14);color:#ffd54f;border:1px solid rgba(255,213,79,.3);white-space:nowrap}
+.ftq-lv{margin-top:18px;font-size:10px;letter-spacing:.18em;font-weight:800;color:#9aa8d6}
+.ftq-badge{width:74px;height:74px;border-radius:24px;display:grid;place-items:center;font-size:38px;margin-top:10px;background:linear-gradient(135deg,rgba(124,92,255,.5),rgba(56,214,255,.35));border:1px solid rgba(255,255,255,.18);box-shadow:0 14px 40px rgba(124,92,255,.35);animation:ftqFloat 3.2s ease-in-out infinite}
+@keyframes ftqFloat{50%{transform:translateY(-5px)}}
+.ftq-h{font-size:25px;line-height:1.15;font-weight:900;letter-spacing:-.02em;margin-top:14px}
+.ftq-p{font-size:13.5px;line-height:1.5;color:#b4c0e6;margin-top:8px}
+.ftq-card{margin-top:18px;border-radius:20px;padding:14px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);backdrop-filter:blur(8px)}
+.ftq-card label{display:block;font-size:10px;letter-spacing:.1em;font-weight:800;color:#9aa8d6;text-transform:uppercase;margin-top:12px}
+.ftq-card label:first-child{margin-top:0}
+.ftq-card input,.ftq-card select{width:100%;margin-top:6px;border-radius:14px;border:1px solid rgba(255,255,255,.14);background:rgba(7,11,26,.75);color:#fff;padding:13px 14px;font-size:16px;outline:none;font-family:inherit}
+.ftq-card input:focus,.ftq-card select:focus{border-color:#7c5cff;box-shadow:0 0 0 3px rgba(124,92,255,.3)}
+.ftq-row{display:flex;gap:10px}.ftq-row>*{flex:1;min-width:0}
+.ftq-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.ftq-chip{padding:8px 12px;border-radius:99px;font-size:12.5px;font-weight:700;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);color:#dbe3ff;cursor:pointer}
+.ftq-chip.on{background:rgba(124,92,255,.35);border-color:#7c5cff;color:#fff}
+.ftq-list{margin-top:10px;font-size:12.5px;color:#9ff0cf}
+.ftq-list div{padding:6px 0;border-top:1px solid rgba(255,255,255,.08)}
+.ftq-go{margin-top:auto;padding-top:18px}
+.ftq-btn{width:100%;border:0;border-radius:16px;padding:15px;font-size:15px;font-weight:900;color:#06091c;background:linear-gradient(135deg,#34f0b0,#38d6ff);box-shadow:0 10px 30px rgba(56,214,255,.3);cursor:pointer;font-family:inherit}
+.ftq-btn:active{transform:scale(.98)}
+.ftq-btn[disabled]{opacity:.45;filter:grayscale(.4);cursor:default}
+.ftq-btn.ghost{background:rgba(255,255,255,.08);color:#dbe3ff;box-shadow:none;border:1px solid rgba(255,255,255,.14);margin-top:10px;font-size:13.5px;padding:12px}
+.ftq-link{display:block;text-align:center;margin-top:12px;font-size:12px;color:#8d9bc0;text-decoration:underline;cursor:pointer;background:none;border:0;width:100%;font-family:inherit}
+.ftq-err{color:#ff8da1;font-size:12px;font-weight:700;margin-top:10px;min-height:16px}
+.ftq-check{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:13px;color:#dbe3ff}
+.ftq-check input{width:20px;height:20px;margin:0;accent-color:#7c5cff}
+.ftq-pop{position:fixed;inset:0;display:grid;place-items:center;z-index:100210;background:rgba(5,8,20,.72);animation:ftqIn .2s}
+.ftq-pop div{text-align:center;animation:ftqPop .5s cubic-bezier(.2,1.4,.4,1)}
+.ftq-pop b{display:block;font-size:44px}.ftq-pop span{display:block;font-size:22px;font-weight:900;margin-top:6px}.ftq-pop em{display:block;font-style:normal;font-size:20px;font-weight:900;color:#ffd54f;margin-top:4px}
+@keyframes ftqPop{from{transform:scale(.5);opacity:0}}@keyframes ftqIn{from{opacity:0}}
+.ftq-conf{position:fixed;top:-10px;width:9px;height:14px;border-radius:2px;z-index:100205;animation:ftqFall linear forwards;pointer-events:none}
+@keyframes ftqFall{to{transform:translateY(105vh) rotate(720deg)}}
+.ftq-sum{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+.ftq-sum div{border-radius:14px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);padding:10px 12px;font-size:11px;color:#9aa8d6}
+.ftq-sum b{display:block;font-size:15px;color:#fff;margin-top:2px}
+#ftQuestBanner{position:fixed;left:12px;right:12px;bottom:calc(86px + env(safe-area-inset-bottom));z-index:100190;max-width:440px;margin:0 auto;border-radius:20px;padding:14px;background:rgba(12,16,40,.97);border:1px solid rgba(124,92,255,.6);box-shadow:0 16px 50px rgba(0,0,0,.55),0 0 0 3px rgba(124,92,255,.18);color:#eef2ff;font-family:Inter,system-ui,sans-serif}
+#ftQuestBanner[hidden]{display:none!important}
+#ftQuestBanner .t{font-size:10px;letter-spacing:.14em;font-weight:800;color:#38d6ff}
+#ftQuestBanner h4{font-size:15px;font-weight:900;margin-top:4px}
+#ftQuestBanner p{font-size:12px;color:#b4c0e6;margin-top:3px;line-height:1.4}
+#ftQuestBanner .ftq-btn{margin-top:10px;padding:12px;font-size:14px}
+</style>
+<script id="ft-quest">
+/* First-run guided quest. New installs only: the quest starts when there is no data on the device and the user is not signed in.
+   Existing users are marked "done" on first launch and never see it. Every level saves through the app's own functions. */
+(function(){
+ 'use strict';
+ const KEY='fintrack_quest_v1', $=id=>document.getElementById(id);
+ const guard=(fn,d)=>{try{return fn();}catch(e){console.warn('ft-quest',e);return d;}};
+ const load=()=>guard(()=>JSON.parse(localStorage.getItem(KEY)||'null'),null);
+ let S=load()||{status:'new',level:0,xp:0,done:{},info:{}};
+ const save=()=>guard(()=>localStorage.setItem(KEY,JSON.stringify(S)));
+ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const num=v=>{const n=parseFloat(String(v).replace(/,/g,''));return isFinite(n)?n:NaN;};
+ const today=()=>guard(()=>ftDateKeyInTimezone(),null)||new Date().toISOString().slice(0,10);
+ const monthKey=()=>today().slice(0,7);
+ const money=n=>guard(()=>formatINR(n),'₹'+n);
+ const hasData=()=>guard(()=>{
+  const bud=Object.keys(monthlyBudgets||{}).some(k=>Array.isArray(monthlyBudgets[k])&&monthlyBudgets[k].length);
+  let rec=[];try{rec=JSON.parse(localStorage.getItem('fintrack_recurring_v1')||'[]');}catch(_){}
+  return (expenseRecords||[]).length>0||(accountsList||[]).length>0||(debtRecords||[]).length>0||bud||(Array.isArray(rec)&&rec.length>0);
+ },true);
+ const signedIn=()=>guard(()=>!!(typeof firebaseUser!=='undefined'&&firebaseUser),false);
+
+ const LEVELS=[
+  {id:'welcome',icon:'🎮',title:'Welcome to FinTrack',sub:'Set up your money HQ in 7 quick levels (about 2 minutes). Each level unlocks the next, and every tab gets a guided visit at the end.',xp:0},
+  {id:'name',icon:'🪪',title:'Who are we playing as?',sub:'Your name personalises the app and your email reports.',xp:100},
+  {id:'account',icon:'🏦',title:'Add your first account',sub:'Where does your money live? Add cash, a bank account or a wallet with what it holds today.',xp:100},
+  {id:'income',icon:'💵',title:'Log your income',sub:'Record one income so FinTrack can show what comes in. A salary or any recent credit works.',xp:100},
+  {id:'expense',icon:'🛍️',title:'Log your first expense',sub:'Record something you spent recently. The Home screen comes alive from here.',xp:100},
+  {id:'budget',icon:'🎯',title:'Set a monthly limit',sub:'Pick a category and a monthly limit. FinTrack will warn you before you cross it.',xp:100},
+  {id:'loan',icon:'🧾',title:'Any EMI or loan?',sub:'Add it so payoff dates and due reminders work. No loans? Tick the box and move on.',xp:100,skippable:'I have no loans'},
+  {id:'recurring',icon:'🔁',title:'A bill that repeats',sub:'Rent, subscription, insurance. FinTrack will remind you each cycle. None? Tick the box and move on.',xp:100,skippable:'I have no recurring bills'},
+  {id:'tour',icon:'🧭',title:'Tour the whole app',sub:'Six quick stops, one for each part of FinTrack. Take a look at each, then tap Continue.',xp:150},
+  {id:'finish',icon:'🏆',title:'Quest complete!',sub:'',xp:0}
+ ];
+ const TOUR=[
+  {i:'🏠',n:'Home',d:'Your command centre: balances, income vs spent, safe-to-spend and upcoming dues.',go:()=>goFinTrackHome()},
+  {i:'💸',n:'Spend',d:'Log transactions, see summaries and trends, and manage recurring bills.',go:()=>navigateToModule('daily')},
+  {i:'💰',n:'Money',d:'Every account, your net liquid wealth and where the money sits.',go:()=>openFinTrackMoneyManager()},
+  {i:'🎯',n:'Budget',d:'Monthly limits for each category, goals and savings progress.',go:()=>navigateToModule('planner')},
+  {i:'🏦',n:'Loans',d:'EMIs, months left, payoff dates and debt trends.',go:()=>navigateToModule('debt')},
+  {i:'👤',n:'Profile',d:'Your details, daily/weekly/monthly email reports, backup and sync.',go:()=>openFinTrackProfile()}
+ ];
+ let root=null,stop=0,tourTimer=0;
+
+ function xpTotal(){return S.xp;}
+ function rank(){const x=S.xp;return x>=850?'Money Boss':x>=600?'Planner':x>=400?'Budgeter':x>=200?'Saver':'Rookie';}
+ function mount(){
+  if(root)return;
+  root=document.createElement('div');root.id='ftQuest';root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');document.body.appendChild(root);
+ }
+ function buzz(){guard(()=>navigator.vibrate&&navigator.vibrate(15));}
+ function bar(l){
+  let seg='';for(let i=1;i<LEVELS.length-1;i++)seg+='<i class="'+(S.done[LEVELS[i].id]?'on':(i===l?'cur':''))+'"></i>';
+  return '<div class="ftq-top"><div class="ftq-seg">'+seg+'</div><div class="ftq-xp">⭐ '+xpTotal()+' XP</div></div>';
+ }
+ function shell(l,body,foot){
+  const L=LEVELS[l];
+  root.hidden=false;
+  root.innerHTML='<div class="ftq-wrap">'+(l>0&&l<LEVELS.length-1?bar(l):'')+
+   (l>0&&l<LEVELS.length-1?'<div class="ftq-lv">LEVEL '+l+' OF '+(LEVELS.length-2)+'</div>':'')+
+   '<div class="ftq-badge">'+L.icon+'</div><h1 class="ftq-h">'+esc(L.title)+'</h1>'+(L.sub?'<p class="ftq-p">'+esc(L.sub)+'</p>':'')+
+   body+'<div class="ftq-go">'+foot+'</div></div>';
+  root.scrollTop=0;
+ }
+ function celebrate(l,cb){
+  const L=LEVELS[l];if(!S.done[L.id]){S.done[L.id]=true;S.xp+=L.xp;save();}
+  buzz();
+  const pop=document.createElement('div');pop.className='ftq-pop';pop.innerHTML='<div><b>✨</b><span>Level '+l+' complete</span><em>+'+L.xp+' XP</em></div>';
+  document.body.appendChild(pop);
+  setTimeout(()=>{pop.remove();cb();},950);
+ }
+ function go(l){
+  S.level=l;S.status='active';save();
+  const id=LEVELS[l].id;
+  (R[id]||(()=>{}))(l);
+ }
+ const nextBtn=(label,id)=>'<button type="button" class="ftq-btn" id="'+(id||'ftqNext')+'">'+label+'</button>';
+ const bind=(id,fn)=>{const e=$(id);if(e)e.onclick=fn;};
+ const err=m=>{const e=$('ftqErr');if(e)e.textContent=m||'';buzz();};
+ const done=(l,label)=>{ // shown when revisiting a completed level (e.g. via back)
+  shell(l,'<div class="ftq-card" style="color:#9ff0cf;font-weight:700">✅ You already finished this level.</div>',nextBtn(label||'Continue')+'');
+  bind('ftqNext',()=>go(l+1));
+ };
+ const catOptions=(list,sel)=>(list||[]).map(c=>'<option'+(c===sel?' selected':'')+'>'+esc(c)+'</option>').join('');
+ const accOptions=sel=>guard(()=>ftAccountNames(),[]).map(n=>'<option'+(n===sel?' selected':'')+'>'+esc(n)+'</option>').join('');
+
+ const R={
+  welcome(l){
+   shell(l,'<div class="ftq-sum"><div>Levels<b>7</b></div><div>Time<b>~2 min</b></div><div>Reward<b>850 XP</b></div><div>Prize<b>Your money HQ</b></div></div>',
+    nextBtn('Start Level 1 ▸')+'<button type="button" class="ftq-link" id="ftqSignin">Already use FinTrack? Sign in to restore your data</button><button type="button" class="ftq-link" id="ftqSkip" style="margin-top:2px;opacity:.7">Skip setup</button>');
+   bind('ftqNext',()=>go(1));
+   bind('ftqSignin',()=>{S.status='skipped';S.reason='signin';save();close();guard(()=>openAuthModal());});
+   bind('ftqSkip',()=>{S.status='skipped';S.reason='skip';save();close();});
+  },
+  name(l){
+   if(S.done.name)return done(l);
+   const cur=guard(()=>ftLoadPersonalProfile(),{})||{};
+   shell(l,'<div class="ftq-card"><label>Your name</label><input id="ftqName" maxlength="40" autocomplete="given-name" placeholder="e.g. Suneel" value="'+esc(cur.name||S.info.name||'')+'"><div class="ftq-err" id="ftqErr"></div></div>',nextBtn('Save and continue ▸'));
+   setTimeout(()=>guard(()=>$('ftqName').focus()),250);
+   bind('ftqNext',()=>{
+    const name=$('ftqName').value.trim();if(!name)return err('Please enter your name to continue.');
+    guard(()=>ftSavePersonalProfile({name:name,age:(cur.age||''),gender:(cur.gender||'')}));
+    S.info.name=name;save();celebrate(l,()=>go(l+1));
+   });
+  },
+  account(l){
+   const have=guard(()=>ftAccountNames(),[]);
+   const chips=['Cash','Bank account','UPI wallet','Savings account'].map(n=>'<span class="ftq-chip" data-n="'+esc(n)+'">'+esc(n)+'</span>').join('');
+   shell(l,'<div class="ftq-card"><label>Account name</label><div class="ftq-chips" id="ftqChips">'+chips+'</div><input id="ftqAccName" maxlength="40" placeholder="or type your own, e.g. HDFC Savings"><label>Balance right now</label><input id="ftqAccBal" inputmode="decimal" placeholder="0"><div class="ftq-err" id="ftqErr"></div>'+
+    (have.length?'<div class="ftq-list">'+have.map(n=>'<div>✅ '+esc(n)+'</div>').join('')+'</div>':'')+'</div>',
+    nextBtn(have.length?'Continue ▸':'Add account ▸')+(have.length?'<button type="button" class="ftq-btn ghost" id="ftqAdd">+ Add this as another account</button>':''));
+   root.querySelectorAll('.ftq-chip').forEach(c=>c.onclick=()=>{$('ftqAccName').value=c.dataset.n;root.querySelectorAll('.ftq-chip').forEach(x=>x.classList.toggle('on',x===c));});
+   const add=()=>{
+    const name=$('ftqAccName').value.trim(),bal=num($('ftqAccBal').value||'0');
+    if(!name)return err('Give the account a name.');if(!isFinite(bal))return err('Enter the balance as a number.');
+    if(have.some(n=>n.toLowerCase()===name.toLowerCase()))return err('You already added "'+name+'".');
+    accountsList.push({name:name,initialBalance:bal});saveExpenseStorage();guard(()=>populateExpenseElements());return true;
+   };
+   if(have.length){
+    bind('ftqNext',()=>{const typed=$('ftqAccName').value.trim();if(typed&&!add())return;celebrate(l,()=>go(l+1));});
+    bind('ftqAdd',()=>{if(add())R.account(l);});
+   }else bind('ftqNext',()=>{if(add())R.account(l);});
+  },
+  income(l){
+   if(S.done.income)return done(l);
+   shell(l,'<div class="ftq-card"><label>Amount</label><input id="ftqAmt" inputmode="decimal" placeholder="e.g. 50000"><label>Type</label><select id="ftqCat">'+catOptions(incomeCategories,'Salary')+'</select><label>Received in</label><select id="ftqAcc">'+accOptions()+'</select><div class="ftq-err" id="ftqErr"></div></div>',nextBtn('Log income ▸'));
+   bind('ftqNext',()=>{
+    const amt=num($('ftqAmt').value);if(!(amt>0))return err('Enter an amount above zero.');
+    if(!record('Income',amt,$('ftqCat').value,$('ftqAcc').value,'Income logged during setup'))return err('Could not save. Please try again.');
+    S.info.income=amt;save();celebrate(l,()=>go(l+1));
+   });
+  },
+  expense(l){
+   if(S.done.expense)return done(l);
+   shell(l,'<div class="ftq-card"><label>Amount</label><input id="ftqAmt" inputmode="decimal" placeholder="e.g. 250"><label>Category</label><select id="ftqCat">'+catOptions(expenseCategories,'Food & Dining')+'</select><label>Paid from</label><select id="ftqAcc">'+accOptions()+'</select><label>Note (optional)</label><input id="ftqNote" maxlength="60" placeholder="e.g. Lunch"><div class="ftq-err" id="ftqErr"></div></div>',nextBtn('Log expense ▸'));
+   bind('ftqNext',()=>{
+    const amt=num($('ftqAmt').value);if(!(amt>0))return err('Enter an amount above zero.');
+    if(!record('Expense',amt,$('ftqCat').value,$('ftqAcc').value,$('ftqNote').value.trim()))return err('Could not save. Please try again.');
+    S.info.expCat=$('ftqCat').value;S.info.exp=amt;save();celebrate(l,()=>go(l+1));
+   });
+  },
+  budget(l){
+   if(S.done.budget)return done(l);
+   shell(l,'<div class="ftq-card"><label>Category</label><select id="ftqCat">'+catOptions(expenseCategories,S.info.expCat||'Food & Dining')+'</select><label>Monthly limit</label><input id="ftqAmt" inputmode="decimal" placeholder="e.g. 5000"><div class="ftq-err" id="ftqErr"></div></div>',nextBtn('Set limit ▸'));
+   bind('ftqNext',()=>{
+    const amt=num($('ftqAmt').value);if(!(amt>0))return err('Enter a monthly limit above zero.');
+    const cat=$('ftqCat').value,mk=monthKey();
+    const ok=guard(()=>{
+     getOrInitializeMonthBudget(mk);
+     const rows=monthlyBudgets[mk];let row=rows.find(b=>String(b.category).toLowerCase()===cat.toLowerCase());
+     if(!row){row={category:cat,requiredAmount:0,plannedAmount:amt};rows.push(row);}
+     row.plannedAmount=amt;row.requiredAmount=Math.min(Number(row.requiredAmount)||0,amt);
+     saveMonthlyBudgetStorage();guard(()=>renderBudgetPlanner());guard(()=>renderHubOverview());return true;
+    },false);
+    if(!ok)return err('Could not save the limit. Please try again.');
+    S.info.budget=amt;save();celebrate(l,()=>go(l+1));
+   });
+  },
+  loan(l){
+   if(S.done.loan)return done(l);
+   const cats=guard(()=>categories,[])||[];
+   shell(l,'<div class="ftq-card" id="ftqForm"><label>Loan name</label><input id="ftqLn" maxlength="40" placeholder="e.g. Home loan"><div class="ftq-row"><div><label>Outstanding</label><input id="ftqBal" inputmode="decimal" placeholder="e.g. 400000"></div><div><label>Monthly EMI</label><input id="ftqEmi" inputmode="decimal" placeholder="e.g. 12000"></div></div><div class="ftq-row"><div><label>Interest % a year</label><input id="ftqRate" inputmode="decimal" placeholder="e.g. 9.5"></div><div><label>EMI due day</label><input id="ftqDue" inputmode="numeric" placeholder="1 to 31"></div></div><label>Type</label><select id="ftqCat">'+catOptions(cats,cats[0])+'</select></div>'+
+    '<label class="ftq-check"><input type="checkbox" id="ftqNone"> '+esc(LEVELS[l].skippable)+'</label><div class="ftq-err" id="ftqErr"></div>',nextBtn('Save loan ▸'));
+   const sync=()=>{const f=$('ftqForm');if(f)f.style.display=$('ftqNone').checked?'none':'';$('ftqNext').textContent=$('ftqNone').checked?'Continue ▸':'Save loan ▸';};
+   $('ftqNone').onchange=sync;
+   bind('ftqNext',()=>{
+    if($('ftqNone').checked){S.info.loan='none';save();return celebrate(l,()=>go(l+1));}
+    const name=$('ftqLn').value.trim(),bal=num($('ftqBal').value),emi=num($('ftqEmi').value),rate=num($('ftqRate').value||'0'),due=parseInt($('ftqDue').value||'0',10)||0;
+    if(!name)return err('Name the loan.');if(!(bal>0))return err('Enter the outstanding amount.');if(!(emi>0))return err('Enter the monthly EMI.');if(!isFinite(rate)||rate<0)return err('Enter the interest rate (0 if none).');
+    const set=(id,v)=>{const e=$(id);if(e)e.value=v;};
+    const ok=guard(()=>{
+     set('editEntryId','');set('fMonth',monthKey());set('fMetric',name);set('fCategory',$('ftqCat').value);set('fBalance',bal);set('fEmi',emi);set('fRate',rate);set('fMonthsLeft','');set('fDueDay',due||'');
+     const ap=$('fAutoPay');if(ap)ap.checked=false;
+     const before=debtRecords.length;handleDebtSubmission({preventDefault(){}});return debtRecords.length>before;
+    },false);
+    if(!ok)return err('Could not save the loan. Please try again.');
+    S.info.loan=name;save();celebrate(l,()=>go(l+1));
+   });
+  },
+  recurring(l){
+   if(S.done.recurring)return done(l);
+   shell(l,'<div class="ftq-card" id="ftqForm"><label>Bill name</label><input id="ftqRn" maxlength="40" placeholder="e.g. House rent"><div class="ftq-row"><div><label>Amount</label><input id="ftqAmt" inputmode="decimal" placeholder="e.g. 15000"></div><div><label>Repeats</label><select id="ftqFreq"><option>Monthly</option><option>Weekly</option><option>Quarterly</option><option>Annual</option></select></div></div><label>Category</label><select id="ftqCat">'+catOptions(expenseCategories,'Utilities & Bills')+'</select><label>Paid from</label><select id="ftqAcc">'+accOptions()+'</select><p class="ftq-p" style="margin-top:10px;font-size:12px">This logs today as paid for the current cycle. The next one shows up as pending when it is due.</p></div>'+
+    '<label class="ftq-check"><input type="checkbox" id="ftqNone"> '+esc(LEVELS[l].skippable)+'</label><div class="ftq-err" id="ftqErr"></div>',nextBtn('Save bill ▸'));
+   const sync=()=>{const f=$('ftqForm');if(f)f.style.display=$('ftqNone').checked?'none':'';$('ftqNext').textContent=$('ftqNone').checked?'Continue ▸':'Save bill ▸';};
+   $('ftqNone').onchange=sync;
+   bind('ftqNext',()=>{
+    if($('ftqNone').checked){S.info.rec='none';save();return celebrate(l,()=>go(l+1));}
+    const name=$('ftqRn').value.trim(),amt=num($('ftqAmt').value);
+    if(!name)return err('Name the bill.');if(!(amt>0))return err('Enter the amount.');
+    if(!record('Expense',amt,$('ftqCat').value,$('ftqAcc').value,name))return err('Could not save. Please try again.');
+    const ok=guard(()=>{
+     const rec=expenseRecords[expenseRecords.length-1];
+     ftMakeRecurring(rec.id);
+     const n=$('ftMkName'),f=$('ftMkFreq');if(!n||!f)return false;n.value=name;f.value=$('ftqFreq').value;
+     ftMkRecSave(rec.id);ftMkRecClose();
+     return !!rec.recurringOccurrenceId;
+    },false);
+    if(!ok)return err('The expense was saved but the repeat schedule failed. You can set it from Spend → Recurring.');
+    S.info.rec=name;save();celebrate(l,()=>go(l+1));
+   });
+  },
+  tour(l){
+   if(S.done.tour)return done(l);
+   shell(l,'<div class="ftq-card"><div style="font-size:13px;line-height:1.6;color:#dbe3ff">'+TOUR.map(t=>t.i+' <b>'+t.n+'</b>').join(' &nbsp;·&nbsp; ')+'</div></div>',nextBtn('Begin the tour ▸'));
+   bind('ftqNext',()=>{stop=0;tourStop();});
+  },
+  finish(l){
+   const i=S.info;
+   shell(l,'<div class="ftq-sum"><div>Rank<b>'+rank()+'</b></div><div>XP earned<b>⭐ '+S.xp+'</b></div><div>Account<b>'+esc(guard(()=>ftAccountNames()[0],'—')||'—')+'</b></div><div>Monthly limit<b>'+(i.budget?money(i.budget):'—')+'</b></div></div><div class="ftq-card" style="font-size:13px;color:#b4c0e6;line-height:1.55">Your Home screen now shows live balances, income versus spending and safe-to-spend. Get a daily or weekly report in your inbox from <b>Profile → Email reports</b>.</div>',
+    nextBtn('Enter FinTrack 🚀')+'<button type="button" class="ftq-btn ghost" id="ftqMail">Set up email reports</button>');
+   confetti();
+   S.status='done';save();
+   bind('ftqNext',()=>{close();guard(()=>{renderHubOverview();goFinTrackHome();});});
+   bind('ftqMail',()=>{close();guard(()=>{goFinTrackHome();ftOpenEmailReportSettings();});});
+  }
+ };
+
+ function record(type,amount,category,account,note){
+  return guard(()=>{
+   if(!account)return false;
+   resetExpenseFormToNew();setTransactionType(type);
+   const set=(id,v)=>{const e=$(id);if(e)e.value=v;};
+   set('editExpenseId','');set('expDate',today());set('expAmount',amount);set('expNote',note||'');set('expCategory',category);set('expAccount',account);
+   const n=expenseRecords.length;handleExpenseSubmission({preventDefault(){}});
+   return expenseRecords.length>n;
+  },false);
+ }
+ function confetti(){
+  const cols=['#34f0b0','#38d6ff','#ffd54f','#ff7ad9','#8f7bff'];
+  for(let i=0;i<46;i++){const c=document.createElement('i');c.className='ftq-conf';c.style.left=Math.random()*100+'vw';c.style.background=cols[i%cols.length];c.style.animationDuration=(1.8+Math.random()*1.8)+'s';c.style.animationDelay=(Math.random()*.6)+'s';document.body.appendChild(c);setTimeout(()=>c.remove(),4500);}
+ }
+ function close(){if(root){root.hidden=true;root.innerHTML='';}banner(false);}
+ function banner(show,html){
+  let b=$('ftQuestBanner');
+  if(!show){if(b)b.hidden=true;return;}
+  if(!b){b=document.createElement('div');b.id='ftQuestBanner';document.body.appendChild(b);}
+  b.hidden=false;b.innerHTML=html;
+ }
+ function tourStop(){
+  clearInterval(tourTimer);
+  if(stop>=TOUR.length){banner(false);root.hidden=false;return celebrate(8,()=>go(9));}
+  const t=TOUR[stop];
+  root.hidden=true;
+  guard(()=>t.go());
+  banner(true,'<div class="t">TOUR · STOP '+(stop+1)+' OF '+TOUR.length+'</div><h4>'+t.i+' '+t.n+'</h4><p>'+esc(t.d)+'</p><button type="button" class="ftq-btn" id="ftqTourNext" disabled>Look around… 3</button>');
+  let left=3;const btn=$('ftqTourNext');
+  tourTimer=setInterval(()=>{left--;if(left<=0){clearInterval(tourTimer);btn.disabled=false;btn.textContent=stop===TOUR.length-1?'Finish tour ▸':'Continue to '+TOUR[stop+1].n+' ▸';}else btn.textContent='Look around… '+left;},1000);
+  btn.onclick=()=>{buzz();stop++;tourStop();};
+ }
+
+ // Android back / swipe: inside the quest it goes to the previous level instead of leaving the app.
+ window.__ftQuestBack=function(){
+  if(!root||root.hidden)return false;
+  const l=S.level;if(l>1&&l<LEVELS.length-1){go(l-1);return true;}
+  return true; // on welcome / level 1 / finish: swallow the gesture so the app does not close mid-setup
+ };
+ window.ftQuestOpen=function(){return !!(root&&!root.hidden);};
+ window.ftQuestReplay=function(){S={status:'active',level:0,xp:0,done:{},info:S.info||{}};save();mount();go(0);};
+
+ function boot(){
+  guard(()=>{
+   if(S.status==='done'||S.status==='skipped')return;
+   if(S.status==='active'){mount();go(Math.min(S.level||0,LEVELS.length-1));return;}
+   if(hasData()||signedIn()){S={status:'done',reason:'existing',level:0,xp:0,done:{},info:{}};save();return;}
+   mount();go(0);
+   // A returning user on a fresh device: if their data arrives (cloud restore) while the welcome screen is up, step aside.
+   const w=setInterval(()=>{if(S.level!==0||!root||root.hidden){clearInterval(w);return;}if(hasData()||signedIn()){clearInterval(w);S.status='done';S.reason='restored';save();close();}},1000);
+  });
+ }
+ if(document.readyState==='complete')setTimeout(boot,2200);else window.addEventListener('load',()=>setTimeout(boot,2200));
+})();
+</script>
+
 </body></html>
