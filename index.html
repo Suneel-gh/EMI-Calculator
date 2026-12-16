@@ -6659,9 +6659,8 @@ function openFinTrackProfile(){
   <div class="flex items-center gap-3"><span class="w-14 h-14 rounded-full flex items-center justify-center text-base font-black text-white shrink-0" style="background:linear-gradient(135deg,#3b82f6,#7c3aed);box-shadow:0 6px 18px #4f46e555">${ftProfileEscape(initials)}</span>
   <span class="flex-1 min-w-0"><b class="block text-base text-white truncate">${ftProfileEscape(displayName)}</b><span class="block text-[11px] text-slate-300 truncate">${ftProfileEscape(email)}</span><span class="inline-flex items-center gap-1 mt-1.5 text-[9px] font-extrabold rounded-full px-2 py-0.5 ${statusColor}"><i class="fa-solid fa-circle text-[5px]"></i>${status}</span></span>
   <span class="text-[10px] text-cyan-300 font-bold shrink-0">Edit <i class="fa-solid fa-chevron-right text-[9px]"></i></span></div>
-  <div class="grid grid-cols-3 gap-2 mt-3.5 pt-3 border-t border-white/10 text-center"><div><div class="text-sm font-black font-mono-val text-white">${nTx.toLocaleString('en-IN')}</div><div class="text-[9px] text-slate-400">Transactions</div></div><div><div class="text-sm font-black font-mono-val text-white">${nAcc}</div><div class="text-[9px] text-slate-400">Accounts</div></div><div><div class="text-sm font-black font-mono-val text-white">${nLoan}</div><div class="text-[9px] text-slate-400">Active loans</div></div></div>
+  <div class="grid grid-cols-4 gap-2 mt-3.5 pt-3 border-t border-white/10 text-center"><div><div class="text-sm font-black font-mono-val text-white">${nTx.toLocaleString('en-IN')}</div><div class="text-[9px] text-slate-400">Transactions</div></div><div><div class="text-sm font-black font-mono-val text-white">${nAcc}</div><div class="text-[9px] text-slate-400">Accounts</div></div><div><div class="text-sm font-black font-mono-val text-white">${nLoan}</div><div class="text-[9px] text-slate-400">Active loans</div></div>${(typeof window.ftScoreStat==='function'?window.ftScoreStat():'')}</div>
  </button>
- ${(typeof window.ftScoreProfileRow==='function'?window.ftScoreProfileRow(row):'')}
  ${ftProfileSection('Account & sync')}
  <div class="ft-profile-panel"><button id="ftProfileSyncButton" type="button" class="ft-profile-row" onclick="manualSyncNow()"><span class="ft-profile-icon" style="color:#38bdf8"><i class="fa-solid fa-arrows-rotate"></i></span><span class="flex-1 min-w-0"><span class="block font-bold text-[13px]">Sync now</span><span class="ft-profile-sub">Back up your records to your cloud account</span></span><i class="fa-solid fa-chevron-right text-slate-500 text-[10px]"></i></button>
  ${row('fa-cloud','Cloud status',ftProfileEscape(status)+' · '+ftProfileEscape(email),'openAuthModal()','color:#34d399')}
@@ -10066,12 +10065,17 @@ function view(){
   if(r.insufficient)return '<div class="rounded-2xl p-4 text-center border border-white/10" style="background:linear-gradient(160deg,rgba(124,92,255,.18),rgba(15,23,42,.9))"><div style="font-size:32px">🔒</div><h2 class="text-base font-black mt-1">Financial health score</h2><p class="text-[12px] text-slate-300 mt-1">Log at least <b>5 transactions on 3 different days</b> to unlock it. So far: '+r.txCount+' on '+r.activeDays+' day'+(r.activeDays===1?'':'s')+'.</p></div>';
   return view().replace(/^<div class="max-w-md mx-auto"><div class="flex items-center justify-between gap-3 mb-3">.*?<\/div>/,'<div>').replace('<div class="text-[10px] uppercase tracking-[.16em] text-slate-500 font-bold px-1 mt-4 mb-1.5">Where points are lost</div>','<div class="text-[10px] uppercase tracking-[.16em] text-slate-500 font-bold px-1 mt-4 mb-1.5">Where points are lost</div>');
  }
+ window.ftScoreStat=function(){const r=calc();const v=r&&!r.insufficient?r.score:null;return '<div><div class="text-sm font-black font-mono-val" style="color:'+(v===null?'#94a3b8':tone(v))+'">'+(v===null?'—':v)+'</div><div class="text-[9px] text-slate-400">Health score</div></div>';};
  function injectInsights(){
   guard(()=>{
    const page=$('ftInsightsPage');if(!page||page.classList.contains('hidden'))return;
    const old=$('ftScoreBlock');if(old)old.remove();
    const h2=page.querySelector('h2'),host=h2&&h2.parentElement&&h2.parentElement.parentElement===page?h2.parentElement:(h2?h2.closest('#ftInsightsPage > div'):null);
-   const el=document.createElement('div');el.id='ftScoreBlock';el.style.margin='12px 0';el.innerHTML=body();
+   const el=document.createElement('div');el.id='ftScoreBlock';el.style.margin='12px 0';
+   const r=calc(),sc=r&&!r.insufficient?r.score:null,col=sc===null?'#94a3b8':tone(sc);
+   const open=guard(()=>sessionStorage.getItem('ft_score_open')==='1',false);
+   el.innerHTML='<details class="glass-card rounded-2xl overflow-hidden"'+(open?' open':'')+'><summary class="list-none cursor-pointer p-3 flex items-center gap-3"><span class="w-10 h-10 rounded-full flex items-center justify-center font-black text-sm shrink-0" style="border:3px solid '+col+';color:#fff">'+(sc===null?'🔒':sc)+'</span><span class="flex-1 min-w-0"><b class="block text-[13px] text-white">Financial health score</b><span class="block text-[11px]" style="color:'+col+'">'+(sc===null?'Log 5 transactions on 3 days to unlock':r.grade+(r.fixes&&r.fixes[0]?' · top win +'+r.fixes[0].pts+' pts':''))+'</span></span><span class="text-[10px] text-cyan-300 font-bold shrink-0">Details <i class="fa-solid fa-chevron-down text-[8px]"></i></span></summary><div class="px-3 pb-3">'+body()+'</div></details>';
+   const d=el.querySelector('details');if(d)d.addEventListener('toggle',()=>guard(()=>sessionStorage.setItem('ft_score_open',d.open?'1':'0')));
    if(host)host.insertAdjacentElement('afterend',el);else page.insertAdjacentElement('afterbegin',el);
   });
  }
