@@ -8996,9 +8996,10 @@ function extras(){
 }
 
 function ftAccTree(names,bal,row,mk,pal,fmt){
+ const F=v=>'₹'+Number(v||0).toLocaleString('en-IN',{maximumFractionDigits:2});
  const host=document.getElementById('ftSumAccTree'),det=document.getElementById('ftAccDetail');if(!host)return;
  const esc2=t=>String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- const AP=['#8b5cf6','#38bdf8','#34d399','#6366f1','#22d3ee','#a78bfa','#fbbf24','#fb7185'];
+ const AP=['#7c3aed','#0284c7','#059669','#d97706','#e11d48','#4f46e5','#0d9488','#c026d3'];
  const all=names.map((n,i)=>({n,v:bal[n]||0,c:AP[i%AP.length]}));
  const pos=all.filter(x=>x.v>0).sort((a,b)=>b.v-a.v),neg=all.filter(x=>x.v<0),zero=all.filter(x=>x.v===0),tot=pos.reduce((t,x)=>t+x.v,0);
  if(!names.length){host.innerHTML='<p class="text-xs text-slate-500 py-3">No accounts configured.</p>';if(det)det.innerHTML='';return;}
@@ -9020,25 +9021,37 @@ function ftAccTree(names,bal,row,mk,pal,fmt){
  const sel=window.__ftAccSel;
  let html='';
  if(pos.length){
-  html+='<div class="flex items-baseline justify-between mb-1.5"><span class="text-[10px] uppercase tracking-wide text-slate-500 font-bold">Where your money sits</span><span class="text-[11px] font-black text-white font-mono-val">'+fmt(tot)+'</span></div>';
+  html+='<div class="flex items-baseline justify-between mb-1.5"><span class="text-[10px] uppercase tracking-wide text-slate-500 font-bold">Where your money sits</span><span class="text-[11px] font-black text-white font-mono-val">'+F(tot)+'</span></div>';
   html+='<div style="position:relative;width:100%;height:'+H+'px;border-radius:12px;overflow:hidden;background:rgba(7,11,26,.9)">';
   rects.forEach(r=>{
-   const big=r.w>=58&&r.h>=42,mid=r.w>=44&&r.h>=26,share=Math.round(r.i.v/tot*100),sz=Math.sqrt(r.w*r.h),c=r.i.c;
-   const nf=Math.max(10,Math.min(21,sz*.125,(r.w-18)/(Math.max(4,String(r.i.n).length)*.6))).toFixed(1),af=Math.max(10,Math.min(28,sz*.17)).toFixed(1),pf=Math.max(9,Math.min(13,sz*.075)).toFixed(1);
-   const m=row[r.i.n]||{i:0,o:0},wide=sz>=130&&r.h>=110;
-   let inner='';
-   if(big)inner='<b style="font-size:'+nf+'px;color:#fff">'+esc2(r.i.n)+'</b><span style="font-size:'+af+'px;font-weight:900;color:'+c+';margin-top:2px;filter:brightness(1.25)">'+fmt(r.i.v)+'</span><span style="font-size:'+pf+'px;color:#94a3b8;margin-top:1px">'+share+(r.w>=125?'% of your money':'%')+'</span>'+(wide?'<span style="font-size:'+pf+'px;color:#94a3b8;margin-top:auto;padding-top:8px;border-top:1px solid rgba(255,255,255,.1)">This month<br><span style="color:#6ee7b7;display:inline">+'+fmt(m.i)+'</span> in · <span style="color:#fcd34d;display:inline">−'+fmt(m.o)+'</span> out</span>':'');
-   else if(mid)inner='<b style="font-size:'+nf+'px;color:#fff">'+esc2(String(r.i.n).split(/\s+/)[0])+'</b>';
-   html+='<div class="ftt'+(sel===r.i.n?' sel':'')+'" role="button" tabindex="0" data-acc="'+esc2(r.i.n)+'" title="'+esc2(r.i.n)+' '+fmt(r.i.v)+'" style="display:flex;flex-direction:column;left:'+(r.x/W*100).toFixed(2)+'%;top:'+(r.y/H*100).toFixed(2)+'%;width:'+(r.w/W*100).toFixed(2)+'%;height:'+(r.h/H*100).toFixed(2)+'%;background:linear-gradient(150deg,'+c+'38,'+c+'12 55%,rgba(15,23,42,.95));border:1px solid '+c+'66;box-shadow:inset 0 0 0 1px rgba(7,11,26,.9)">'+inner+'</div>';
+   const share=Math.round(r.i.v/tot*100),sz=Math.sqrt(r.w*r.h),c=r.i.c,m=row[r.i.n]||{i:0,o:0};
+   const fs=Math.max(11,Math.min(22,sz*.12)).toFixed(1);
+   html+='<div class="ftt'+(sel===r.i.n?' sel':'')+'" role="button" tabindex="0" data-acc="'+esc2(r.i.n)+'" data-fs="'+fs+'" title="'+esc2(r.i.n)+' '+F(r.i.v)+'" style="left:'+(r.x/W*100).toFixed(2)+'%;top:'+(r.y/H*100).toFixed(2)+'%;width:'+(r.w/W*100).toFixed(2)+'%;height:'+(r.h/H*100).toFixed(2)+'%;background:linear-gradient(145deg,'+c+','+c+'d9);font-size:'+fs+'px"><div class="ftt-in"><b class="p-n">'+esc2(r.i.n)+'</b><span class="p-a">'+F(r.i.v)+'</span><span class="p-s">'+share+'% of total</span><span class="p-m"><u>This month</u><em>In +'+F(m.i)+'</em><em>Out −'+F(m.o)+'</em></span></div></div>';
   });
   html+='</div>';
  }
- const chip=(x,cls)=>'<button type="button" class="ftt-chip '+cls+'" data-acc="'+esc2(x.n)+'" style="font-size:10px;font-weight:800;padding:4px 9px;border-radius:99px;margin:6px 6px 0 0;border:1px solid '+(cls==='neg'?'rgba(251,113,133,.5)':'rgba(148,163,184,.3)')+';background:'+(cls==='neg'?'rgba(251,113,133,.12)':'rgba(148,163,184,.08)')+';color:'+(cls==='neg'?'#fda4af':'#94a3b8')+'">'+esc2(x.n)+' '+(cls==='neg'?'−'+fmt(-x.v):'₹0')+'</button>';
- const small=rects.filter(r=>!(r.w>=44&&r.h>=26)).map(r=>r.i);
- if(small.length)html+='<div class="flex flex-wrap">'+small.map(x=>'<button type="button" class="ftt-chip" data-acc="'+esc2(x.n)+'" style="font-size:10px;font-weight:800;padding:4px 9px;border-radius:99px;margin:6px 6px 0 0;border:1px solid '+x.c+'88;background:'+x.c+'22;color:#e2e8f0"><i style="display:inline-block;width:6px;height:6px;border-radius:50%;background:'+x.c+';margin-right:5px"></i>'+esc2(x.n)+' '+fmt(x.v)+'</button>').join('')+'</div>';
+ const chip=(x,cls)=>'<button type="button" class="ftt-chip '+cls+'" data-acc="'+esc2(x.n)+'" style="font-size:10px;font-weight:800;padding:4px 9px;border-radius:99px;margin:6px 6px 0 0;border:1px solid '+(cls==='neg'?'rgba(251,113,133,.5)':'rgba(148,163,184,.3)')+';background:'+(cls==='neg'?'rgba(251,113,133,.12)':'rgba(148,163,184,.08)')+';color:'+(cls==='neg'?'#fda4af':'#94a3b8')+'">'+esc2(x.n)+' '+(cls==='neg'?'−'+F(-x.v):'₹0')+'</button>';
+ html+='<div id="ftAccSmall" class="flex flex-wrap"></div>';
  if(neg.length)html+='<div><span class="text-[9px] uppercase text-rose-300 font-bold">Overdrawn</span><div class="flex flex-wrap">'+neg.map(x=>chip(x,'neg')).join('')+'</div></div>';
  if(zero.length)html+='<div class="mt-1"><span class="text-[9px] uppercase text-slate-500 font-bold">Empty</span><div class="flex flex-wrap">'+zero.map(x=>chip(x,'zero')).join('')+'</div></div>';
  host.innerHTML=html;
+ const fitAll=()=>{
+  const small=[];
+  host.querySelectorAll('.ftt').forEach(t=>{
+   const inn=t.querySelector('.ftt-in'),parts={m:t.querySelector('.p-m'),s:t.querySelector('.p-s')},start=parseFloat(t.dataset.fs)||12;
+   const fits=()=>inn.scrollWidth<=t.clientWidth-14&&inn.scrollHeight<=t.clientHeight-12;
+   let ok=false;
+   for(const lvl of [3,2,1]){
+    parts.m.style.display=lvl>=3?'':'none';parts.s.style.display=lvl>=2?'':'none';
+    for(let f=start;f>=9;f-=.5){t.style.fontSize=f+'px';if(fits()){ok=true;break;}}
+    if(ok)break;
+   }
+   if(!ok){inn.style.display='none';small.push(t.dataset.acc);}
+  });
+  const box=document.getElementById('ftAccSmall');
+  if(box)box.innerHTML=small.map(n=>{const a=all.find(x=>x.n===n);return '<button type="button" class="ftt-chip" data-acc="'+esc2(n)+'" style="font-size:11px;font-weight:800;padding:5px 10px;border-radius:99px;margin:6px 6px 0 0;border:1px solid '+a.c+';background:'+a.c+'33;color:#fff"><i style="display:inline-block;width:7px;height:7px;border-radius:50%;background:'+a.c+';margin-right:6px"></i>'+esc2(n)+' '+F(a.v)+'</button>';}).join('');
+  host.querySelectorAll('#ftAccSmall [data-acc]').forEach(e=>{e.onclick=()=>show(window.__ftAccSel===e.dataset.acc?null:e.dataset.acc);});
+ };
  const show=n=>{
   window.__ftAccSel=n;
   host.querySelectorAll('.ftt').forEach(e=>e.classList.toggle('sel',e.dataset.acc===n));
@@ -9046,18 +9059,19 @@ function ftAccTree(names,bal,row,mk,pal,fmt){
   const a=all.find(x=>x.n===n);if(!a){det.innerHTML='<p class="text-[10px] text-slate-500 mt-2">Tap an account to see its details.</p>';return;}
   const m=row[n]||{i:0,o:0,ti:0,to:0},net=m.i-m.o,share=a.v>0&&tot>0?Math.round(a.v/tot*100)+'% of your money':(a.v<0?'overdrawn':'empty');
   const cell=(l,v,c)=>'<div style="border-radius:10px;background:rgba(255,255,255,.05);padding:6px 8px"><div class="text-[9px] text-slate-400 uppercase">'+l+'</div><div class="text-[12px] font-black font-mono-val '+(c||'text-white')+'">'+v+'</div></div>';
-  det.innerHTML='<div class="mt-2.5" style="border-radius:14px;padding:10px;border:1px solid '+a.c+'66;background:linear-gradient(145deg,'+a.c+'18,rgba(7,11,26,.6))"><div class="flex items-center justify-between gap-2"><div class="min-w-0"><div class="text-[13px] font-black text-white truncate"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:'+a.c+';margin-right:6px"></span>'+esc2(n)+'</div><div class="text-[10px] text-slate-400">'+share+'</div></div><div class="text-[15px] font-black font-mono-val '+(a.v<0?'text-rose-300':'text-white')+'">'+(window.formatINR?formatINR(a.v):fmt(a.v))+'</div></div><div class="grid grid-cols-3 gap-1.5 mt-2">'+cell('In this month','+'+fmt(m.i),'text-emerald-300')+cell('Out this month','−'+fmt(m.o),'text-amber-300')+cell('Net',(net>=0?'+':'−')+fmt(Math.abs(net)),net<0?'text-rose-300':'text-white')+'</div>'+((m.ti||m.to)?'<div class="text-[10px] text-slate-400 mt-1.5">Transfers: in '+fmt(m.ti)+' · out '+fmt(m.to)+'</div>':'')+'<button type="button" class="mt-2 w-full text-[11px] font-extrabold text-cyan-300" style="padding:8px;border-radius:10px;background:rgba(34,211,238,.1);border:1px solid rgba(34,211,238,.25)" data-drill="'+esc2(n)+'">View transactions ↗</button></div>';
+  det.innerHTML='<div class="mt-2.5" style="border-radius:14px;padding:10px;border:1px solid '+a.c+'66;background:linear-gradient(145deg,'+a.c+'18,rgba(7,11,26,.6))"><div class="flex items-center justify-between gap-2"><div class="min-w-0"><div class="text-[13px] font-black text-white truncate"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:'+a.c+';margin-right:6px"></span>'+esc2(n)+'</div><div class="text-[10px] text-slate-400">'+share+'</div></div><div class="text-[15px] font-black font-mono-val '+(a.v<0?'text-rose-300':'text-white')+'">'+(window.formatINR?formatINR(a.v):F(a.v))+'</div></div><div class="grid grid-cols-3 gap-1.5 mt-2">'+cell('In this month','+'+F(m.i),'text-emerald-300')+cell('Out this month','−'+F(m.o),'text-amber-300')+cell('Net',(net>=0?'+':'−')+F(Math.abs(net)),net<0?'text-rose-300':'text-white')+'</div>'+((m.ti||m.to)?'<div class="text-[10px] text-slate-400 mt-1.5">Transfers: in '+F(m.ti)+' · out '+F(m.to)+'</div>':'')+'<button type="button" class="mt-2 w-full text-[11px] font-extrabold text-cyan-300" style="padding:8px;border-radius:10px;background:rgba(34,211,238,.1);border:1px solid rgba(34,211,238,.25)" data-drill="'+esc2(n)+'">View transactions ↗</button></div>';
   const bt=det.querySelector('[data-drill]');if(bt)bt.onclick=()=>{try{openSummaryDrilldown('account',n,mk);}catch(_){}};
  };
  host.querySelectorAll('[data-acc]').forEach(e=>{const go=()=>show(window.__ftAccSel===e.dataset.acc?null:e.dataset.acc);e.onclick=go;e.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();go();}};});
  if(sel&&all.some(x=>x.n===sel))show(sel);else if(det)det.innerHTML='<p class="text-[10px] text-slate-500 mt-2">Tap an account to see its details.</p>';
+ if(host.clientWidth>0)fitAll();else{const ro=new ResizeObserver(()=>{if(host.clientWidth>0){ro.disconnect();fitAll();}});ro.observe(host);}
 }
 window.ftSummaryExtras=extras;
 const orig=window.renderDailySummary;
 if(typeof orig==='function'&&!orig.__sx){const w=function(){const r=orig.apply(this,arguments);try{extras();}catch(e){console.warn('Summary extras failed',e);}return r;};w.__sx=true;window.renderDailySummary=w;}
 })();
 </script>
-<style id="ft-acctree-css">#dailySummaryScreen #ftSumAccMix,#dailySummaryScreen #liveAccountBalancesContainer{display:none!important}#ftSumAccTree .ftt{position:absolute;box-sizing:border-box;border-radius:10px;padding:8px 9px;overflow:hidden;color:#fff;cursor:pointer;transition:transform .15s,filter .15s}#ftSumAccTree .ftt:active{transform:scale(.97)}#ftSumAccTree .ftt.sel{outline:2px solid #fff;outline-offset:-3px;z-index:2}#ftSumAccTree .ftt b{display:block;font-weight:800;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#ftSumAccTree .ftt span{display:block;font-weight:700;line-height:1.25;white-space:nowrap}</style>
+<style id="ft-acctree-css">#dailySummaryScreen #ftSumAccMix,#dailySummaryScreen #liveAccountBalancesContainer{display:none!important}#ftSumAccTree .ftt{position:absolute;box-sizing:border-box;padding:7px 8px;overflow:hidden;color:#fff;cursor:pointer;border:2px solid #0b1020;border-radius:8px;transition:filter .15s}#ftSumAccTree .ftt:active{filter:brightness(1.12)}#ftSumAccTree .ftt.sel{outline:3px solid #fff;outline-offset:-4px;z-index:2}#ftSumAccTree .ftt-in{width:100%}#ftSumAccTree .ftt b{display:block;font-size:1em;font-weight:800;line-height:1.15;white-space:normal;overflow-wrap:break-word}#ftSumAccTree .ftt span{display:block;line-height:1.25;white-space:normal}#ftSumAccTree .p-a{font-size:1.3em;font-weight:900;margin-top:.2em;font-variant-numeric:tabular-nums}#ftSumAccTree .p-s{font-size:.72em;font-weight:700;opacity:.85;margin-top:.15em}#ftSumAccTree .p-m u{display:block;text-decoration:none;opacity:.8}#ftSumAccTree .p-m em{display:block;font-style:normal;white-space:nowrap;font-weight:800}#ftSumAccTree .p-m{font-size:.68em;font-weight:600;opacity:.85;margin-top:.5em;padding-top:.4em;border-top:1px solid rgba(255,255,255,.3)}</style>
 <style id="ft-smart-css">
 .ft-flow-amt{display:block;font-size:clamp(13px,4.05vw,16px);line-height:28px;font-weight:800;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
 .ft-home-flow3>button{min-width:0}
