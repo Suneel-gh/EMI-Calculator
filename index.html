@@ -10281,21 +10281,28 @@ function group(rows,keyFn){const m={};rows.forEach(r=>{const k=keyFn(r);m[k]=(m[
 function sev(v,a,b,c){return v>=c?3:v>=b?2:v>=a?1:0;}
 
 function analyse(inp){
- const today=inp.today,w0=dayAdd(today,-29),p0=dayAdd(today,-59),p1=dayAdd(today,-30),mk=today.slice(0,7);
+ const today=inp.today,mk=today.slice(0,7),dom=Number(today.slice(8,10)),pad2=n=>String(n).padStart(2,'0');
+ const dimOf=k=>new Date(Number(k.slice(0,4)),Number(k.slice(5,7)),0).getDate();
+ const dim=dimOf(mk),pmk=(()=>{const d=new Date(Number(mk.slice(0,4)),Number(mk.slice(5,7))-2,1);return d.getFullYear()+'-'+pad2(d.getMonth()+1);})();
+ // This month so far against the same elapsed days of last month (a full last month would flatter an early-month view).
+ const w0=mk+'-01',p0=pmk+'-01',p1=pmk+'-'+pad2(Math.min(dom,dimOf(pmk))),pEndFull=pmk+'-'+pad2(dimOf(pmk));
  const fixed=inp.isFixed||(()=>false),budgets=inp.budgets||{};
  const posCats=new Set();Object.keys(budgets).forEach(k=>(budgets[k]||[]).forEach(b=>{if(POS.indexOf(lc(b.nature))>=0)posCats.add(lc(b.category));}));
  const recs=(inp.records||[]).filter(r=>r&&r.date&&r.type!=='Transfer');
  const inW=(r,a,b)=>r.date>=a&&r.date<=b;
  const exp=recs.filter(r=>r.type==='Expense'&&!posCats.has(lc(r.category)));
  const E=exp.filter(r=>inW(r,w0,today)),Ep=exp.filter(r=>inW(r,p0,p1));
- const Iw=sum(recs.filter(r=>r.type==='Income'&&inW(r,w0,today)).map(amt)),Ip=sum(recs.filter(r=>r.type==='Income'&&inW(r,p0,p1)).map(amt));
- const out={today,window:{from:w0,to:today},income:Iw,incomePrev:Ip};
+ const IwRaw=sum(recs.filter(r=>r.type==='Income'&&inW(r,w0,today)).map(amt)),Ip=sum(recs.filter(r=>r.type==='Income'&&inW(r,p0,p1)).map(amt));
+ const prevFullInc=sum(recs.filter(r=>r.type==='Income'&&inW(r,p0,pEndFull)).map(amt));
+ const noIncomeYet=IwRaw<=0&&prevFullInc>0;
+ const Iw=noIncomeYet?prevFullInc*dom/dim:IwRaw;   // salary not in yet: use last month's income pro-rated to today
+ const out={today,window:{from:w0,to:today,prevFrom:p0,prevTo:p1},income:Iw,incomePrev:Ip,noIncomeYet};
  const Et=sum(E.map(amt)),Ept=sum(Ep.map(amt));
  out.expense=Et;out.expensePrev=Ept;
  if(E.length<5){out.insufficient=true;return out;}
  const target=Iw*0.8,gap=Iw>0?Math.max(0,Et-target):0;
  out.gap=gap;out.shortfall=Math.max(0,Et-Iw);out.savingsRate=Iw>0?(Iw-Et)/Iw:null;
- out.effect=Iw<=0?{tone:'warn',head:'NO INCOME LOGGED',big:Et,sub:'spent in 30 days'}:Et>Iw?{tone:'bad',head:'OVERSPENT',big:Et-Iw,sub:'more than earned'}:gap>0?{tone:'warn',head:'ABOVE TARGET',big:gap,sub:'over 80% target'}:{tone:'ok',head:'ON TRACK',big:Iw-Et,sub:'kept in 30 days'};
+ out.effect=Iw<=0?{tone:'warn',head:'NO INCOME LOGGED',big:Et,sub:'spent this month'}:Et>Iw?{tone:'bad',head:'OVERSPENT',big:Et-Iw,sub:'more than earned'}:gap>0?{tone:'warn',head:'ABOVE TARGET',big:gap,sub:'over 80% target'}:{tone:'ok',head:'ON TRACK',big:Iw-Et,sub:'kept this month'};
  const bones=[];
  const ref=Iw>0?Iw:Math.max(Et,1);
 
@@ -10314,7 +10321,7 @@ function analyse(inp){
   const facts=[];
   facts.push('Fixed commitments took '+Math.round(share*100)+'% of income ('+(Iw>0?'comfortable is under 35%':'no income logged')+').');
   if(emiT>0)facts.push('EMIs alone were '+Math.round(emiT/ref*100)+'% of income.');
-  if(Fp>0&&Math.abs(Ft-Fp)/Fp>0.1)facts.push('Fixed spend '+(Ft>Fp?'rose':'fell')+' '+Math.round(Math.abs(Ft-Fp)/Fp*100)+'% versus the 30 days before.');
+  if(Fp>0&&Math.abs(Ft-Fp)/Fp>0.1)facts.push('Fixed spend '+(Ft>Fp?'rose':'fell')+' '+Math.round(Math.abs(Ft-Fp)/Fp*100)+'% versus the same days last month.');
   const worstLoan=loans.slice().sort((a,b)=>(b.rate||0)-(a.rate||0))[0];
   if(worstLoan&&worstLoan.rate>=12)facts.push('Costliest debt: '+worstLoan.name+' at '+worstLoan.rate+'% interest.');
   bones.push({id:'fixed',name:'EMIs & bills',icon:'fa-landmark',total:Ft,impact,sev:sev(share,.2,.35,.5),causes,facts,
@@ -10325,10 +10332,10 @@ function analyse(inp){
   const V=E.filter(r=>!fixed(r)),Vp=Ep.filter(r=>!fixed(r));
   const D=V.filter(r=>DISC_RE.test(r.category)),Dp=Vp.filter(r=>DISC_RE.test(r.category));
   const Dt=sum(D.map(amt)),Dpt=sum(Dp.map(amt)),share=Dt/ref;
-  const causes=group(D,r=>r.category).slice(0,4).map(g=>{const pv=sum(Dp.filter(r=>r.category===g.k).map(amt));return {label:g.k,v:g.v,note:pv>0?((g.v>pv?'up ':'down ')+Math.round(Math.abs(g.v-pv)/pv*100)+'% vs prior 30 days'):'new this period'};});
+  const causes=group(D,r=>r.category).slice(0,4).map(g=>{const pv=sum(Dp.filter(r=>r.category===g.k).map(amt));return {label:g.k,v:g.v,note:pv>0?((g.v>pv?'up ':'down ')+Math.round(Math.abs(g.v-pv)/pv*100)+'% vs same days last month'):'new this period'};});
   const facts=['Wants such as shopping, dining and entertainment cost '+Math.round(share*100)+'% of income.'];
-  if(Dpt>0)facts.push('That is '+(Dt>=Dpt?'up':'down')+' '+Math.round(Math.abs(Dt-Dpt)/Dpt*100)+'% on the previous 30 days.');
-  const vt=sum(V.map(amt));if(vt>0)facts.push('Everyday (non-fixed) spend was '+Math.round(vt/ref*100)+'% of income, about '+Math.round(vt/30).toLocaleString('en-IN')+' a day.');
+  if(Dpt>0)facts.push('That is '+(Dt>=Dpt?'up':'down')+' '+Math.round(Math.abs(Dt-Dpt)/Dpt*100)+'% on the same days last month.');
+  const vt=sum(V.map(amt));if(vt>0)facts.push('Everyday (non-fixed) spend was '+Math.round(vt/ref*100)+'% of income, about '+Math.round(vt/Math.max(1,dom)).toLocaleString('en-IN')+' a day.');
   const impact=Math.max(Dt>Dpt?Dt-Dpt:0,Dt-0.15*ref,0);
   bones.push({id:'wants',name:'Lifestyle',icon:'fa-bag-shopping',total:Dt,impact,sev:sev(share,.1,.2,.3),causes,facts,action:'Set a monthly limit on '+(causes[0]?causes[0].label:'wants')+' and move it first when the month gets tight.'});
  }
@@ -10366,7 +10373,7 @@ function analyse(inp){
   if(spikes.length)facts.push(spikes.length+' unusually heavy spending day'+(spikes.length>1?'s':'')+' made up '+Math.round(sum(spikes.map(x=>x.v))/Math.max(vt,1)*100)+'% of everyday spend.');
   if(wkAvg>wdAvg*1.5)facts.push('Weekends average '+Math.round(wkAvg).toLocaleString('en-IN')+' a day against '+Math.round(wdAvg).toLocaleString('en-IN')+' on weekdays.');
   const cnt=V.length,cntP=Vp0(Ep,fixed);function Vp0(a,f){return a.filter(r=>!f(r)).length;}
-  if(cntP>0&&cnt>cntP*1.25)facts.push('You made '+Math.round((cnt/cntP-1)*100)+'% more purchases than the 30 days before ('+cnt+' vs '+cntP+').');
+  if(cntP>0&&cnt>cntP*1.25)facts.push('You made '+Math.round((cnt/cntP-1)*100)+'% more purchases than the same days last month ('+cnt+' vs '+cntP+').');
   if(!facts.length)facts.push('No unusual spikes or weekend pattern found. Spending is steady.');
   const impact=spikeExcess+(wkAvg>wdAvg*1.5?(wkAvg-wdAvg)*8:0);
   bones.push({id:'behaviour',name:'Behaviour',icon:'fa-brain',total:sum(spikes.map(x=>x.v)),impact,sev:sev(impact/ref,.03,.08,.15),causes:causes.slice(0,4),facts,action:'Add a 24-hour wait for any purchase above '+Math.round(Math.max(avg*2,500)).toLocaleString('en-IN')+'. Most spikes are one-off impulses.'});
@@ -10389,12 +10396,13 @@ function analyse(inp){
  /* 6. Income */
  {
   const causes=[],facts=[];let impact=0,s=0;
-  if(Iw<=0){facts.push('No income was logged in the last 30 days, so every expense looks like overspend.');s=2;causes.push({label:'No income logged',v:Et,note:'log salary and other credits'});}
+  if(Iw<=0){facts.push('No income was logged this month or last month, so every expense looks like overspend.');s=2;causes.push({label:'No income logged',v:Et,note:'log salary and other credits'});}
   else{
-   if(Ip>0&&Iw<Ip*.9){const d=Ip-Iw;impact+=d;s=Math.max(s,sev(d/Ip,.1,.2,.35));causes.push({label:'Income fell',v:d,note:Math.round(d/Ip*100)+'% below the prior 30 days'});facts.push('Income dropped by '+Math.round(d).toLocaleString('en-IN')+' compared with the previous 30 days.');}
+   if(!noIncomeYet&&Ip>0&&Iw<Ip*.9){const d=Ip-Iw;impact+=d;s=Math.max(s,sev(d/Ip,.1,.2,.35));causes.push({label:'Income fell',v:d,note:Math.round(d/Ip*100)+'% below the same days last month'});facts.push('Income dropped by '+Math.round(d).toLocaleString('en-IN')+' compared with the previous 30 days.');}
    if(Et>Iw){impact+=Et-Iw;s=Math.max(s,2);causes.push({label:'Spend above income',v:Et-Iw,note:'covered by savings or debt'});facts.push('Outflow exceeded income by '+Math.round(Et-Iw).toLocaleString('en-IN')+'.');}
    if(Ip>0&&Iw>=Ip*1.1)facts.push('Income rose '+Math.round((Iw/Ip-1)*100)+'%, which is helping.');
-   if(!facts.length)facts.push('Income is steady at about '+Math.round(Iw).toLocaleString('en-IN')+' per 30 days.');
+   if(noIncomeYet)facts.push('No income logged yet this month, so last month\'s income pro-rated to today is used as the yardstick.');
+   if(!facts.length)facts.push('Income is steady at about '+Math.round(Iw).toLocaleString('en-IN')+' so far this month.');
   }
   bones.push({id:'income',name:'Income',icon:'fa-wallet',total:Iw,impact,sev:s,causes,facts,action:Iw<=0?'Log your income so the analysis can compare it to spending.':(Et>Iw?'Until income grows, trim the biggest controllable bone above to close the gap.':'Keep income logging complete so trends stay accurate.')});
  }
@@ -10421,13 +10429,15 @@ function data(){
  const today=ftDateKeyInTimezone();
  return window.ftRcaAnalyse({today,records:expenseRecords||[],budgets:monthlyBudgets||{},loans:guard(()=>ftLoanStates(),[]),recurring:ls('fintrack_recurring_v1'),isFixed:window.ftIsFixedSpend});
 }
+const MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const fmD=(f,t)=>{const a=f.split('-').map(Number),b=t.split('-').map(Number);return a[2]+'–'+b[2]+' '+MN[b[1]-1];};
 const short=(t,n)=>{t=String(t||'');return t.length>n?t.slice(0,n-1)+'…':t;};
 function fish(a){
  const W=360,H=330,SY=165,B=a.bones,top=B.slice(0,3),bot=B.slice(3,6),AX=[100,178,252];
  let g='<svg viewBox="0 0 '+W+' '+H+'" width="100%" style="display:block" role="img" aria-label="Fishbone diagram of what drives your spending">';
  g+='<line x1="8" y1="'+SY+'" x2="262" y2="'+SY+'" stroke="#64748b" stroke-width="3.5" stroke-linecap="round"/><polygon points="256,158 266,165 256,172" fill="#64748b"/>';
  const eC=a.effect.tone==='bad'?'#fb7185':a.effect.tone==='warn'?'#fbbf24':'#34d399';
- g+='<rect x="266" y="126" width="90" height="78" rx="12" fill="'+eC+'22" stroke="'+eC+'" stroke-width="1.6"/><text x="311" y="145" text-anchor="middle" font-size="8" font-weight="800" fill="'+eC+'" letter-spacing=".06em" font-family="inherit">'+esc(a.effect.head)+'</text><text x="311" y="168" text-anchor="middle" font-size="14" font-weight="900" fill="#fff" font-family="inherit">'+R(a.effect.big)+'</text><text x="311" y="182" text-anchor="middle" font-size="7" fill="#cbd5e1" font-family="inherit">'+esc(a.effect.sub.slice(0,24))+'</text><text x="311" y="194" text-anchor="middle" font-size="6.5" fill="#94a3b8" font-family="inherit">last 30 days</text>';
+ g+='<rect x="266" y="126" width="90" height="78" rx="12" fill="'+eC+'22" stroke="'+eC+'" stroke-width="1.6"/><text x="311" y="145" text-anchor="middle" font-size="8" font-weight="800" fill="'+eC+'" letter-spacing=".06em" font-family="inherit">'+esc(a.effect.head)+'</text><text x="311" y="168" text-anchor="middle" font-size="14" font-weight="900" fill="#fff" font-family="inherit">'+R(a.effect.big)+'</text><text x="311" y="182" text-anchor="middle" font-size="7" fill="#cbd5e1" font-family="inherit">'+esc(a.effect.sub.slice(0,24))+'</text><text x="311" y="194" text-anchor="middle" font-size="6.5" fill="#94a3b8" font-family="inherit">this month</text>';
  const draw=(b,i,isTop)=>{
   if(!b)return;const col=SEV[b.sev].c,ax=AX[i],sx=ax-42,sy=isTop?52:278,on=sel===b.id;
   g+='<g data-bone="'+b.id+'" style="cursor:pointer">';
@@ -10444,7 +10454,7 @@ function fish(a){
 }
 function detail(a,b){
  const col=SEV[b.sev].c;
- let h='<div class="rounded-2xl p-3 mt-3" style="border:1px solid '+col+'66;background:linear-gradient(150deg,'+col+'14,rgba(15,23,42,.7))"><div class="flex items-center justify-between gap-2"><div class="flex items-center gap-2 min-w-0"><span class="w-8 h-8 rounded-xl flex items-center justify-center shrink-0" style="background:'+col+'26;color:'+col+'"><i class="fa-solid '+b.icon+'"></i></span><div class="min-w-0"><div class="text-[13px] font-black text-white">'+esc(b.name)+'</div><div class="text-[10px] text-slate-400">30-day total '+R(b.total)+(b.impact?' · avoidable about '+R(b.impact):'')+'</div></div></div><span class="text-[10px] font-black px-2 py-0.5 rounded-full shrink-0" style="background:'+col+'26;color:'+col+'">'+SEV[b.sev].t+'</span></div>';
+ let h='<div class="rounded-2xl p-3 mt-3" style="border:1px solid '+col+'66;background:linear-gradient(150deg,'+col+'14,rgba(15,23,42,.7))"><div class="flex items-center justify-between gap-2"><div class="flex items-center gap-2 min-w-0"><span class="w-8 h-8 rounded-xl flex items-center justify-center shrink-0" style="background:'+col+'26;color:'+col+'"><i class="fa-solid '+b.icon+'"></i></span><div class="min-w-0"><div class="text-[13px] font-black text-white">'+esc(b.name)+'</div><div class="text-[10px] text-slate-400">This month '+R(b.total)+(b.impact?' · avoidable about '+R(b.impact):'')+'</div></div></div><span class="text-[10px] font-black px-2 py-0.5 rounded-full shrink-0" style="background:'+col+'26;color:'+col+'">'+SEV[b.sev].t+'</span></div>';
  h+='<div class="mt-2.5">'+b.facts.map(f=>'<div class="text-[11.5px] text-slate-200 leading-snug py-1" style="border-top:1px solid rgba(255,255,255,.06)">• '+esc(f)+'</div>').join('')+'</div>';
  if(b.causes.length)h+='<div class="text-[9px] uppercase tracking-[.14em] font-extrabold text-slate-500 mt-2">Contributing causes</div>'+b.causes.map(c=>'<div class="flex justify-between gap-3 py-1.5" style="border-top:1px solid rgba(255,255,255,.06)"><div class="min-w-0"><div class="text-[12px] font-bold text-white">'+esc(c.label)+'</div><div class="text-[10px] text-slate-400">'+esc(c.note||'')+'</div></div><div class="text-[12px] font-black shrink-0" style="color:'+col+'">'+R(c.v)+'</div></div>').join('');
  h+='<div class="mt-2.5 rounded-xl p-2.5 text-[11.5px] leading-snug" style="background:rgba(56,189,248,.09);border:1px solid rgba(56,189,248,.25);color:#e0f2fe"><b style="color:#38bdf8">What to do: </b>'+esc(b.action)+'</div></div>';
@@ -10459,10 +10469,10 @@ function whyChain(a){
  return '<div class="mt-3"><div class="text-[9px] uppercase tracking-[.14em] font-extrabold text-slate-500 mb-1">The "why" chain</div>'+steps.map((s,i)=>'<div class="flex gap-2 items-start py-1"><span class="shrink-0 w-4 h-4 rounded-full text-[9px] font-black flex items-center justify-center" style="background:rgba(167,139,250,.25);color:#c4b5fd">'+(i+1)+'</span><span class="text-[11.5px] text-slate-200 leading-snug">'+esc(s)+'</span></div>').join('')+'</div>';
 }
 function html(a){
- if(a.insufficient)return '<div class="flex items-center gap-2 mb-1"><span style="font-size:20px">🐟</span><h3 class="text-sm font-black text-white">Why is money going out?</h3></div><p class="text-[11.5px] text-slate-400 leading-snug">Root-cause analysis needs at least 5 expenses in the last 30 days. Log a few more and the fishbone appears here.</p>';
+ if(a.insufficient)return '<div class="flex items-center gap-2 mb-1"><span style="font-size:20px">🐟</span><h3 class="text-sm font-black text-white">Why is money going out?</h3></div><p class="text-[11.5px] text-slate-400 leading-snug">Root-cause analysis needs at least 5 expenses this month. Log a few more and the fishbone appears here.</p>';
  if(!sel||!a.bones.some(b=>b.id===sel))sel=(a.worst?a.worst.id:a.bones[0].id);
  const cur=a.bones.find(b=>b.id===sel);
- let h='<div class="flex items-start justify-between gap-2"><div><div class="text-[10px] tracking-[.16em] font-extrabold text-violet-300">ROOT-CAUSE ANALYSIS</div><h3 class="text-base font-black text-white mt-0.5">Why is money going out?</h3></div><span class="text-[9px] text-slate-500 text-right leading-tight">'+esc(a.window.from.slice(5))+' to '+esc(a.window.to.slice(5))+'<br>vs prior 30 days</span></div>';
+ let h='<div class="flex items-start justify-between gap-2"><div><div class="text-[10px] tracking-[.16em] font-extrabold text-violet-300">ROOT-CAUSE ANALYSIS</div><h3 class="text-base font-black text-white mt-0.5">Why is money going out?</h3></div><span class="text-[9px] text-slate-500 text-right leading-tight">'+fmD(a.window.from,a.window.to)+'<br>vs '+fmD(a.window.prevFrom,a.window.prevTo)+'</span></div>';
  h+='<div class="mt-2 rounded-2xl p-1.5" style="background:rgba(7,11,26,.55);border:1px solid rgba(255,255,255,.06)">'+fish(a)+'</div><div class="text-[9.5px] text-slate-500 mt-1.5 flex gap-3 flex-wrap">'+SEV.map(s=>'<span><i style="display:inline-block;width:7px;height:7px;border-radius:50%;background:'+s.c+';margin-right:4px"></i>'+s.t+'</span>').join('')+'<span>Tap a bone for details</span></div>';
  h+=detail(a,cur);
  if(a.ranked.length){const mx=a.ranked[0].impact||1;h+='<div class="mt-3"><div class="text-[9px] uppercase tracking-[.14em] font-extrabold text-slate-500 mb-1">Root causes ranked by avoidable amount</div>'+a.ranked.map(r=>{const b=a.bones.find(x=>x.id===r.id),c=SEV[b.sev].c;return '<div data-rk="'+r.id+'" style="cursor:pointer" class="py-1.5"><div class="flex justify-between text-[11.5px]"><b class="text-white">'+esc(r.name)+'</b><span class="font-black" style="color:'+c+'">'+R(r.impact)+' · '+Math.round(r.share*100)+'%</span></div><div class="h-1.5 rounded-full mt-1" style="background:rgba(255,255,255,.08)"><div style="width:'+Math.max(4,r.impact/mx*100).toFixed(0)+'%;height:100%;border-radius:99px;background:'+c+'"></div></div></div>';}).join('')+'</div>';}
