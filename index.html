@@ -1349,6 +1349,7 @@ body { overscroll-behavior-y: none !important; }
             <h3 class="text-xs font-bold text-white"><i class="fa-solid fa-building-columns text-cyan-400 mr-1"></i>Accounts</h3>
             <button type="button" onclick="openAccountModal()" class="text-[11px] text-cyan-400 flex items-center gap-1 font-semibold cursor-pointer"><i class="fa-solid fa-pen-to-square text-[10px]"></i> Edit</button>
           </div>
+          <div id="ftSumAccTree"></div><div id="ftAccDetail"></div>
           <div id="ftSumAccMix"></div>
           <div id="liveAccountBalancesContainer" class="ft-spend-account-carousel flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2" aria-label="Swipe through account balance cards"></div>
           <div id="ftSumAccTable"></div>
@@ -8988,15 +8989,69 @@ function extras(){
   if(r.type==='Income'&&row[src])row[src].i+=a;else if(r.type==='Expense'&&row[src])row[src].o+=a;else if(r.type==='Transfer'){if(row[src])row[src].to+=a;if(row[dst])row[dst].ti+=a;}});
  const rows=names.map(n=>({n,...row[n]})).filter(x=>x.i+x.o+x.ti+x.to>0);
  set('ftSumAccTable',rows.length?`<div class="rounded-xl border border-white/[0.06] overflow-hidden"><div class="grid text-[9px] uppercase text-slate-500 font-bold px-2.5 py-1.5 bg-white/[0.03]" style="grid-template-columns:1.4fr 1fr 1fr 1fr"><span>This month</span><span class="text-right">In</span><span class="text-right">Out</span><span class="text-right">Net</span></div>${rows.map(x=>{const net=x.i-x.o;return `<div class="grid text-[11px] px-2.5 py-1.5 border-t border-white/[0.05] items-center cursor-pointer" style="grid-template-columns:1.4fr 1fr 1fr 1fr" onclick="openSummaryDrilldown('account','${esc(x.n).replace(/'/g,'&#39;')}','${mk}')"><span class="font-bold truncate pr-1">${esc(x.n)}</span><span class="text-right text-emerald-300 font-mono-val">${fmt(x.i)}</span><span class="text-right text-amber-300 font-mono-val">${fmt(x.o)}</span><span class="text-right font-mono-val ${net<0?'text-rose-300':'text-slate-200'}">${fmt(net)}</span></div>${x.ti+x.to>0?`<div class="px-2.5 pb-1 text-[9px] text-slate-500">transfers: ${x.ti>0?'in '+fmt(x.ti):''}${x.ti>0&&x.to>0?' · ':''}${x.to>0?'out '+fmt(x.to):''} (not counted above)</div>`:''}`;}).join('')}</div>`:'<p class="text-[10px] text-slate-500">No account activity this month.</p>');
+ try{ftAccTree(names,bal,row,mk,pal,fmt);}catch(e){console.warn('acc tree',e);}
  // top expenses
  const tops=exps.slice().sort((a,b)=>(parseFloat(b.amount)||0)-(parseFloat(a.amount)||0)).slice(0,5);
  set('ftSumTop',tops.length?tops.map((r,i)=>`<div class="flex items-center gap-2 py-1.5 ${i?'border-t border-white/5':''}"><span class="w-5 h-5 rounded-full text-[9px] font-black flex items-center justify-center shrink-0" style="background:${pal[i]};color:#0a0f1f">${i+1}</span><div class="min-w-0 flex-1"><div class="text-[11px] font-bold truncate">${esc(r.note||r.subcategory||r.category)}</div><div class="text-[9px] text-slate-400 truncate">${esc(r.category)}${r.subcategory?' · '+esc(r.subcategory):''} · ${esc(String(r.date).slice(5).split('-').reverse().join('/'))} · ${esc(r.account||'')}</div></div><div class="text-[11px] font-black font-mono-val text-amber-200">${money(r.amount)}</div></div>`).join(''):'<p class="text-[10px] text-slate-500">No expenses this month.</p>');
+}
+
+function ftAccTree(names,bal,row,mk,pal,fmt){
+ const host=document.getElementById('ftSumAccTree'),det=document.getElementById('ftAccDetail');if(!host)return;
+ const esc2=t=>String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const all=names.map((n,i)=>({n,v:bal[n]||0,c:pal[i%pal.length]}));
+ const pos=all.filter(x=>x.v>0).sort((a,b)=>b.v-a.v),neg=all.filter(x=>x.v<0),zero=all.filter(x=>x.v===0),tot=pos.reduce((t,x)=>t+x.v,0);
+ if(!names.length){host.innerHTML='<p class="text-xs text-slate-500 py-3">No accounts configured.</p>';if(det)det.innerHTML='';return;}
+ const W=340,H=Math.max(150,Math.min(230,120+pos.length*14));
+ // squarified treemap
+ const rects=[];
+ (function sq(items,x,y,w,h){
+  items=items.slice();let total=items.reduce((t,i)=>t+i.v,0);
+  while(items.length){
+   const short=Math.min(w,h),area=w*h;let row=[],rs=0,best=Infinity;
+   const aspect=(r,s)=>{const thick=(s/total)*(short===w?h:w);let worstA=0;r.forEach(i=>{const len=(i.v/s)*short;const a=Math.max(thick/len,len/thick);if(a>worstA)worstA=a;});return worstA;};
+   let k=0;for(;k<items.length;k++){const t=items.slice(0,k+1),s=rs+items[k].v,a=aspect(t,s);if(a<=best||k===0){best=a;rs=s;row=t;}else break;}
+   const thick=(rs/total)*(short===w?h:w);let off=0;
+   row.forEach(i=>{const len=(i.v/rs)*short;if(short===w){rects.push({i,x:x+off,y,w:len,h:thick});off+=len;}else{rects.push({i,x,y:y+off,w:thick,h:len});off+=len;}});
+   if(short===w){y+=thick;h-=thick;}else{x+=thick;w-=thick;}
+   items=items.slice(row.length);total-=rs;
+  }
+ })(pos,0,0,W,H);
+ const sel=window.__ftAccSel;
+ let html='';
+ if(pos.length){
+  html+='<div class="flex items-baseline justify-between mb-1.5"><span class="text-[10px] uppercase tracking-wide text-slate-500 font-bold">Where your money sits</span><span class="text-[11px] font-black text-white font-mono-val">'+fmt(tot)+'</span></div>';
+  html+='<div style="position:relative;width:100%;height:'+H+'px;border-radius:12px;overflow:hidden;background:rgba(7,11,26,.9)">';
+  rects.forEach(r=>{
+   const big=r.w>=74&&r.h>=46,mid=r.w>=44&&r.h>=26,share=Math.round(r.i.v/tot*100);
+   html+='<div class="ftt'+(sel===r.i.n?' sel':'')+'" role="button" tabindex="0" data-acc="'+esc2(r.i.n)+'" title="'+esc2(r.i.n)+' '+fmt(r.i.v)+'" style="left:'+(r.x/W*100).toFixed(2)+'%;top:'+(r.y/H*100).toFixed(2)+'%;width:'+(r.w/W*100).toFixed(2)+'%;height:'+(r.h/H*100).toFixed(2)+'%;background:linear-gradient(145deg,'+r.i.c+','+r.i.c+'cc)">'+(big?'<b>'+esc2(r.i.n)+'</b><span>'+fmt(r.i.v)+'</span><span>'+share+'%</span>':mid?'<b>'+esc2(String(r.i.n).split(/\s+/)[0])+'</b>':'')+'</div>';
+  });
+  html+='</div>';
+ }
+ const chip=(x,cls)=>'<button type="button" class="ftt-chip '+cls+'" data-acc="'+esc2(x.n)+'" style="font-size:10px;font-weight:800;padding:4px 9px;border-radius:99px;margin:6px 6px 0 0;border:1px solid '+(cls==='neg'?'rgba(251,113,133,.5)':'rgba(148,163,184,.3)')+';background:'+(cls==='neg'?'rgba(251,113,133,.12)':'rgba(148,163,184,.08)')+';color:'+(cls==='neg'?'#fda4af':'#94a3b8')+'">'+esc2(x.n)+' '+(cls==='neg'?'−'+fmt(-x.v):'₹0')+'</button>';
+ const small=rects.filter(r=>!(r.w>=44&&r.h>=26)).map(r=>r.i);
+ if(small.length)html+='<div class="flex flex-wrap">'+small.map(x=>'<button type="button" class="ftt-chip" data-acc="'+esc2(x.n)+'" style="font-size:10px;font-weight:800;padding:4px 9px;border-radius:99px;margin:6px 6px 0 0;border:1px solid '+x.c+'88;background:'+x.c+'22;color:#e2e8f0"><i style="display:inline-block;width:6px;height:6px;border-radius:50%;background:'+x.c+';margin-right:5px"></i>'+esc2(x.n)+' '+fmt(x.v)+'</button>').join('')+'</div>';
+ if(neg.length)html+='<div><span class="text-[9px] uppercase text-rose-300 font-bold">Overdrawn</span><div class="flex flex-wrap">'+neg.map(x=>chip(x,'neg')).join('')+'</div></div>';
+ if(zero.length)html+='<div class="mt-1"><span class="text-[9px] uppercase text-slate-500 font-bold">Empty</span><div class="flex flex-wrap">'+zero.map(x=>chip(x,'zero')).join('')+'</div></div>';
+ host.innerHTML=html;
+ const show=n=>{
+  window.__ftAccSel=n;
+  host.querySelectorAll('.ftt').forEach(e=>e.classList.toggle('sel',e.dataset.acc===n));
+  if(!det)return;
+  const a=all.find(x=>x.n===n);if(!a){det.innerHTML='<p class="text-[10px] text-slate-500 mt-2">Tap an account to see its details.</p>';return;}
+  const m=row[n]||{i:0,o:0,ti:0,to:0},net=m.i-m.o,share=a.v>0&&tot>0?Math.round(a.v/tot*100)+'% of your money':(a.v<0?'overdrawn':'empty');
+  const cell=(l,v,c)=>'<div style="border-radius:10px;background:rgba(255,255,255,.05);padding:6px 8px"><div class="text-[9px] text-slate-400 uppercase">'+l+'</div><div class="text-[12px] font-black font-mono-val '+(c||'text-white')+'">'+v+'</div></div>';
+  det.innerHTML='<div class="mt-2.5" style="border-radius:14px;padding:10px;border:1px solid '+a.c+'66;background:linear-gradient(145deg,'+a.c+'18,rgba(7,11,26,.6))"><div class="flex items-center justify-between gap-2"><div class="min-w-0"><div class="text-[13px] font-black text-white truncate"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:'+a.c+';margin-right:6px"></span>'+esc2(n)+'</div><div class="text-[10px] text-slate-400">'+share+'</div></div><div class="text-[15px] font-black font-mono-val '+(a.v<0?'text-rose-300':'text-white')+'">'+(window.formatINR?formatINR(a.v):fmt(a.v))+'</div></div><div class="grid grid-cols-3 gap-1.5 mt-2">'+cell('In this month','+'+fmt(m.i),'text-emerald-300')+cell('Out this month','−'+fmt(m.o),'text-amber-300')+cell('Net',(net>=0?'+':'−')+fmt(Math.abs(net)),net<0?'text-rose-300':'text-white')+'</div>'+((m.ti||m.to)?'<div class="text-[10px] text-slate-400 mt-1.5">Transfers: in '+fmt(m.ti)+' · out '+fmt(m.to)+'</div>':'')+'<button type="button" class="mt-2 w-full text-[11px] font-extrabold text-cyan-300" style="padding:8px;border-radius:10px;background:rgba(34,211,238,.1);border:1px solid rgba(34,211,238,.25)" data-drill="'+esc2(n)+'">View transactions ↗</button></div>';
+  const bt=det.querySelector('[data-drill]');if(bt)bt.onclick=()=>{try{openSummaryDrilldown('account',n,mk);}catch(_){}};
+ };
+ host.querySelectorAll('[data-acc]').forEach(e=>{const go=()=>show(window.__ftAccSel===e.dataset.acc?null:e.dataset.acc);e.onclick=go;e.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();go();}};});
+ if(sel&&all.some(x=>x.n===sel))show(sel);else if(det)det.innerHTML='<p class="text-[10px] text-slate-500 mt-2">Tap an account to see its details.</p>';
 }
 window.ftSummaryExtras=extras;
 const orig=window.renderDailySummary;
 if(typeof orig==='function'&&!orig.__sx){const w=function(){const r=orig.apply(this,arguments);try{extras();}catch(e){console.warn('Summary extras failed',e);}return r;};w.__sx=true;window.renderDailySummary=w;}
 })();
 </script>
+<style id="ft-acctree-css">#dailySummaryScreen #ftSumAccMix,#dailySummaryScreen #liveAccountBalancesContainer{display:none!important}#ftSumAccTree .ftt{position:absolute;box-sizing:border-box;border-radius:10px;padding:6px 7px;overflow:hidden;color:#06101f;cursor:pointer;border:2px solid rgba(7,11,26,.9);transition:transform .15s,filter .15s}#ftSumAccTree .ftt:active{transform:scale(.97)}#ftSumAccTree .ftt.sel{outline:2px solid #fff;outline-offset:-3px;z-index:2}#ftSumAccTree .ftt b{display:block;font-size:11px;font-weight:900;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#ftSumAccTree .ftt span{display:block;font-size:10px;font-weight:700;opacity:.85;line-height:1.25;white-space:nowrap}</style>
 <style id="ft-smart-css">
 .ft-flow-amt{display:block;font-size:clamp(13px,4.05vw,16px);line-height:28px;font-weight:800;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
 .ft-home-flow3>button{min-width:0}
