@@ -6574,7 +6574,7 @@ function ftProfileShell(content){
 }
 function ftProfileBack(){
  const view=document.getElementById('ftProfilePage')?.dataset.view;
- if(view==='details'||view==='about'||view==='email'){openFinTrackProfile();return;}
+ if(view==='details'||view==='about'||view==='email'||view==='score'){openFinTrackProfile();return;}
  goFinTrackHome();
 }
 function ftOpenPersonalDetails(){
@@ -6661,6 +6661,7 @@ function openFinTrackProfile(){
   <span class="text-[10px] text-cyan-300 font-bold shrink-0">Edit <i class="fa-solid fa-chevron-right text-[9px]"></i></span></div>
   <div class="grid grid-cols-3 gap-2 mt-3.5 pt-3 border-t border-white/10 text-center"><div><div class="text-sm font-black font-mono-val text-white">${nTx.toLocaleString('en-IN')}</div><div class="text-[9px] text-slate-400">Transactions</div></div><div><div class="text-sm font-black font-mono-val text-white">${nAcc}</div><div class="text-[9px] text-slate-400">Accounts</div></div><div><div class="text-sm font-black font-mono-val text-white">${nLoan}</div><div class="text-[9px] text-slate-400">Active loans</div></div></div>
  </button>
+ ${(typeof window.ftScoreProfileRow==='function'?window.ftScoreProfileRow(row):'')}
  ${ftProfileSection('Account & sync')}
  <div class="ft-profile-panel"><button id="ftProfileSyncButton" type="button" class="ft-profile-row" onclick="manualSyncNow()"><span class="ft-profile-icon" style="color:#38bdf8"><i class="fa-solid fa-arrows-rotate"></i></span><span class="flex-1 min-w-0"><span class="block font-bold text-[13px]">Sync now</span><span class="ft-profile-sub">Back up your records to your cloud account</span></span><i class="fa-solid fa-chevron-right text-slate-500 text-[10px]"></i></button>
  ${row('fa-cloud','Cloud status',ftProfileEscape(status)+' · '+ftProfileEscape(email),'openAuthModal()','color:#34d399')}
@@ -9827,4 +9828,247 @@ html,body{overscroll-behavior-y:none!important}
 })();
 </script>
 
+<script id="ft-score">
+/* FinTrack health score engine: pure function, no DOM. 100 points minus weighted penalties in five pillars. */
+(function(root){
+'use strict';
+const lc=s=>String(s==null?'':s).trim().toLowerCase();
+const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
+const sum=a=>a.reduce((t,v)=>t+(Number(v)||0),0);
+const amt=r=>Number(r&&r.amount)||0;
+const r1=v=>Math.round(v*10)/10;
+const addM=(k,n)=>{const p=k.split('-').map(Number),d=new Date(p[0],p[1]-1+n,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');};
+const dayAdd=(k,n)=>{const p=k.split('-').map(Number),d=new Date(Date.UTC(p[0],p[1]-1,p[2]+n));return d.toISOString().slice(0,10);};
+const dimOf=k=>{const p=k.split('-').map(Number);return new Date(p[0],p[1],0).getDate();};
+const REQ_RE=/\b(emi|loan|rent|insurance|premium|tax|tuition|school|mortgage|maintenance|electricity|utilities|utility|water|bills?)\b/i;
+const DISC_RE=/shopping|entertain|dining|food|apparel|styling|travel|gaming|subscription|misc|gift|luxury|party|movie/i;
+const POS=['positive','saving','savings','goal'];
+const planOf=b=>{const p=Number(b.plannedAmount!==undefined?b.plannedAmount:b.planned)||0,q=Number(b.requiredAmount!==undefined?b.requiredAmount:b.required)||0;return Math.max(p,q);};
+const isPosRow=b=>POS.indexOf(lc(b&&b.nature))>=0;
+
+function loanWeight(l){
+ const t=lc(l.category+' '+l.name);
+ if(/credit\s*card|personal|consumer|payday|bnpl|cash\s*loan|app/.test(t))return {w:1,kind:'unsecured'};
+ if(/home|house|mortgage|housing|property/.test(t))return {w:.5,kind:'home (asset-backed)'};
+ if(/gold|vehicle|car|bike|auto|two.?wheeler/.test(t))return {w:.65,kind:'asset-backed'};
+ if(/education|student|study/.test(t))return {w:.6,kind:'education'};
+ return {w:.8,kind:'general'};
+}
+
+function compute(inp){
+ const today=inp.today,mk=today.slice(0,7),dom=Number(today.slice(8,10)),dim=dimOf(mk);
+ const recs=(inp.records||[]).filter(r=>r&&r.date&&r.type!=='Transfer');
+ const fixed=inp.isFixed||(()=>false);
+ const budgets=inp.budgets||{};
+ const posCats=new Set();Object.keys(budgets).forEach(k=>(budgets[k]||[]).forEach(b=>{if(isPosRow(b))posCats.add(lc(b.category));}));
+ const isIncome=r=>r.type==='Income',isExp=r=>r.type==='Expense';
+ const isSaving=r=>isExp(r)&&posCats.has(lc(r.category));
+ const mkOf=r=>String(r.date).slice(0,7);
+ const first=recs.reduce((m,r)=>(!m||r.date<m)?r.date:m,'');
+ const firstMk=first?first.slice(0,7):mk;
+ const incM=k=>sum(recs.filter(r=>isIncome(r)&&mkOf(r)===k).map(amt));
+ const expM=k=>sum(recs.filter(r=>isExp(r)&&!isSaving(r)&&mkOf(r)===k).map(amt));
+ const savM=k=>sum(recs.filter(r=>isSaving(r)&&mkOf(r)===k).map(amt));
+ const prev=[addM(mk,-1),addM(mk,-2),addM(mk,-3)].filter(k=>k>=firstMk);
+ // monthly income estimate
+ let monthlyIncome=null,incomeBasis='';
+ const pi=prev.map(incM).filter(v=>v>0);
+ if(pi.length){monthlyIncome=sum(pi)/pi.length;incomeBasis='average of last '+pi.length+' full month'+(pi.length>1?'s':'');}
+ else if(incM(mk)>0){monthlyIncome=incM(mk);incomeBasis='this month';}
+ else{const f={Monthly:1,Weekly:52/12,Quarterly:1/3,Annual:1/12};const s=sum((inp.recurring||[]).filter(r=>lc(r.type)==='income').map(r=>amt(r)*(f[r.frequency]||1)));if(s>0){monthlyIncome=s;incomeBasis='recurring income schedule';}}
+ const txCount=recs.length,days=new Set(recs.map(r=>r.date)).size;
+ const out={today,monthlyIncome,incomeBasis,txCount,activeDays:days,pillars:[],fixes:[]};
+ if(txCount<5||days<3){out.insufficient=true;out.need={tx:Math.max(0,5-txCount),days:Math.max(0,3-days)};return out;}
+
+ /* ---- 1. LOANS (max 35) ---- */
+ const loans=(inp.loans||[]).filter(l=>l.active&&l.balance>=1);
+ const annual=monthlyIncome?monthlyIncome*12:null;
+ const dayNow=dom;
+ const litems=loans.map(l=>{
+  const {w,kind}=loanWeight(l);
+  const ratio=annual?l.balance/annual:3;
+  const burden=6*clamp(ratio/3),rate=2*clamp((l.rate||0)/20);
+  let flag=0;const why=[];
+  if(l.stuck){flag+=2;why.push('EMI does not cover the interest, so the balance will not fall');}
+  if(l.dueDay&&dayNow>l.dueDay&&!l.paidFull&&l.pending>0){flag+=1.5;why.push('this month\'s EMI is overdue');}
+  let raw=w*(burden+rate)+flag;
+  const prog=clamp((l.progress||0)/100);raw*=1-.25*prog;
+  raw=Math.min(10,raw);
+  const ratioTxt=annual?(ratio.toFixed(1)+'× your yearly income'):'income not logged, so treated as heavy';
+  return {label:l.name,pts:raw,detail:'Outstanding '+Math.round(l.balance).toLocaleString('en-IN')+' is '+ratioTxt+' · '+(l.rate||0)+'% interest · '+kind+(prog>0.05?' · '+Math.round(prog*100)+'% repaid':'')+(why.length?' · '+why.join(', '):''),fix:'Prepay or close '+l.name+' to win back up to '+r1(raw)+' points'};
+ });
+ const totalEmi=sum(loans.map(l=>l.emi));
+ let foir=null,foirPen=0;
+ if(loans.length){
+  if(monthlyIncome){foir=totalEmi/monthlyIncome;foirPen=foir>.5?8:foir>.4?6:foir>.3?3.5:foir>.2?1.5:0;}
+  else foirPen=4;
+  if(foirPen>0)litems.push({label:'EMIs take '+(foir!==null?Math.round(foir*100)+'% of income':'an unknown share of income'),pts:foirPen,detail:'Total EMIs '+Math.round(totalEmi).toLocaleString('en-IN')+' a month. Healthy is under 20%, risky above 40%.',fix:foir!==null?'Bring total EMIs under 30% of income (clear the smallest loan first)':'Log your income so this can be measured'});
+ }
+ let ltot=sum(litems.map(i=>i.pts));
+ if(ltot>35){const f=35/ltot;litems.forEach(i=>i.pts*=f);ltot=35;}
+ out.pillars.push({id:'loans',name:'Loans & EMIs',icon:'fa-landmark',max:35,lost:ltot,items:litems,ok:loans.length?'':'No active loans. Nothing lost here.',foir,totalEmi});
+
+ /* ---- 2. BUDGET OVERFLOW (max 20) ---- */
+ const bitems=[];
+ const monthPen=(k)=>{
+  const rows=(budgets[k]||[]).filter(b=>b&&b.category&&!isPosRow(b));
+  const exps=recs.filter(r=>isExp(r)&&!isSaving(r)&&mkOf(r)===k);
+  if(!rows.length)return exps.length?{pen:8,none:true}:null;
+  const spent={};exps.forEach(r=>{const c=lc(r.category);spent[c]=(spent[c]||0)+amt(r);});
+  let planTot=0,overTot=0,nPlan=0,nOver=0;const over=[];
+  rows.forEach(b=>{
+   const plan=planOf(b);if(!(plan>0))return;
+   const act=spent[lc(b.category)]||0,fixedCat=lc(b.nature)==='essential'||REQ_RE.test(b.category);
+   let eff=act;if(k===mk&&dom>=5&&dom<dim&&!fixedCat)eff=act+(act/dom*dim-act)*.5;
+   const o=Math.max(0,eff-plan);planTot+=plan;nPlan++;
+   if(o>plan*0.02){overTot+=o;nOver++;over.push({cat:b.category,plan,act,eff,o});}
+  });
+  if(!nPlan)return exps.length?{pen:8,none:true}:null;
+  const pen=12*clamp(overTot/planTot/.4)+8*clamp(nOver/nPlan/.5);
+  return {pen,over,planTot,overTot,nOver,nPlan,k};
+ };
+ const cur=monthPen(mk),pv=monthPen(addM(mk,-1));
+ const wc=cur?0.6*clamp(dom/7):0,wp=pv?0.4:0;
+ let bpen=0;
+ if(cur||pv){bpen=((cur?cur.pen*wc:0)+(pv?pv.pen*wp:0))/(wc+wp);}
+ [[cur,'this month'],[pv,'last month']].forEach(([m,lab])=>{
+  if(!m)return;
+  if(m.none){bitems.push({label:'No budget set '+lab,pts:m.pen*(lab==='this month'?wc/(wc+wp||1):wp/(wc+wp||1)),detail:'You spent money but planned none of it, so there is nothing to stay within.',fix:'Set monthly limits in the Budget tab'});return;}
+  m.over.sort((a,b)=>b.o-a.o).slice(0,4).forEach(o=>bitems.push({label:o.cat+' ('+lab+')',pts:null,detail:'Limit '+Math.round(o.plan).toLocaleString('en-IN')+' · '+(lab==='this month'&&o.eff>o.act?'on pace for ':'spent ')+Math.round(o.eff).toLocaleString('en-IN')+' · over by '+Math.round(o.o).toLocaleString('en-IN'),fix:'Cut '+o.cat+' by '+Math.round(o.o).toLocaleString('en-IN')+' or raise its limit only if the need is real'}));
+ });
+ // spread penalty over listed items by overrun size
+ const sized=bitems.filter(i=>i.pts===null);
+ if(sized.length){const w=sized.map(i=>Number((/over by ([\d,]+)/.exec(i.detail)||[0,'0'])[1].replace(/,/g,''))||1),t=sum(w);sized.forEach((i,n)=>i.pts=bpen*w[n]/t);}
+ else if(bitems.length&&!sized.length){} 
+ out.pillars.push({id:'budget',name:'Budget discipline',icon:'fa-bullseye',max:20,lost:bpen,items:bitems.filter(i=>i.pts>0.05),ok:(cur||pv)?(bpen<0.5?'You are within your limits.':''):'No spending or budgets to judge yet.'});
+
+ /* ---- 3. SPEND PATTERNS (max 15) ---- */
+ const w0=dayAdd(today,-29),w1=dayAdd(today,-59);
+ const ev=recs.filter(r=>isExp(r)&&!isSaving(r)&&!fixed(r));
+ const e30=ev.filter(r=>r.date>=w0&&r.date<=today),ePrev=ev.filter(r=>r.date>=w1&&r.date<w0);
+ const tot30=sum(e30.map(amt)),sitems=[];
+ if(e30.length>=5){
+  if(monthlyIncome){const share=tot30/monthlyIncome,p=6*clamp((share-.35)/.35);if(p>0.05)sitems.push({label:'Everyday spending is '+Math.round(share*100)+'% of income',pts:p,detail:'Last 30 days, excluding EMIs, bills, rent and savings. Under 35% is comfortable.',fix:'Trim everyday spend toward 35% of income'});}
+  const bycat={};e30.forEach(r=>{bycat[r.category]=(bycat[r.category]||0)+amt(r);});
+  const disc=sum(Object.keys(bycat).filter(c=>DISC_RE.test(c)).map(c=>bycat[c])),dshare=tot30?disc/tot30:0,dp=3*clamp((dshare-.5)/.3);
+  if(dp>0.05){const top=Object.keys(bycat).filter(c=>DISC_RE.test(c)).sort((a,b)=>bycat[b]-bycat[a])[0];sitems.push({label:Math.round(dshare*100)+'% goes to wants',pts:dp,detail:'Shopping, dining, entertainment and similar make up most of your everyday spend. Biggest: '+top+'.',fix:'Cap '+top+' with a monthly limit'});}
+  const byDay={};e30.forEach(r=>{byDay[r.date]=(byDay[r.date]||0)+amt(r);});
+  const dv=Object.values(byDay),avg=sum(dv)/dv.length,thr=Math.max(avg*3,monthlyIncome?monthlyIncome*.05:0);
+  const spike=sum(dv.filter(v=>v>thr)),sp=3*clamp((tot30?spike/tot30:0)/.4);
+  if(sp>0.05)sitems.push({label:'Large one-day spikes',pts:sp,detail:Math.round(spike/tot30*100)+'% of everyday spend landed on a few unusually heavy days.',fix:'Spread big purchases out or plan them in the budget'});
+  const pt=sum(ePrev.map(amt));
+  if(pt>0){const ratio=tot30/pt,tp=3*clamp((ratio-1.1)/.4);if(tp>0.05)sitems.push({label:'Spending is rising',pts:tp,detail:'Everyday spend is '+Math.round((ratio-1)*100)+'% higher than the 30 days before.',fix:'Bring the next 30 days back to the previous level'});}
+ }
+ const stot=sum(sitems.map(i=>i.pts));
+ out.pillars.push({id:'spend',name:'Spend patterns',icon:'fa-chart-pie',max:15,lost:stot,items:sitems,ok:e30.length<5?'Log a few more everyday expenses to judge your pattern.':(stot<0.5?'Your everyday spending looks steady.':'')});
+
+ /* ---- 4. INCOME & CASHFLOW (max 20) ---- */
+ const citems=[];
+ const valid=[mk,...prev].filter(k=>incM(k)>0||expM(k)>0);
+ const rates=[];
+ valid.forEach(k=>{const i=incM(k);if(i>0){let e=expM(k);if(k===mk&&dom>=5&&dom<dim)e=Math.max(e,e*.5+e/dom*dim*.5);const saved=i-e+savM(k);rates.push({k,rate:saved/i,w:k===mk?Math.max(.4,Math.min(.7,dom/dim+.2)):1});}});
+ if(!rates.length){citems.push({label:'No income logged',pts:10,detail:'Without income the app cannot tell if you live within your means.',fix:'Log your salary or other income'});}
+ else{
+  const tw=sum(rates.map(x=>x.w)),avg=sum(rates.map(x=>x.rate*x.w))/tw,p=10*clamp((.2-avg)/.3);
+  if(p>0.05)citems.push({label:'Saving '+Math.round(avg*100)+'% of income',pts:p,detail:'You keep what is left after spending, with savings contributions counted as kept. 20% or more is strong.',fix:'Aim to keep 20% of income'});
+  const done=rates.filter(x=>x.k!==mk&&x.rate<0),defN=done.length+((incM(mk)>0&&expM(mk)>incM(mk))||rates.find(x=>x.k===mk&&x.rate<0&&dom>=15)?1:0),dp=Math.min(6,defN*2);
+  if(dp>0)citems.push({label:defN+' month'+(defN>1?'s':'')+' spent more than earned',pts:dp,detail:'Deficit months eat into savings or push you into debt.',fix:'Keep spending below income each month'});
+ }
+ const incomeMonths=prev.map(incM);let missing=incomeMonths.filter(v=>!(v>0)).length;
+ if(!pi.length&&incM(mk)>0)missing=0;
+ let st=missing*1.5;
+ if(pi.length>=2){const m=sum(pi)/pi.length,sd=Math.sqrt(sum(pi.map(v=>(v-m)*(v-m)))/pi.length);if(m>0&&sd/m>.3)st+=1;}
+ st=Math.min(4,st);
+ if(st>0.05&&rates.length)citems.push({label:missing?'Income missing in '+missing+' recent month'+(missing>1?'s':''):'Income swings month to month',pts:st,detail:'Steady income makes planning reliable. A missing month usually means income was not logged.',fix:'Log every income, or add your salary as a recurring income'});
+ const ctot=Math.min(20,sum(citems.map(i=>i.pts)));
+ out.pillars.push({id:'cash',name:'Income & cashflow',icon:'fa-arrow-trend-up',max:20,lost:ctot,items:citems,ok:ctot<0.5?'Income covers spending with room to save.':'',rates});
+
+ /* ---- 5. SAFETY NET & HABITS (max 10) ---- */
+ const hitems=[];
+ const bal=inp.balances||{},liquid=sum(Object.values(bal).filter(v=>v>0));
+ const outM=prev.map(expM).filter(v=>v>0),avgOut=outM.length?sum(outM)/outM.length:(expM(mk)>0&&dom>=7?expM(mk)/dom*30:0);
+ if(avgOut>0){const mo=liquid/avgOut,p=4*clamp(1-mo/6);if(p>0.05)hitems.push({label:'Cash cushion covers '+mo.toFixed(1)+' months',pts:p,detail:'Money in your accounts versus a normal month of spending. Six months is the goal.',fix:'Build a cushion toward 3 to 6 months of spending'});}
+ const goals=(inp.goals||[]).length>0,sav60=recs.some(r=>isSaving(r)&&r.date>=dayAdd(today,-59));
+ if(!goals&&!sav60)hitems.push({label:'No savings goal or contribution',pts:2,detail:'Nothing is being set aside on purpose.',fix:'Add a savings goal or a monthly savings line in your budget'});
+ const act14=new Set(recs.filter(r=>r.date>dayAdd(today,-14)&&r.date<=today).map(r=>r.date)).size,tp=2*clamp(1-act14/8);
+ if(tp>0.05)hitems.push({label:'Logged on '+act14+' of the last 14 days',pts:tp,detail:'Gaps in logging make every number above less reliable.',fix:'Log daily. It takes seconds'});
+ const neg=Object.keys(bal).filter(k=>bal[k]<0);
+ if(neg.length)hitems.push({label:'Negative balance in '+neg.join(', '),pts:2,detail:'An account below zero usually means a missing income or a transfer.',fix:'Fix the balance or log the missing credit'});
+ const htot=Math.min(10,sum(hitems.map(i=>i.pts)));
+ out.pillars.push({id:'safety',name:'Safety net & habits',icon:'fa-shield-heart',max:10,lost:htot,items:hitems,ok:htot<0.5?'Cushion, goals and logging habit look healthy.':''});
+
+ out.pillars.forEach(p=>{p.lost=r1(p.lost);p.items.forEach(i=>i.pts=r1(i.pts));});
+ const lost=sum(out.pillars.map(p=>p.lost));
+ out.score=Math.max(0,Math.min(100,Math.round(100-lost)));
+ out.grade=out.score>=85?'Excellent':out.score>=70?'Good':out.score>=50?'Fair':out.score>=30?'Needs work':'Critical';
+ out.confidence=txCount>=40&&valid.length>=2?'High':txCount>=15?'Medium':'Low';
+ out.fixes=out.pillars.flatMap(p=>p.items.filter(i=>i.pts>=.5&&i.fix).map(i=>({pts:i.pts,text:i.fix,pillar:p.name}))).sort((a,b)=>b.pts-a.pts).slice(0,3);
+ return out;
+}
+root.ftScoreCompute=compute;
+if(typeof module!=='undefined')module.exports=compute;
+})(typeof window!=='undefined'?window:globalThis);
+
+(function(){
+'use strict';
+const HK='fintrack_score_hist_v1',$=id=>document.getElementById(id);
+const guard=(f,d)=>{try{return f();}catch(e){console.warn('ft-score',e);return d;}};
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ls=k=>guard(()=>{const v=JSON.parse(localStorage.getItem(k)||'[]');return Array.isArray(v)?v:[];},[]);
+function gather(){
+ const today=ftDateKeyInTimezone();
+ return {today,records:expenseRecords||[],budgets:monthlyBudgets||{},loans:guard(()=>ftLoanStates(),[]),balances:guard(()=>calculateAccountBalances(),{}),goals:ls('fintrack_savings_goals_v1'),recurring:ls('fintrack_recurring_v1'),isFixed:window.ftIsFixedSpend};
+}
+function calc(){return guard(()=>window.ftScoreCompute(gather()),null);}
+const hist=()=>guard(()=>JSON.parse(localStorage.getItem(HK)||'{}')||{},{});
+function remember(r){
+ if(!r||r.insufficient)return {};
+ const h=hist();h[r.today]=r.score;
+ const keys=Object.keys(h).sort();while(keys.length>120)delete h[keys.shift()];
+ guard(()=>localStorage.setItem(HK,JSON.stringify(h)));
+ const old=Object.keys(h).filter(k=>k<=dayMinus(r.today,6)).sort().pop();
+ return old?{from:old,delta:r.score-h[old]}:{};
+}
+function dayMinus(k,n){const p=k.split('-').map(Number);return new Date(Date.UTC(p[0],p[1]-1,p[2]-n)).toISOString().slice(0,10);}
+const tone=s=>s>=85?'#34d399':s>=70?'#4ade80':s>=50?'#fbbf24':s>=30?'#fb923c':'#fb7185';
+function gauge(score){
+ const R=62,C=2*Math.PI*R,off=C*(1-score/100),c=tone(score);
+ return '<svg viewBox="0 0 160 160" width="168" height="168" aria-hidden="true"><circle cx="80" cy="80" r="'+R+'" fill="none" stroke="rgba(255,255,255,.09)" stroke-width="12"/><circle cx="80" cy="80" r="'+R+'" fill="none" stroke="'+c+'" stroke-width="12" stroke-linecap="round" stroke-dasharray="'+C.toFixed(1)+'" stroke-dashoffset="'+off.toFixed(1)+'" transform="rotate(-90 80 80)" style="filter:drop-shadow(0 0 8px '+c+'88)"/><text x="80" y="82" text-anchor="middle" font-size="44" font-weight="900" fill="#fff" font-family="inherit">'+score+'</text><text x="80" y="102" text-anchor="middle" font-size="11" fill="#94a3b8" font-family="inherit">out of 100</text></svg>';
+}
+function view(){
+ const r=calc();
+ const back='<div class="flex items-center justify-between gap-3 mb-3"><button type="button" onclick="openFinTrackProfile()" class="ft-profile-back"><i class="fa-solid fa-arrow-left"></i> Your Profile</button><span class="text-[10px] text-slate-400">Updates live</span></div>';
+ if(!r)return back+'<div class="glass-card rounded-2xl p-4 text-sm text-slate-300">The score could not be worked out right now. Please try again.</div>';
+ if(r.insufficient){
+  return back+'<div class="rounded-2xl p-5 text-center border border-white/10" style="background:linear-gradient(160deg,rgba(124,92,255,.18),rgba(15,23,42,.9))"><div style="font-size:40px">🔒</div><h2 class="text-lg font-black mt-2">Your score is warming up</h2><p class="text-[12px] text-slate-300 mt-2 leading-relaxed">A fair score needs real activity. Log at least <b>5 transactions across 3 different days</b> and it unlocks.</p><div class="mt-3 text-[11px] text-slate-400">Logged so far: '+r.txCount+' transaction'+(r.txCount===1?'':'s')+' on '+r.activeDays+' day'+(r.activeDays===1?'':'s')+'</div></div>';
+ }
+ const t=remember(r),c=tone(r.score);
+ const dl=t.from?('<span style="color:'+(t.delta>=0?'#34d399':'#fb7185')+'" class="font-bold">'+(t.delta>0?'▲ +':t.delta<0?'▼ ':'● ')+t.delta+'</span> since '+esc(t.from)):'Your trend starts building from today';
+ let h='<div class="max-w-md mx-auto">'+back;
+ h+='<div class="rounded-3xl p-4 border border-white/10 text-center relative overflow-hidden" style="background:radial-gradient(ellipse at 50% 0%,'+c+'33,transparent 65%),rgba(15,23,42,.85)"><div class="text-[10px] tracking-[.18em] font-extrabold text-slate-400">FINANCIAL HEALTH SCORE</div><div class="flex justify-center mt-1">'+gauge(r.score)+'</div><div class="text-xl font-black" style="color:'+c+'">'+r.grade+'</div><div class="text-[11px] text-slate-400 mt-1">'+dl+'</div><div class="text-[10px] text-slate-500 mt-2">Confidence: '+r.confidence+(r.monthlyIncome?' · income basis: '+esc(r.incomeBasis):' · no income found')+'</div></div>';
+ if(r.fixes&&r.fixes.length){
+  h+='<div class="rounded-2xl p-3 mt-3 border border-white/10" style="background:rgba(56,189,248,.07)"><div class="text-[10px] tracking-[.14em] font-extrabold text-cyan-300">BIGGEST WINS AVAILABLE</div>'+r.fixes.map(f=>'<div class="flex items-start gap-2 mt-2"><span class="shrink-0 text-[11px] font-black px-2 py-0.5 rounded-full" style="background:rgba(52,211,153,.15);color:#34d399">+'+f.pts+'</span><span class="text-[12px] text-slate-200 leading-snug">'+esc(f.text)+'</span></div>').join('')+'</div>';
+ }
+ h+='<div class="text-[10px] uppercase tracking-[.16em] text-slate-500 font-bold px-1 mt-4 mb-1.5">Where points are lost</div>';
+ r.pillars.forEach(p=>{
+  const kept=Math.max(0,p.max-p.lost),pct=p.max?kept/p.max*100:100,col=pct>=85?'#34d399':pct>=60?'#fbbf24':'#fb7185';
+  h+='<details class="glass-card rounded-2xl mb-2 overflow-hidden"'+(p.lost>=3?' open':'')+'><summary class="list-none cursor-pointer p-3 flex items-center gap-3"><span class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style="background:'+col+'22;color:'+col+'"><i class="fa-solid '+p.icon+'"></i></span><span class="flex-1 min-w-0"><span class="flex items-baseline justify-between gap-2"><b class="text-[13px] text-white">'+p.name+'</b><span class="text-[12px] font-black" style="color:'+col+'">'+(p.lost>0?'−'+p.lost:'0')+' <span class="text-slate-500 font-semibold">/ '+p.max+'</span></span></span><span class="block h-1.5 rounded-full bg-white/10 mt-1.5 overflow-hidden"><span class="block h-full" style="width:'+pct.toFixed(0)+'%;background:'+col+'"></span></span></span></summary><div class="px-3 pb-3">'+
+   (p.items.length?p.items.map(i=>'<div class="py-2 border-t border-white/5"><div class="flex justify-between gap-2"><b class="text-[12px] text-slate-100">'+esc(i.label)+'</b><span class="text-[12px] font-black text-rose-300 shrink-0">−'+i.pts+'</span></div><div class="text-[10.5px] text-slate-400 leading-snug mt-0.5">'+esc(i.detail)+'</div></div>').join(''):'<div class="py-2 border-t border-white/5 text-[11.5px] text-emerald-300">✓ '+esc(p.ok||'Nothing lost here.')+'</div>')+
+   (p.id==='loans'&&p.foir!==null&&p.totalEmi?'':'')+'</div></details>';
+ });
+ h+='<details class="glass-card rounded-2xl p-3 mt-3"><summary class="text-[11px] font-bold text-cyan-300 cursor-pointer">How the score works</summary><div class="text-[10.5px] text-slate-400 leading-relaxed mt-2">You start at 100 and lose points in five areas, so the maximum you can lose is capped in each: <b>Loans & EMIs 35</b> (each loan is scored by how big it is against your yearly income, its interest rate, whether it is secured, overdue or stuck, plus how much of your income all EMIs take), <b>Budget 20</b> (spend above the limits you set, this month on pace and last month), <b>Spend patterns 15</b> (everyday spend only; EMIs, rent, bills and savings are excluded), <b>Income & cashflow 20</b> (share of income you keep, deficit months, missing income) and <b>Safety net & habits 10</b> (months of spending in your accounts, a savings goal, daily logging, negative balances). Loans you have cleared cost nothing. The score is a guide drawn only from what you log here, not a credit score.</div></details></div>';
+ return h;
+}
+window.ftOpenScore=function(){
+ guard(()=>{openFinTrackProfile();ftProfileShell(view());document.getElementById('ftProfilePage').dataset.view='score';});
+};
+window.ftScoreProfileRow=function(row){
+ const r=calc();let sub,extra='';
+ if(!r)return '';
+ if(r.insufficient){sub='Log 5 transactions on 3 days to unlock';}
+ else{remember(r);sub=r.grade+(r.fixes&&r.fixes[0]?' · top win +'+r.fixes[0].pts+' pts':'');extra='<span class="text-sm font-black mr-2" style="color:'+tone(r.score)+'">'+r.score+'<span class="text-[9px] text-slate-500">/100</span></span>';}
+ return ftProfileSection('Financial health')+'<div class="ft-profile-panel">'+row('fa-heart-pulse','Financial health score',sub,'ftOpenScore()','color:#34d399',extra)+'</div>';
+};
+})();
+</script>
 </body></html>
