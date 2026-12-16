@@ -10041,7 +10041,7 @@ function compute(inp){
  const citems=[];
  const valid=[mk,...prev].filter(k=>incM(k)>0||expM(k)>0);
  const rates=[];
- valid.forEach(k=>{const i=incM(k);if(i>0){let e=expM(k);if(k===mk&&dom>=5&&dom<dim)e=Math.max(e,e*.5+e/dom*dim*.5);const saved=i-e+savM(k);rates.push({k,rate:saved/i,w:k===mk?Math.max(.4,Math.min(.7,dom/dim+.2)):1});}});
+ valid.forEach(k=>{const i=incM(k);if(i>0){let e=expM(k);if(k===mk&&dom>=5&&dom<dim)e=Math.max(e,e*.5+e/dom*dim*.5);const saved=i-e+savM(k)+(Number(inp.extraMonthlySaving)||0);rates.push({k,rate:saved/i,w:k===mk?Math.max(.4,Math.min(.7,dom/dim+.2)):1});}});
  if(!rates.length){citems.push({label:'No income logged',pts:10,detail:'Without income the app cannot tell if you live within your means.',fix:'Log your salary or other income'});}
  else{
   const tw=sum(rates.map(x=>x.w)),avg=sum(rates.map(x=>x.rate*x.w))/tw,p=10*clamp((.2-avg)/.3);
@@ -10110,6 +10110,84 @@ function gauge(score){
  const R=62,C=2*Math.PI*R,off=C*(1-score/100),c=tone(score);
  return '<svg viewBox="0 0 160 160" width="168" height="168" aria-hidden="true"><circle cx="80" cy="80" r="'+R+'" fill="none" stroke="rgba(255,255,255,.09)" stroke-width="12"/><circle cx="80" cy="80" r="'+R+'" fill="none" stroke="'+c+'" stroke-width="12" stroke-linecap="round" stroke-dasharray="'+C.toFixed(1)+'" stroke-dashoffset="'+off.toFixed(1)+'" transform="rotate(-90 80 80)" style="filter:drop-shadow(0 0 8px '+c+'88)"/><text x="80" y="82" text-anchor="middle" font-size="44" font-weight="900" fill="#fff" font-family="inherit">'+score+'</text><text x="80" y="102" text-anchor="middle" font-size="11" fill="#94a3b8" font-family="inherit">out of 100</text></svg>';
 }
+ /* ---- 6-month history and 6-month EMI-based forecast ---- */
+ const addM=(k,n)=>ftAddMonths(k,n);
+ const MON=k=>new Date(Number(k.slice(0,4)),Number(k.slice(5,7))-1,1).toLocaleDateString('en-IN',{month:'short'}).replace('Sept','Sep');
+ const lastDay=k=>{const d=new Date(Number(k.slice(0,4)),Number(k.slice(5,7)),0);return k+'-'+String(d.getDate()).padStart(2,'0');};
+ function loansAt(T){ // balance at the start of month T, every EMI assumed paid on schedule (same convention as the Loans engine)
+  const groups=new Map(),out=[];
+  (Array.isArray(debtRecords)?debtRecords:[]).forEach(d=>{if(!d||!(d.metric||d.category))return;const k=ftLoanKey(d);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(d);});
+  groups.forEach(recs=>{
+   recs.sort((a,b)=>String(a.month||'').localeCompare(String(b.month||''))||(Number(a.id)||0)-(Number(b.id)||0));
+   if(String(recs[0].month||T)>T)return;
+   const upto=recs.filter(d=>String(d.month||'')<=T),R=upto[upto.length-1];
+   const emi=Math.max(0,Number(R.emi)||0),rate=Math.max(0,Number(R.rate)||0),r=rate/1200,el=Math.max(0,ftMonthsBetween(String(R.month||T),T));
+   let bal=Math.max(0,Number(R.balance)||0);for(let n=0;n<el&&bal>=1;n++)bal=Math.max(0,bal*(1+r)-emi);
+   if(bal<1)return;
+   const peak=Math.max(...recs.map(x=>Number(x.balance)||0),0);
+   out.push({name:String(R.metric||R.category||'Loan'),category:String(R.category||'Other'),active:true,balance:bal,emi,rate,stuck:ftCalcMonthsLeft(bal,emi,rate)===null,progress:peak>0?Math.max(0,Math.min(100,(1-bal/peak)*100)):0,dueDay:0,pending:0,paidFull:true});
+  });
+  return out;
+ }
+ function balancesAsOf(date){
+  const m={};(accountsList||[]).forEach(a=>{m[a.name]=Number(a.initialBalance)||0;});
+  (expenseRecords||[]).forEach(r=>{if(!r||String(r.date)>date)return;const amt=ftTxAmount(r),t=ftTxType(r),src=ftTxSource(r),dst=ftTxDestination(r);
+   if(['income','inflow'].includes(t)){if(src in m)m[src]+=amt;}else if(['expense','spent','outflow'].includes(t)){if(src in m)m[src]-=amt;}else if(ftTxIsTransfer(r)){if(src in m)m[src]-=amt;if(dst in m)m[dst]+=amt;}});
+  return m;
+ }
+ function series(cur){
+  const g=gather(),mk=g.today.slice(0,7),hist=[],fore=[],events=[];
+  for(let n=6;n>=1;n--){
+   const k=addM(mk,-n),end=lastDay(k);
+   const r=guard(()=>window.ftScoreCompute({...g,today:end,records:g.records.filter(x=>String(x.date)<=end),loans:loansAt(k),balances:balancesAsOf(end)}),null);
+   hist.push({k,v:r&&!r.insufficient?r.score:null});
+  }
+  const nets=[];for(let n=1;n<=3;n++){const k=addM(mk,-n);const rs=g.records.filter(x=>String(x.date).slice(0,7)===k&&x.type!=='Transfer');if(!rs.length)continue;nets.push(rs.reduce((t,x)=>t+(x.type==='Income'?1:-1)*(Number(x.amount)||0),0));}
+  const net=nets.length?nets.reduce((a,b)=>a+b,0)/nets.length:0;
+  const bal0=g.balances||{},liquid0=Object.values(bal0).filter(v=>v>0).reduce((a,b)=>a+b,0);
+  const negs={};Object.keys(bal0).forEach(a=>{if(bal0[a]<0)negs[a]=bal0[a];});
+  const emiNow=g.loans.filter(l=>l.active&&l.balance>=1).reduce((t,l)=>t+l.emi,0);
+  let cash=liquid0,prevNames=new Set(g.loans.filter(l=>l.active&&l.balance>=1).map(l=>l.name));
+  for(let f=1;f<=6;f++){
+   const k=addM(mk,f),ln=loansAt(k),freed=Math.max(0,emiNow-ln.reduce((t,l)=>t+l.emi,0));
+   cash=Math.max(0,cash+net+freed);
+   const bal={...negs,'Projected cash':cash};
+   const r=guard(()=>window.ftScoreCompute({...g,loans:ln,balances:bal,extraMonthlySaving:freed}),null);
+   fore.push({k,v:r&&!r.insufficient?r.score:null});
+   const names=new Set(ln.map(l=>l.name));prevNames.forEach(nm=>{if(!names.has(nm))events.push({k,name:nm});});prevNames=names;
+  }
+  return {hist,fore,events,now:{k:mk,v:cur.score}};
+ }
+ function trendHTML(cur){
+  try{
+   const S=series(cur),pts=[...S.hist,S.now,...S.fore],W=340,H=150,L=14,R=14,T=22,B=22,n=pts.length;
+   const vals=pts.map(p=>p.v).filter(v=>v!==null);if(vals.length<2)return '';
+   const lo=Math.max(0,Math.floor((Math.min(...vals)-6)/10)*10),hi=Math.min(100,Math.ceil((Math.max(...vals)+6)/10)*10);
+   const X=i=>L+i*(W-L-R)/(n-1),Y=v=>T+(1-(v-lo)/Math.max(1,hi-lo))*(H-T-B),ci=S.hist.length;
+   const path=(a,b)=>{let d='',pen=false;for(let i=a;i<=b;i++){const v=pts[i].v;if(v===null){pen=false;continue;}d+=(pen?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1)+' ';pen=true;}return d;};
+   let svg='<svg viewBox="0 0 '+W+' '+H+'" width="100%" style="display:block" role="img" aria-label="Score trend and forecast">';
+   svg+='<defs><linearGradient id="ftTrG" x1="0" x2="1"><stop offset="0" stop-color="#a78bfa"/><stop offset="1" stop-color="#38bdf8"/></linearGradient></defs>';
+   svg+='<rect x="'+X(ci).toFixed(1)+'" y="'+(T-10)+'" width="'+(W-R-X(ci)+6).toFixed(1)+'" height="'+(H-T-B+14)+'" rx="8" fill="rgba(56,189,248,.07)"/>';
+   [lo,Math.round((lo+hi)/2),hi].forEach(g=>{svg+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(g).toFixed(1)+'" y2="'+Y(g).toFixed(1)+'" stroke="rgba(255,255,255,.07)"/><text x="2" y="'+(Y(g)+3).toFixed(1)+'" font-size="7" fill="#64748b" font-family="inherit">'+g+'</text>';});
+   svg+='<text x="'+(X(ci)+6).toFixed(1)+'" y="'+(T-12)+'" font-size="7.5" font-weight="800" fill="#38bdf8" font-family="inherit" letter-spacing=".08em">FORECAST ON CURRENT EMIs</text>';
+   svg+='<path d="'+path(0,ci)+'" fill="none" stroke="url(#ftTrG)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>';
+   svg+='<path d="'+path(ci,n-1)+'" fill="none" stroke="#38bdf8" stroke-width="2.4" stroke-dasharray="5 4" stroke-linecap="round"/>';
+   pts.forEach((p,i)=>{
+    const x=X(i).toFixed(1);svg+='<text x="'+x+'" y="'+(H-7)+'" text-anchor="middle" font-size="7.5" fill="'+(i===ci?'#fff':'#94a3b8')+'" font-weight="'+(i===ci?800:500)+'" font-family="inherit">'+MON(p.k)+'</text>';
+    if(p.v===null)return;
+    const y=Y(p.v).toFixed(1),c=tone(p.v);
+    svg+=i===ci?'<circle cx="'+x+'" cy="'+y+'" r="5.5" fill="'+c+'" stroke="#fff" stroke-width="2"/>':(i<ci?'<circle cx="'+x+'" cy="'+y+'" r="2.8" fill="'+c+'"/>':'<circle cx="'+x+'" cy="'+y+'" r="2.8" fill="#0b1020" stroke="'+c+'" stroke-width="1.6"/>');
+    svg+='<text x="'+x+'" y="'+(Number(y)-(i===ci?9:6)).toFixed(1)+'" text-anchor="middle" font-size="'+(i===ci?9.5:7.5)+'" font-weight="'+(i===ci?900:700)+'" fill="'+(i===ci?'#fff':'#cbd5e1')+'" font-family="inherit">'+p.v+'</text>';
+   });
+   svg+='</svg>';
+   const fv=S.fore.filter(p=>p.v!==null),last=fv[fv.length-1],hv=S.hist.filter(p=>p.v!==null)[0];
+   let msg='';
+   if(last){const d=last.v-cur.score;msg='On your current EMIs the score heads from <b>'+cur.score+'</b> to about <b style="color:'+tone(last.v)+'">'+last.v+'</b> by '+MON(last.k)+' ('+(d>0?'▲ +':d<0?'▼ ':'● ')+d+').';}
+   if(S.events.length)msg+=' '+S.events.slice(0,2).map(e=>'<b>'+esc(e.name)+'</b> clears in '+MON(e.k)).join(' · ')+'.';
+   const past=hv?cur.score-hv.v:null;
+   return '<div class="rounded-2xl p-3 mt-3 border border-white/10" style="background:rgba(15,23,42,.7)"><div class="flex items-baseline justify-between"><div class="text-[10px] tracking-[.14em] font-extrabold text-slate-400">LAST 6 MONTHS &amp; NEXT 6</div>'+(past!==null?'<div class="text-[10px] font-bold" style="color:'+(past>=0?'#34d399':'#fb7185')+'">6-mo change '+(past>0?'+':'')+past+'</div>':'')+'</div>'+svg+(msg?'<div class="text-[11.5px] text-slate-200 leading-snug mt-1.5">'+msg+'</div>':'')+'<div class="text-[9.5px] text-slate-500 leading-snug mt-1.5">Past months are re-scored from your own records. The forecast assumes your income and spending stay as they are, EMIs are paid on time, and any EMI money freed up is saved. Filled dots are actual, hollow dots are projected.</div></div>';
+  }catch(e){console.warn('ft-score trend',e);return '';}
+ }
 function view(){
  const r=calc();
  const back='<div class="flex items-center justify-between gap-3 mb-3"><button type="button" onclick="openFinTrackProfile()" class="ft-profile-back"><i class="fa-solid fa-arrow-left"></i> Your Profile</button><span class="text-[10px] text-slate-400">Updates live</span></div>';
@@ -10121,6 +10199,7 @@ function view(){
  const dl=t.from?('<span style="color:'+(t.delta>=0?'#34d399':'#fb7185')+'" class="font-bold">'+(t.delta>0?'▲ +':t.delta<0?'▼ ':'● ')+t.delta+'</span> since '+esc(t.from)):'Your trend starts building from today';
  let h='<div class="max-w-md mx-auto">'+back;
  h+='<div class="rounded-3xl p-4 border border-white/10 text-center relative overflow-hidden" style="background:radial-gradient(ellipse at 50% 0%,'+c+'33,transparent 65%),rgba(15,23,42,.85)"><div class="text-[10px] tracking-[.18em] font-extrabold text-slate-400">FINANCIAL HEALTH SCORE</div><div class="flex justify-center mt-1">'+gauge(r.score)+'</div><div class="text-xl font-black" style="color:'+c+'">'+r.grade+'</div><div class="text-[11px] text-slate-400 mt-1">'+dl+'</div><div class="text-[10px] text-slate-500 mt-2">Confidence: '+r.confidence+(r.monthlyIncome?' · income basis: '+esc(r.incomeBasis):' · no income found')+'</div></div>';
+ h+=trendHTML(r);
  if(r.fixes&&r.fixes.length){
   h+='<div class="rounded-2xl p-3 mt-3 border border-white/10" style="background:rgba(56,189,248,.07)"><div class="text-[10px] tracking-[.14em] font-extrabold text-cyan-300">BIGGEST WINS AVAILABLE</div>'+r.fixes.map(f=>'<div class="flex items-start gap-2 mt-2"><span class="shrink-0 text-[11px] font-black px-2 py-0.5 rounded-full" style="background:rgba(52,211,153,.15);color:#34d399">+'+f.pts+'</span><span class="text-[12px] text-slate-200 leading-snug">'+esc(f.text)+'</span></div>').join('')+'</div>';
  }
