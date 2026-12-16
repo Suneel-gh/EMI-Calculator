@@ -9039,11 +9039,12 @@ function ftAccTree(names,bal,row,mk,pal,fmt){
   const small=[];
   host.querySelectorAll('.ftt').forEach(t=>{
    const inn=t.querySelector('.ftt-in'),parts={m:t.querySelector('.p-m'),s:t.querySelector('.p-s')},start=parseFloat(t.dataset.fs)||12;
-   const fits=()=>inn.scrollWidth<=t.clientWidth-14&&inn.scrollHeight<=t.clientHeight-12;
+   const kids=[...inn.children];
+   const fits=()=>{const padV=parseFloat(getComputedStyle(t).paddingTop)*2;if(inn.scrollHeight>t.clientHeight-padV+0.5)return false;return kids.every(k=>k.style.display==='none'||k.scrollWidth<=k.clientWidth+0.5);};
    let ok=false;
    for(const lvl of [3,2,1]){
     parts.m.style.display=lvl>=3?'':'none';parts.s.style.display=lvl>=2?'':'none';
-    for(let f=start;f>=9;f-=.5){t.style.fontSize=f+'px';if(fits()){ok=true;break;}}
+    for(let f=start;f>=6;f-=.5){t.style.fontSize=f+'px';t.style.padding=f>=11?'7px 8px':'3px 5px';if(fits()){ok=true;break;}}
     if(ok)break;
    }
    if(!ok){inn.style.display='none';small.push(t.dataset.acc);}
@@ -9071,7 +9072,7 @@ const orig=window.renderDailySummary;
 if(typeof orig==='function'&&!orig.__sx){const w=function(){const r=orig.apply(this,arguments);try{extras();}catch(e){console.warn('Summary extras failed',e);}return r;};w.__sx=true;window.renderDailySummary=w;}
 })();
 </script>
-<style id="ft-acctree-css">#dailySummaryScreen #ftSumAccMix,#dailySummaryScreen #liveAccountBalancesContainer{display:none!important}#ftSumAccTree .ftt{position:absolute;box-sizing:border-box;padding:7px 8px;overflow:hidden;color:#fff;cursor:pointer;border:2px solid #0b1020;border-radius:8px;transition:filter .15s}#ftSumAccTree .ftt:active{filter:brightness(1.12)}#ftSumAccTree .ftt.sel{outline:3px solid #fff;outline-offset:-4px;z-index:2}#ftSumAccTree .ftt-in{width:100%}#ftSumAccTree .ftt b{display:block;font-size:1em;font-weight:800;line-height:1.15;white-space:normal;overflow-wrap:break-word}#ftSumAccTree .ftt span{display:block;line-height:1.25;white-space:normal}#ftSumAccTree .p-a{font-size:1.3em;font-weight:900;margin-top:.2em;font-variant-numeric:tabular-nums}#ftSumAccTree .p-s{font-size:.72em;font-weight:700;opacity:.85;margin-top:.15em}#ftSumAccTree .p-m u{display:block;text-decoration:none;opacity:.8}#ftSumAccTree .p-m em{display:block;font-style:normal;white-space:nowrap;font-weight:800}#ftSumAccTree .p-m{font-size:.68em;font-weight:600;opacity:.85;margin-top:.5em;padding-top:.4em;border-top:1px solid rgba(255,255,255,.3)}</style>
+<style id="ft-acctree-css">#dailySummaryScreen #ftSumAccMix,#dailySummaryScreen #liveAccountBalancesContainer{display:none!important}#ftSumAccTree .ftt{position:absolute;box-sizing:border-box;padding:7px 8px;overflow:hidden;color:#fff;cursor:pointer;border:2px solid #0b1020;border-radius:8px;transition:filter .15s}#ftSumAccTree .ftt:active{filter:brightness(1.12)}#ftSumAccTree .ftt.sel{outline:3px solid #fff;outline-offset:-4px;z-index:2}#ftSumAccTree .ftt-in{width:100%}#ftSumAccTree .ftt b{display:block;font-size:1em;font-weight:800;line-height:1.15;white-space:normal;overflow-wrap:break-word}#ftSumAccTree .ftt span{display:block;line-height:1.25;white-space:normal}#ftSumAccTree .p-a{white-space:nowrap;font-size:1.3em;font-weight:900;margin-top:.2em;font-variant-numeric:tabular-nums}#ftSumAccTree .p-s{font-size:.72em;font-weight:700;opacity:.85;margin-top:.15em}#ftSumAccTree .p-m u{display:block;text-decoration:none;opacity:.8}#ftSumAccTree .p-m em{display:block;font-style:normal;white-space:nowrap;font-weight:800}#ftSumAccTree .p-m{font-size:.68em;font-weight:600;opacity:.85;margin-top:.5em;padding-top:.4em;border-top:1px solid rgba(255,255,255,.3)}</style>
 <style id="ft-smart-css">
 .ft-flow-amt{display:block;font-size:clamp(13px,4.05vw,16px);line-height:28px;font-weight:800;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
 .ft-home-flow3>button{min-width:0}
