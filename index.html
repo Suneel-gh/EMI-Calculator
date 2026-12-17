@@ -6523,7 +6523,7 @@ body { overscroll-behavior-y: none !important; }
  <button type="button" class="ft-nav-btn" id="ftNavBudget" onclick="navigateToModule('planner')"><i class="fa-solid fa-chart-pie"></i><span>Plan</span></button>
  <button type="button" class="ft-nav-btn" id="ftNavPlus" onclick="ftToggleQuickActions()" aria-label="Quick actions"><span class="ft-nav-plus flex items-center justify-center"><i class="fa-solid fa-plus"></i></span></button>
  <button type="button" class="ft-nav-btn" id="ftNavEmi" onclick="navigateToModule('debt')"><i class="fa-solid fa-scale-balanced"></i><span>Loans</span></button>
- <button type="button" class="ft-nav-btn" id="ftNavMoney" onclick="openFinTrackMoneyManager()"><i class="fa-solid fa-wallet"></i><span>Money</span></button>
+ <button type="button" class="ft-nav-btn" id="ftNavInsights" onclick="openBudgetInsights()"><i class="fa-solid fa-chart-line"></i><span>Insights</span></button>
  <button type="button" class="ft-nav-btn" id="ftNavProfile" onclick="openFinTrackProfile()"><i class="fa-solid fa-user"></i><span>You</span></button>
 </nav>
 <script id="fintrack-redesign-functions">
@@ -6542,7 +6542,7 @@ function openFinTrackMoneyManager(){
  if(typeof window.ftRenderFinancialStressPlan==='function')window.ftRenderFinancialStressPlan();window.scrollTo({top:0,behavior:'smooth'});
 }
 function goFinTrackHome(){activeModule='hub';const moneyPage=document.getElementById('ftMoneyManagerPage');moneyPage?.classList.add('hidden');document.getElementById('ftProfilePage')?.classList.add('hidden');document.getElementById('ftPlanningWorkspace')?.classList.add('hidden');document.getElementById('ftPersistentNav')?.classList.remove('hidden');document.getElementById('ftModuleTabs')?.classList.add('hidden');document.getElementById('ftInsightsPage')?.classList.add('hidden');['dailyModuleContainer','plannerModuleContainer','debtModuleContainer'].forEach(id=>document.getElementById(id)?.classList.add('hidden'));document.getElementById('hubViewContainer')?.classList.remove('hidden');document.getElementById('bottomNavBar')?.classList.add('hidden');document.getElementById('appTitleText').innerHTML='Your Money';document.getElementById('appSubtitleText').style.display='none';updateFinTrackNav('home');refreshNetLiquidCapitalValue();refreshRedesignHome();window.scrollTo({top:0,behavior:'smooth'});}
-function updateFinTrackNav(active){const map={home:'Home',spend:'Spend',daily:'Spend',budget:'Budget',planner:'Budget',emi:'Emi',debt:'Emi',forecast:'Money',goals:'Money',money:'Money',profile:'Profile'};const chosen=map[String(active||'').toLowerCase()]||'Home';['Home','Spend','Budget','Emi','Money','Profile'].forEach(k=>{const el=document.getElementById('ftNav'+k);if(el)el.classList.toggle('active',k===chosen);});const dock=document.getElementById('ftPersistentNav');if(dock)dock.classList.remove('hidden');}
+function updateFinTrackNav(active){const map={home:'Home',spend:'Spend',daily:'Spend',budget:'Budget',planner:'Budget',emi:'Emi',debt:'Emi',forecast:'Insights',goals:'Insights',money:'Insights',insights:'Insights',profile:'Profile'};const chosen=map[String(active||'').toLowerCase()]||'Home';['Home','Spend','Budget','Emi','Insights','Profile'].forEach(k=>{const el=document.getElementById('ftNav'+k);if(el)el.classList.toggle('active',k===chosen);});const dock=document.getElementById('ftPersistentNav');if(dock)dock.classList.remove('hidden');}
 function openHomeCashflowDrill(type){navigateToModule('daily');setSpendFeedFilter(type==='Income'?'Income':'Expense');switchDailyScreen('dailyEntryScreen');}
 function openRecentExpensesFromHome(){navigateToModule('daily');setSpendFeedFilter('Expense');switchDailyScreen('dailyEntryScreen');const search=document.getElementById('expenseLogSearch');if(search){search.value='';if(typeof renderExpenseHistoryTable==='function')renderExpenseHistoryTable();}window.scrollTo({top:0,behavior:'smooth'});}
 function openUnifiedSettings(){
@@ -7985,7 +7985,7 @@ function render(){const root=panel();if(!root)return;let d;try{d=calc()}catch(e)
  const lp=root.querySelector('#ftmpLoanPriority');lp.replaceChildren();if(!d.priority.length)lp.innerHTML='<p class="text-xs ftmp-muted py-3">No outstanding loans found in loaded records.</p>';else d.priority.forEach((l,i)=>{const row=document.createElement('div');row.className='ftmp-row';row.innerHTML=`<div class="min-w-0 flex-1"><div class="text-xs font-bold truncate">${i+1}. ${esc(l.name)}</div><div class="text-[10px] ftmp-muted mt-1">${l.rate?`Known rate ${l.rate.toFixed(2)}%`:'Rate not recorded'} · EMI ${money(l.emi)}</div></div><div class="text-xs font-extrabold shrink-0">${money(l.balance)}</div>`;lp.appendChild(row)});
  const acts=[];if(d.required===0)acts.push(['Set required budgets','Add essential monthly amounts before setting flexible spending.','planner']);if(d.safe<0)acts.push(['Protect cash first','Pause optional purchases and verify unpaid bills and EMI dates.','planner']);if(d.spent>d.income&&d.income>0)acts.push(['Review this month\'s spending','Expenses recorded so far exceed income recorded this month.','daily']);if(d.leaks.some(x=>x.previous>0&&x.amount>x.previous*1.2))acts.push(['Check rising categories','At least one top category is more than 20% above the previous month.','daily']);if(d.activeLoans&&d.priority.some(l=>!l.rate))acts.push(['Fill missing loan rates','Enter interest rates to make debt priorities more meaningful.','debt']);if(!acts.length)acts.push(['Review upcoming commitments','Confirm upcoming due dates and protect a cash buffer before discretionary spending.','planner']);const list=root.querySelector('#ftmpActionList');list.replaceChildren();acts.slice(0,4).forEach(a=>{const b=document.createElement('button');b.type='button';b.className='w-full text-left rounded-xl border border-white/10 bg-white/[.035] p-3 flex items-center justify-between gap-3';b.innerHTML=`<span><strong class="block text-xs">${esc(a[0])}</strong><span class="block text-[10px] ftmp-muted mt-1">${esc(a[1])}</span></span><i class="fa-solid fa-chevron-right text-slate-500"></i>`;b.onclick=()=>{if(a[2]==='daily'){navigateToModule('daily');switchDailyScreen('dailyTrendsScreen')}else navigateToModule(a[2]==='debt'?'debt':'planner')};list.appendChild(b)});
 }
-window.ftRenderFinancialStressPlan=render;
+window.ftRenderFinancialStressPlan=render;window.ftMpCalc=calc;
 function install(){panel();render();}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install);else install();
 // Refresh this derived, read-only panel after the app's existing home renderer completes.
@@ -8914,7 +8914,7 @@ function render(){
  let d;try{d=calc();}catch(e){console.warn('Money overview failed',e);return;}
  box.innerHTML=html(d);drawChart(d);
 }
-window.ftRenderMoneyOverview=render;
+window.ftRenderMoneyOverview=render;window.ftMoCalc=calc;
 const prev=window.openFinTrackMoneyManager;
 if(typeof prev==='function'&&!prev.__moWrapped){const w=function(){const r=prev.apply(this,arguments);try{render();}catch(e){console.warn(e);}return r;};w.__moWrapped=true;window.openFinTrackMoneyManager=w;}
 })();
@@ -10494,9 +10494,208 @@ function bind(box){
  box.querySelectorAll('[data-bone]').forEach(e=>e.onclick=()=>{sel=e.getAttribute('data-bone');box.innerHTML=html(last);bind(box);});
  box.querySelectorAll('[data-rk]').forEach(e=>e.onclick=()=>{sel=e.getAttribute('data-rk');box.innerHTML=html(last);bind(box);});
 }
-window.ftRenderRca=render;
+window.ftRenderRca=render;window.ftRcaLast=()=>last;
 const prev=window.openFinTrackMoneyManager;
 if(typeof prev==='function'&&!prev.__rca){const w=function(){const r=prev.apply(this,arguments);render();return r;};w.__rca=true;window.openFinTrackMoneyManager=w;}
+})();
+</script>
+<script id="ft-hub">
+(function(){
+'use strict';
+if(window.__ftHub)return;window.__ftHub=1;
+const $=id=>document.getElementById(id);
+const esc=v=>(typeof escapeHTML==='function'?escapeHTML(String(v==null?'':v)):String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])));
+const inr=v=>formatINR(Math.round(Number(v)||0));
+const KEY='ft_hub_tab';
+const TABS=[['overview','Overview','fa-gauge-high'],['spend','Spending','fa-chart-pie'],['cash','Cash','fa-wallet'],['debt','Debt','fa-scale-balanced'],['budget','Budget','fa-bullseye']];
+let TAB='overview';try{const t=sessionStorage.getItem(KEY);if(TABS.some(x=>x[0]===t))TAB=t;}catch(_){}
+const guard=fn=>{try{return fn();}catch(e){console.warn('ft-hub',e);}};
+const GOOD='#34d399',WATCH='#fbbf24',BAD='#fb7185',NEUT='#94a3b8';
+
+const css=`
+#ftHub{display:block}
+.fth-tabs{position:sticky;z-index:25;display:flex;gap:6px;overflow-x:auto;padding:8px 2px;margin:2px -2px 10px;background:linear-gradient(#030712 78%,rgba(3,7,18,0));scrollbar-width:none}
+.fth-tabs::-webkit-scrollbar{display:none}
+body.ft-light .fth-tabs{background:linear-gradient(#f4f6fb 78%,rgba(244,246,251,0))}
+.fth-tab{position:relative;flex:1 0 auto;min-width:64px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 8px 7px;border-radius:14px;border:1px solid rgba(148,163,184,.18);background:rgba(15,23,42,.7);color:#94a3b8;font-size:10.5px;font-weight:800;letter-spacing:.01em;transition:all .18s}
+.fth-tab i{font-size:14px}
+.fth-tab.on{background:linear-gradient(135deg,#7c3aed,#4f46e5);border-color:#a78bfa;color:#fff;box-shadow:0 6px 18px rgba(99,70,229,.35)}
+.fth-tab .fth-dot{position:absolute;top:5px;right:8px;width:7px;height:7px;border-radius:50%;background:#fb7185;box-shadow:0 0 0 2px #0b1220}
+body.ft-light .fth-tab{background:#fff;border-color:#dbe3ef;color:#64748b}body.ft-light .fth-tab.on{color:#fff}
+.fth-panel{display:none;flex-direction:column;gap:10px}.fth-panel.on{display:flex}
+.fth-sec{display:flex;align-items:baseline;justify-content:space-between;margin:8px 2px 0;font-size:10px;font-weight:900;letter-spacing:.16em;text-transform:uppercase;color:#94a3b8}
+.fth-sec em{font-style:normal;letter-spacing:0;text-transform:none;font-weight:700;color:#64748b;font-size:10px}
+.fth-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.fth-tile{text-align:left;position:relative;overflow:hidden;border-radius:18px;padding:11px 12px 11px 14px;border:1px solid rgba(148,163,184,.16);background:linear-gradient(145deg,rgba(15,28,48,.94),rgba(7,14,28,.96));color:#e2e8f0;min-width:0;display:flex;flex-direction:column;gap:3px}
+.fth-tile:before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:4px;border-radius:0 4px 4px 0;background:var(--c)}
+.fth-tile:active,.fth-note:active{transform:scale(.985)}
+.fth-tl{font-size:9.5px;font-weight:900;letter-spacing:.12em;text-transform:uppercase;color:#94a3b8;display:flex;justify-content:space-between;gap:4px}
+.fth-tl i{font-size:11px;color:var(--c)}
+.fth-tv{font-size:19px;line-height:1.15;font-weight:900;color:var(--c);word-break:break-word}
+.fth-ts{font-size:10px;line-height:1.3;color:#94a3b8}
+.fth-bar{height:5px;border-radius:5px;background:rgba(148,163,184,.18);overflow:hidden;margin-top:3px}.fth-bar i{display:block;height:100%;border-radius:5px;background:var(--c)}
+body.ft-light .fth-tile{background:linear-gradient(145deg,#fff,#f5f7ff);border-color:#dbe3ef;color:#172033}
+.fth-note{width:100%;text-align:left;display:flex;align-items:center;gap:10px;border-radius:16px;padding:10px 12px;border:1px solid color-mix(in srgb,var(--c) 40%,transparent);background:linear-gradient(100deg,color-mix(in srgb,var(--c) 15%,#0b1220),rgba(8,14,28,.92));color:#e2e8f0}
+.fth-note .fth-nico{flex:none;width:34px;height:34px;border-radius:11px;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--c) 22%,transparent);color:var(--c)}
+.fth-nb{flex:1;min-width:0}.fth-nb b{display:block;font-size:12.5px;line-height:1.25;font-weight:800}.fth-nb em{display:block;font-style:normal;font-size:10.5px;line-height:1.35;color:#9fb0c8;margin-top:2px}
+.fth-sev{flex:none;font-size:8.5px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;padding:3px 7px;border-radius:99px;background:color-mix(in srgb,var(--c) 22%,transparent);color:var(--c)}
+.fth-note>.fa-chevron-right{flex:none;font-size:10px;color:#64748b}
+body.ft-light .fth-note{background:linear-gradient(100deg,color-mix(in srgb,var(--c) 12%,#fff),#fff);color:#172033}body.ft-light .fth-nb em{color:#64748b}
+.fth-col{display:flex;flex-direction:column;gap:8px;min-width:0}
+#ftHub{max-width:100%;min-width:0}
+.fth-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.fth-back{padding:8px 12px;border-radius:12px;border:1px solid rgba(148,163,184,.25);font-size:12px;font-weight:800;color:inherit;background:rgba(15,23,42,.5)}
+.fth-panel>*{min-width:0}
+.fth-head h2{font-size:1.25rem;font-weight:900}
+.fth-head p{font-size:.72rem;color:#94a3b8}
+.fth-empty{font-size:12px;color:#94a3b8;text-align:center;padding:14px;border-radius:16px;border:1px dashed rgba(148,163,184,.3)}
+@media(max-width:360px){.fth-tv{font-size:17px}.fth-tab{min-width:58px;padding:7px 5px}}
+`;
+function injectCss(){
+ if(!$('ft-hub-css')){const s=document.createElement('style');s.id='ft-hub-css';s.textContent=css;document.head.appendChild(s);}
+ if(!$('ft-hub-css2')){ // plan cards are styled by "#ftMoneyPlan …" rules; mirror them for the copies shown here
+  const out=[];
+  try{for(const sh of document.styleSheets){let rules;try{rules=sh.cssRules}catch(_){continue}
+   for(const r of rules){
+    if(r.selectorText&&r.selectorText.includes('#ftMoneyPlan'))out.push(r.cssText.replace(/#ftMoneyPlan/g,'.fth-plan'));
+    else if(r.type===4&&r.cssText.includes('#ftMoneyPlan')){const inner=[];for(const q of r.cssRules)if(q.selectorText&&q.selectorText.includes('#ftMoneyPlan'))inner.push(q.cssText.replace(/#ftMoneyPlan/g,'.fth-plan'));if(inner.length)out.push('@media '+r.conditionText+'{'+inner.join('')+'}');}
+   }}}catch(_){}
+  const s=document.createElement('style');s.id='ft-hub-css2';s.textContent=out.join('\n');document.head.appendChild(s);
+ }
+}
+
+function stash(){const home=$('ftMoneyManagerPage');if(!home)return;['ftRcaCard','ftMoneyOverview'].forEach(id=>{const n=$(id);if(n&&n.parentElement!==home)home.appendChild(n);});}
+function prepareMoney(){
+ guard(()=>window.ftRenderFinancialStressPlan&&window.ftRenderFinancialStressPlan());
+ guard(()=>window.ftRenderMoneyOverview&&window.ftRenderMoneyOverview());
+ guard(()=>window.ftRenderRca&&window.ftRenderRca());
+ const home=$('ftMoneyManagerPage');if(home)home.classList.add('hidden');
+}
+function planCopy(re){
+ const root=$('ftMoneyPlan');if(!root)return null;
+ const n=[...root.children].find(c=>re.test(c.textContent||''));if(!n)return null;
+ const c=n.cloneNode(true);c.removeAttribute('id');c.querySelectorAll('[id]').forEach(e=>e.removeAttribute('id'));return c;
+}
+const wrapPlan=n=>{if(!n)return null;const w=document.createElement('div');w.className='fth-plan';w.appendChild(n);return w;};
+
+function vitals(){
+ let d=null,p=null;guard(()=>{d=window.ftMoCalc&&window.ftMoCalc();});guard(()=>{p=window.ftMpCalc&&window.ftMpCalc();});
+ return {d,p};
+}
+function tiles(d,p){
+ const T=[];
+ if(p){const c=p.safe<0?BAD:p.safe<(d?d.avgExp*.25:0)?WATCH:GOOD;T.push({tab:'cash',ico:'fa-shield-heart',l:'Safe to spend',v:inr(p.safe),s:p.safe<0?'Short after EMIs & required budgets':'After EMIs & required budgets',c});}
+ if(d){
+  const pc=d.projected<0?BAD:d.projected<d.avgExp*.5?WATCH:GOOD;
+  T.push({tab:'cash',ico:'fa-calendar-check',l:'Month-end cash',v:inr(d.projected),s:'Expected by month end',c:pc});
+  const rc=d.runway===null?NEUT:d.runway<3?BAD:d.runway<6?WATCH:GOOD;
+  T.push({tab:'cash',ico:'fa-hourglass-half',l:'Cash runway',v:d.runway===null?'—':d.runway.toFixed(1)+' mo',s:'Aim for 6 months',c:rc,bar:d.runway===null?null:d.runway/6*100});
+  const sc=d.sr===null?NEUT:d.sr<10?BAD:d.sr<20?WATCH:GOOD;
+  T.push({tab:'spend',ico:'fa-piggy-bank',l:'Savings rate',v:d.sr===null?'—':Math.round(d.sr)+'%',s:'This month · aim for 20%+',c:sc,bar:d.sr===null?null:d.sr/20*100});
+  const dc=d.dti===null?NEUT:d.dti>50?BAD:d.dti>35?WATCH:GOOD;
+  T.push({tab:'debt',ico:'fa-scale-balanced',l:'EMI load',v:d.dti===null?'—':Math.round(d.dti)+'%',s:'Of income · keep under 40%',c:dc,bar:d.dti===null?null:d.dti/50*100});
+  T.push({tab:'cash',ico:'fa-landmark',l:'Net worth',v:inr(d.netWorth),s:'Cash − dues − loans',c:d.netWorth<0?WATCH:GOOD});
+ }
+ return T;
+}
+function notes(d,p){
+ const N=[];const add=(sev,tab,ico,title,detail)=>N.push({sev,tab,ico,title,detail});
+ if(p&&p.safe<0)add(3,'cash','fa-triangle-exclamation','Cash is '+inr(-p.safe)+' short','After remaining EMIs and required budgets, there is no safe-to-spend left.');
+ if(d){
+  if(d.projected<0)add(3,'cash','fa-arrow-trend-down','Month-end cash may go negative','Expected '+inr(d.projected)+' by month end at your current pace.');
+  if(d.outSoon>0&&d.liquid<d.outSoon)add(3,'cash','fa-bell','Cash will not cover the next 14 days','Payments due '+inr(d.outSoon)+' vs cash '+inr(d.liquid)+'.');
+  if(d.dti!==null&&d.dti>35)add(d.dti>50?3:2,'debt','fa-scale-balanced','EMIs take '+Math.round(d.dti)+'% of income','Above the 40% comfort line. Prepayment or a lower rate frees the most cash.');
+  if(d.runway!==null&&d.runway<3)add(2,'cash','fa-hourglass-half','Only '+d.runway.toFixed(1)+' months of cash cover','Build towards 3–6 months of usual spending.');
+  if(d.sr!==null&&d.sr<10)add(2,'spend','fa-piggy-bank','Saving just '+Math.round(d.sr)+'% of income','The 20% mark is the target; see what is driving spend.');
+ }
+ let r=null;guard(()=>{r=window.ftRcaLast&&window.ftRcaLast();});
+ if(r&&r.ranked&&r.ranked[0]&&r.effect&&r.effect.tone!=='ok'){const w=r.ranked[0];add(r.effect.tone==='bad'?3:2,'spend','fa-fish','Biggest driver: '+w.name,'About '+inr(w.impact)+' of avoidable outflow this month.');}
+ if(p&&p.leaks){const up=p.leaks.filter(l=>l.previous>0&&l.change/l.previous>.2).sort((a,b)=>b.change-a.change)[0];if(up)add(2,'spend','fa-arrow-trend-up',up.category+' is up '+Math.round(up.change/up.previous*100)+'%','Spent '+inr(up.amount)+' vs '+inr(up.previous)+' last month.');}
+ if(p&&p.required===0)add(1,'budget','fa-bullseye','No required budgets set','Add essential monthly amounts so safe-to-spend is reliable.');
+ if(d&&d.sr!==null&&d.sr>=20)add(0,'spend','fa-circle-check','Saving '+Math.round(d.sr)+'% of income','Above the 20% mark. Keep it up.');
+ if(d&&d.runway!==null&&d.runway>=6)add(0,'cash','fa-circle-check',d.runway.toFixed(1)+' months of cash cover','You are past the 6-month cushion.');
+ return N.sort((a,b)=>b.sev-a.sev);
+}
+const SEV=[['Good',GOOD],['Note',NEUT],['Watch',WATCH],['Critical',BAD]];
+function tileHtml(t){return `<button type="button" class="fth-tile" data-go="${t.tab}" style="--c:${t.c}"><span class="fth-tl"><span>${esc(t.l)}</span><i class="fa-solid ${t.ico}"></i></span><b class="fth-tv">${esc(t.v)}</b>${t.bar!=null?`<span class="fth-bar"><i style="width:${Math.max(3,Math.min(100,t.bar))}%"></i></span>`:''}<span class="fth-ts">${esc(t.s)}</span></button>`;}
+function noteHtml(n){const [lab,col]=SEV[n.sev];return `<button type="button" class="fth-note" data-go="${n.tab}" style="--c:${col}"><span class="fth-nico"><i class="fa-solid ${n.ico}"></i></span><span class="fth-nb"><b>${esc(n.title)}</b><em>${esc(n.detail)}</em></span><span class="fth-sev">${lab}</span><i class="fa-solid fa-chevron-right"></i></button>`;}
+const sec=(t,r)=>{const e=document.createElement('div');e.className='fth-sec';e.innerHTML=`<span>${esc(t)}</span>${r?`<em>${esc(r)}</em>`:''}`;return e;};
+const panel=(id,...els)=>{const p=document.createElement('div');p.className='fth-panel';p.dataset.p=id;els.flat().forEach(e=>e&&p.appendChild(e));return p;};
+
+let attention={};
+function setTab(t,quiet){
+ if(!TABS.some(x=>x[0]===t))t='overview';TAB=t;try{sessionStorage.setItem(KEY,t);}catch(_){}
+ const hub=$('ftHub');if(!hub)return;
+ hub.querySelectorAll('.fth-tab').forEach(b=>{const on=b.dataset.t===t;b.classList.toggle('on',on);b.setAttribute('aria-selected',on);});
+ hub.querySelectorAll('.fth-panel').forEach(p=>p.classList.toggle('on',p.dataset.p===t));
+ if(t==='cash')guard(()=>window.ftRenderMoneyOverview&&window.ftRenderMoneyOverview()); // redraw the chart now that it is visible
+ const ch=hub.querySelector('.fth-tab.on');if(ch&&ch.scrollIntoView)guard(()=>ch.scrollIntoView({inline:'center',block:'nearest'}));
+ if(!quiet)window.scrollTo({top:0,behavior:'smooth'});
+}
+
+function build(){
+ const page=$('ftInsightsPage');if(!page)return;
+ const kids=[...page.children];
+ const take=fn=>{const i=kids.findIndex(fn);return i<0?null:kids.splice(i,1)[0];};
+ const header=take(k=>k.querySelector&&k.querySelector('h2')&&/Financial Insights/.test(k.textContent)&&k.querySelector('button'));
+ take(k=>k.matches&&k.matches('.grid.grid-cols-5')); // duplicate range buttons; the range switch lives in Spending
+ const note=take(k=>k.tagName==='P'&&/^Showing /.test((k.textContent||'').trim()));
+ const score=take(k=>k.id==='ftScoreBlock');
+ const hero=take(k=>k.classList&&k.classList.contains('ft-insight-hero'));
+ const kpi=take(k=>k.classList&&k.classList.contains('grid')&&/Savings Rate/.test(k.textContent));
+ const wow=take(k=>k.tagName==='DIV'&&/Week-on-week/.test(k.textContent));
+ const det=re=>take(k=>k.tagName==='DETAILS'&&k.querySelector('summary')&&re.test(k.querySelector('summary').textContent));
+ const sub=det(/Subcategory/),weekly=det(/Weekly analysis/),agents=det(/Insight Agents/),bud=det(/Overall budget/),debt=det(/Debt reduction/),save=det(/Where to look/),interp=det(/Overall interpretation/);
+ const left=kids.filter(k=>(k.textContent||'').trim()||k.querySelector&&k.querySelector('canvas,svg'));
+ const rca=$('ftRcaCard'),ov=$('ftMoneyOverview');
+ const {d,p}=vitals();
+ const N=notes(d,p),T=tiles(d,p);
+ attention={};N.filter(n=>n.sev>=2).forEach(n=>attention[n.tab]=Math.max(attention[n.tab]||0,n.sev));
+
+ const periodText=header?(header.querySelector('p')||{}).textContent:'';
+ const head=document.createElement('div');head.className='fth-head';
+ head.innerHTML=`<div><h2>Financial Insights</h2><p>Spending, cash, debt and budget in one place</p></div><button type="button" class="fth-back" onclick="closeBudgetInsights()">Back</button>`;
+
+ const tabs=document.createElement('div');tabs.className='fth-tabs';tabs.setAttribute('role','tablist');
+ tabs.innerHTML=TABS.map(([id,lab,ico])=>`<button type="button" role="tab" class="fth-tab" data-t="${id}"><i class="fa-solid ${ico}"></i><span>${lab}</span>${attention[id]?'<span class="fth-dot" aria-label="Needs attention"></span>':''}</button>`).join('');
+
+ const noteWrap=document.createElement('div');noteWrap.className='fth-col';
+ const top=N.slice(0,4);
+ noteWrap.innerHTML=top.length?top.map(noteHtml).join(''):'<div class="fth-empty">Add a few transactions and your first insights will appear here.</div>';
+ const tileWrap=document.createElement('div');tileWrap.className='fth-grid';tileWrap.innerHTML=T.map(tileHtml).join('');
+
+ const pOverview=panel('overview',score,sec('Needs attention',top.length?top.length+' of '+N.length:''),noteWrap,sec('Vital signs','tap a tile for detail'),tileWrap,agents&&sec('Coach checks'),agents,interp&&sec('Plain-English summary'),interp,left);
+ const pSpend=panel('spend',sec('Cash flow',''),hero,kpi,note,sec('Why money is going out',''),rca,sec('This month vs last month',''),wrapPlan(planCopy(/Income received this month/)),wrapPlan(planCopy(/Where money is going/)),sec('Week by week',''),wow,weekly,sec('By category',''),sub);
+ const pCash=panel('cash',sec('Cash position',''),wrapPlan(planCopy(/Estimated safe-to-spend/)),ov);
+ const pDebt=panel('debt',sec('Loans',''),wrapPlan(planCopy(/Loan pressure/)),debt,save&&sec('Money to free up'),save);
+ const pBudget=panel('budget',sec('This month',''),wrapPlan(planCopy(/Monthly pressure/)),bud,sec('Next actions',''),wrapPlan(planCopy(/Your next actions/)),wrapPlan(planCopy(/Calculations use records/)));
+
+ const hub=document.createElement('div');hub.id='ftHub';hub.className='fth-col';
+ hub.append(head,tabs,pOverview,pSpend,pCash,pDebt,pBudget);
+ page.replaceChildren(hub);
+ const hh=document.querySelector('header.sticky');tabs.style.top=((hh&&hh.offsetHeight)||52)+'px';
+ hub.addEventListener('click',e=>{const g=e.target.closest&&e.target.closest('[data-go]');if(g&&hub.contains(g)){setTab(g.dataset.go);return;}const t=e.target.closest&&e.target.closest('.fth-tab');if(t)setTab(t.dataset.t);});
+ setTab(TAB,true);
+}
+
+const orig=window.openBudgetInsights;
+function openHub(tab,period){
+ if(typeof orig!=='function')return;
+ injectCss();
+ if(tab&&TABS.some(x=>x[0]===tab)){TAB=tab;try{sessionStorage.setItem(KEY,tab);}catch(_){}}
+ stash();
+ orig.call(window,period);
+ prepareMoney();
+ guard(build);
+ ['ftProfilePage','ftPlanningWorkspace','ftMoneyManagerPage'].forEach(id=>$(id)&&$(id).classList.add('hidden'));
+ $('ftInsightsPage')&&$('ftInsightsPage').classList.remove('hidden');
+ const t=$('appTitleText');if(t)t.textContent='Insights';const st=$('appSubtitleText');if(st)st.style.display='none';
+ guard(()=>updateFinTrackNav('insights'));
+ window.scrollTo({top:0,behavior:'auto'});
+}
+window.openBudgetInsights=function(period){return openHub(null,period);};
+window.ftOpenInsightsHub=openHub;
+window.openFinTrackMoneyManager=function(){return openHub('cash');};
 })();
 </script>
 </body></html>
