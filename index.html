@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="ftw-lock">
 <head>
   <!-- FinTrack v65: restore compatible snapshot POST flow; keep five-day transaction details. -->
   <meta charset="UTF-8">
@@ -953,8 +953,80 @@ body.ft-light #ftProfilePage .ft-profile-help>p{color:#475569}
 body.ft-light #ftProfilePage .ft-profile-back{color:#334155;background:#f8fafc}
 </style>
 
+<style id="ftw-css">
+html.ftw-lock,html.ftw-lock body{overflow:hidden}
+#ftWelcome{position:fixed;inset:0;z-index:2147483000;background:#04060f;color:#fff;overflow:hidden;font-family:inherit;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+#ftWelcome .fw-bg{position:absolute;inset:0;background:radial-gradient(90% 60% at 50% 0%,#1b1146 0%,#080b1f 55%,#04060f 100%)}
+#ftWelcome .fw-blob{position:absolute;width:62vmax;height:62vmax;border-radius:50%;filter:blur(70px);opacity:0;animation:fwBlob 16s ease-in-out infinite alternate,fwIn 1.6s .1s forwards}
+#ftWelcome .fw-b1{background:#6d4aff;left:-25vmax;top:-20vmax}
+#ftWelcome .fw-b2{background:#06b6d4;right:-28vmax;top:30vh;animation-delay:-5s,.4s}
+#ftWelcome .fw-b3{background:#10b981;left:-10vmax;bottom:-34vmax;animation-delay:-9s,.7s;width:54vmax;height:54vmax}
+@keyframes fwBlob{to{transform:translate(9vmax,6vmax) scale(1.18) rotate(30deg)}}
+@keyframes fwIn{to{opacity:.4}}
+#ftWelcome canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#ftWelcome .fw-wrap{position:relative;z-index:2;height:100%;overflow-y:auto;display:flex;flex-direction:column;align-items:center;padding:calc(env(safe-area-inset-top) + 6vh) 22px calc(env(safe-area-inset-bottom) + 26px)}
+#ftWelcome .fw-stage{margin:auto 0;display:flex;flex-direction:column;align-items:center;text-align:center;transition:transform 1s cubic-bezier(.65,0,.2,1),margin .9s cubic-bezier(.65,0,.2,1)}
+#ftWelcome.fw-up .fw-stage{margin-top:0;margin-bottom:0;transform:scale(.7);transform-origin:top center}
+#ftWelcome.fw-up .fw-wrap{justify-content:flex-start;padding-top:calc(env(safe-area-inset-top) + 4vh)}
+#ftWelcome.fw-up .fw-stage{margin:0 0 -74px}
+.fw-logo{position:relative;width:132px;height:132px}
+.fw-logo svg{width:100%;height:100%;overflow:visible}
+.fw-ring{fill:none;stroke:url(#fwG);stroke-width:5;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;transform:rotate(-90deg);transform-origin:center;animation:fwDraw 1.3s .25s cubic-bezier(.5,0,.2,1) forwards}
+.fw-disc{fill:url(#fwD);opacity:0;transform-origin:center;animation:fwDisc .9s .9s cubic-bezier(.2,1.4,.4,1) forwards}
+.fw-bar{fill:#fff;opacity:.95;transform-box:fill-box;transform-origin:bottom;transform:scaleY(0);animation:fwBar .7s cubic-bezier(.2,1.5,.4,1) forwards}
+.fw-bar.a{animation-delay:1.25s}.fw-bar.b{animation-delay:1.38s}.fw-bar.c{animation-delay:1.51s}
+.fw-rs{font-size:46px;font-weight:900;fill:#fff;text-anchor:middle;opacity:0;transform-box:fill-box;transform-origin:center;animation:fwPop .7s 1.55s cubic-bezier(.2,1.8,.4,1) forwards}
+.fw-glow{position:absolute;inset:-30px;border-radius:50%;background:radial-gradient(circle,rgba(124,92,255,.55),transparent 62%);opacity:0;animation:fwGlow 1.4s .9s forwards,fwBreath 3.2s 2.4s ease-in-out infinite}
+.fw-pulse{position:absolute;left:50%;top:50%;width:132px;height:132px;margin:-66px 0 0 -66px;border-radius:50%;border:2px solid rgba(167,139,250,.7);opacity:0;animation:fwPulse 1.8s 1.6s ease-out 2}
+.fw-pulse.p2{animation-delay:1.85s}
+@keyframes fwDraw{to{stroke-dashoffset:0}}@keyframes fwDisc{from{opacity:0;transform:scale(.4)}to{opacity:1;transform:scale(1)}}
+@keyframes fwBar{to{transform:scaleY(1)}}@keyframes fwPop{from{opacity:0;transform:scale(.2) rotate(-25deg)}to{opacity:1;transform:none}}
+@keyframes fwGlow{to{opacity:1}}@keyframes fwBreath{50%{transform:scale(1.12);opacity:.75}}
+@keyframes fwPulse{0%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:scale(2.6)}}
+.fw-word{margin-top:20px;font-size:44px;line-height:1;font-weight:900;letter-spacing:-.03em;display:flex;overflow:visible}
+.fw-word span{display:inline-block;opacity:0;transform:translateY(34px) scale(.9);filter:blur(14px);background:linear-gradient(180deg,#fff 30%,#b9a8ff);-webkit-background-clip:text;background-clip:text;color:transparent;animation:fwLetter .8s cubic-bezier(.2,1.1,.3,1) forwards;animation-delay:calc(1.9s + var(--i)*70ms)}
+@keyframes fwLetter{to{opacity:1;transform:none;filter:none}}
+.fw-word:after{content:"";position:absolute}
+.fw-tag{margin-top:12px;height:24px;position:relative;width:min(86vw,340px);font-size:15px;color:#b8c1ec;font-weight:600}
+.fw-tag span{position:absolute;inset:0;opacity:0;transform:translateY(14px);filter:blur(6px);display:flex;align-items:center;justify-content:center}
+.fw-tag span.on{animation:fwTag 1.5s ease both}
+.fw-tag span.last.on{animation:fwTagKeep .8s ease both;color:#e9e4ff}
+@keyframes fwTag{0%{opacity:0;transform:translateY(14px);filter:blur(6px)}22%,78%{opacity:1;transform:none;filter:none}100%{opacity:0;transform:translateY(-14px);filter:blur(6px)}}
+@keyframes fwTagKeep{to{opacity:1;transform:none;filter:none}}
+.fw-cards{width:100%;max-width:400px;display:flex;flex-direction:column;gap:10px;margin-top:6px}
+.fw-card{display:flex;align-items:center;gap:14px;padding:12px 14px;border-radius:20px;background:linear-gradient(140deg,rgba(255,255,255,.12),rgba(255,255,255,.03));border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:0 10px 30px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.18);opacity:0;transform:translateX(var(--dx,60px)) scale(.94);filter:blur(10px);transition:all .8s cubic-bezier(.2,1.1,.3,1)}
+.fw-card.in{opacity:1;transform:none;filter:none}
+.fw-card .ic{flex:none;width:54px;height:54px;border-radius:16px;display:grid;place-items:center;background:linear-gradient(135deg,rgba(124,92,255,.5),rgba(6,182,212,.35));position:relative;overflow:hidden}
+.fw-card b{display:block;font-size:14.5px;font-weight:800}.fw-card em{display:block;font-style:normal;font-size:12px;line-height:1.35;color:#aab4de;margin-top:2px}
+.fw-mbars{display:flex;align-items:flex-end;gap:4px;height:28px}.fw-mbars i{width:6px;border-radius:3px;background:#fff;height:4px;transition:height .9s cubic-bezier(.2,1.4,.4,1)}
+.fw-card.in .fw-mbars i:nth-child(1){height:12px;transition-delay:.4s}.fw-card.in .fw-mbars i:nth-child(2){height:24px;transition-delay:.55s}.fw-card.in .fw-mbars i:nth-child(3){height:17px;transition-delay:.7s}.fw-card.in .fw-mbars i:nth-child(4){height:28px;transition-delay:.85s}
+.fw-mprog{width:34px;height:8px;border-radius:5px;background:rgba(255,255,255,.25);overflow:hidden}.fw-mprog i{display:block;height:100%;width:0;border-radius:5px;background:#fff;transition:width 1.4s .5s cubic-bezier(.3,1,.4,1)}.fw-card.in .fw-mprog i{width:68%}
+.fw-mring{width:34px;height:34px;transform:rotate(-90deg)}.fw-mring circle{fill:none;stroke-width:5;stroke-linecap:round}.fw-mring .t{stroke:rgba(255,255,255,.25)}.fw-mring .v{stroke:#fff;stroke-dasharray:88;stroke-dashoffset:88;transition:stroke-dashoffset 1.5s .5s cubic-bezier(.3,1,.4,1)}.fw-card.in .fw-mring .v{stroke-dashoffset:16}
+.fw-cta{margin-top:16px;position:relative;width:100%;max-width:400px;padding:16px;border-radius:20px;border:0;font-size:16px;font-weight:900;color:#fff;background:linear-gradient(135deg,#7c3aed,#4f46e5 55%,#0ea5e9);overflow:hidden;opacity:0;transform:translateY(24px) scale(.9);transition:all .7s cubic-bezier(.2,1.5,.4,1);box-shadow:0 12px 36px rgba(99,70,229,.55),inset 0 1px 0 rgba(255,255,255,.35)}
+.fw-cta.in{opacity:1;transform:none;animation:fwCta 2.4s 1s ease-in-out infinite}
+.fw-cta:after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.4) 50%,transparent 65%);transform:translateX(-120%);animation:fwSheen 2.8s ease-in-out infinite 1s}
+.fw-cta:active{transform:scale(.97)}
+@keyframes fwCta{50%{box-shadow:0 12px 50px rgba(124,92,255,.9),inset 0 1px 0 rgba(255,255,255,.35)}}
+@keyframes fwSheen{0%,60%{transform:translateX(-120%)}100%{transform:translateX(120%)}}
+.fw-skip{margin-top:14px;font-size:12px;color:#7f8ab8;opacity:0;transition:opacity .6s}.fw-skip.in{opacity:1}
+.fw-hint{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 22px);text-align:center;font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:#7f8ab8;opacity:0;animation:fwHint 2s 2.4s ease-in-out infinite;pointer-events:none}
+@keyframes fwHint{0%,100%{opacity:0}50%{opacity:.9}}
+.fw-check{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 22px);text-align:center;font-size:12px;color:#9aa6d8;opacity:0;transition:opacity .4s}.fw-check.in{opacity:1}
+@media (max-height:700px){.fw-logo{width:108px;height:108px}.fw-word{font-size:38px;margin-top:14px}.fw-card .ic{width:46px;height:46px}.fw-card{padding:9px 12px}}
+@media (prefers-reduced-motion:reduce){#ftWelcome *{animation-duration:.01s!important;animation-delay:0s!important;transition-duration:.01s!important;transition-delay:0s!important}}
+body.ft-light #ftWelcome{background:#04060f}
+.ftw-rise{animation:ftwRise .7s cubic-bezier(.2,1,.3,1) backwards;animation-delay:calc(var(--i,0)*60ms)}@keyframes ftwRise{from{opacity:0;transform:translateY(26px) scale(.97)}}
+</style>
 </head>
 <body class="text-slate-100 min-h-screen flex flex-col justify-between selection:bg-indigo-500 selection:text-white pb-28">
+<div id="ftWelcome" aria-label="Welcome to FinTrack"><div class="fw-bg"></div></div>
+<script>
+/* Gate plumbing: other first-run code (quest) waits until welcome/login are done. A failsafe guarantees the overlay can never trap the app. */
+(function(){var q=[];window.__ftGateWait=function(cb){if(window.__ftGateDone)cb();else q.push(cb);};
+window.__ftGateFlush=function(){window.__ftGateDone=1;var l=q.splice(0);for(var i=0;i<l.length;i++){try{l[i]();}catch(e){}}};
+setTimeout(function(){if(!window.__ftGateBooted){var w=document.getElementById('ftWelcome');if(w&&w.parentNode)w.parentNode.removeChild(w);document.documentElement.classList.remove('ftw-lock');window.__ftGateFlush();}},9000);})();
+</script>
+
 
   <!-- Ambient Dynamic Orbs -->
   <div class="aurora-bg">
@@ -9899,7 +9971,8 @@ html,body{overscroll-behavior-y:none!important}
    const w=setInterval(()=>{if(S.level!==0||!root||root.hidden){clearInterval(w);return;}if(hasData()||signedIn()){clearInterval(w);S.status='done';S.reason='restored';save();close();}},1000);
   });
  }
- if(document.readyState==='complete')setTimeout(boot,2200);else window.addEventListener('load',()=>setTimeout(boot,2200));
+ const gateStart=()=>(window.__ftGateWait||(f=>f()))(()=>setTimeout(boot,700));
+if(document.readyState==='complete')setTimeout(gateStart,1500);else window.addEventListener('load',()=>setTimeout(gateStart,1500));
 })();
 </script>
 
@@ -10918,6 +10991,144 @@ function wrapSummary(){
 function boot(){injectCss();guard(navInit);guard(authInit);guard(wrapMode);guard(wrapSummary);}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
 window.ftRenderProjection=()=>guard(renderProj);
+})();
+</script>
+<script id="ft-welcome">
+(function(){
+'use strict';
+const W=document.getElementById('ftWelcome');if(!W)return;
+window.__ftGateBooted=1;
+const ls={get:k=>{try{return localStorage.getItem(k);}catch(_){return null;}},set:(k,v)=>{try{localStorage.setItem(k,v);}catch(_){}} ,del:k=>{try{localStorage.removeItem(k);}catch(_){}}};
+const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const FULL=!ls.get('ft_welcome_seen');
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+document.documentElement.classList.add('ftw-lock');
+let done=false,skip=null,goTap=false,goRes=null;
+const wait=ms=>new Promise(r=>{const t=setTimeout(r,ms);const prev=skip;skip=()=>{clearTimeout(t);r();};});
+
+/* --- name / greeting --- */
+function userName(){
+ try{const u=typeof firebaseUser!=='undefined'&&firebaseUser;if(u&&u.displayName)return u.displayName.split(' ')[0];}catch(_){}
+ try{const q=JSON.parse(ls.get('fintrack_quest_v1')||'null');if(q&&q.info&&q.info.name)return String(q.info.name).split(' ')[0];}catch(_){}
+ return '';
+}
+const hr=new Date().getHours(),greet=hr<5?'Good night':hr<12?'Good morning':hr<17?'Good afternoon':'Good evening';
+const nm=userName();
+const TAGS=FULL?['Track every rupee.','Tame your EMIs.','Know where you stand.']:[greet+(nm?', '+nm:'')];
+
+/* --- build --- */
+const word='FinTrack'.split('').map((c,i)=>`<span style="--i:${i}">${c}</span>`).join('');
+W.insertAdjacentHTML('beforeend',`
+<i class="fw-blob fw-b1"></i><i class="fw-blob fw-b2"></i><i class="fw-blob fw-b3"></i>
+<canvas id="fwCanvas"></canvas>
+<div class="fw-wrap"><div class="fw-stage">
+ <div class="fw-logo"><span class="fw-glow"></span><span class="fw-pulse"></span><span class="fw-pulse p2"></span>
+  <svg viewBox="0 0 132 132" aria-hidden="true"><defs><linearGradient id="fwG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a78bfa"/><stop offset=".5" stop-color="#60a5fa"/><stop offset="1" stop-color="#34d399"/></linearGradient><linearGradient id="fwD" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c3aed"/><stop offset="1" stop-color="#0ea5e9"/></linearGradient></defs>
+  <circle class="fw-disc" cx="66" cy="66" r="52"/>
+  <circle class="fw-ring" pathLength="1" cx="66" cy="66" r="60"/>
+  <rect class="fw-bar a" x="36" y="68" width="11" height="24" rx="4"/><rect class="fw-bar b" x="52" y="56" width="11" height="36" rx="4"/><rect class="fw-bar c" x="68" y="44" width="11" height="48" rx="4"/>
+  <text class="fw-rs" x="95" y="62">₹</text></svg></div>
+ <div class="fw-word" aria-label="FinTrack">${word}</div>
+ <div class="fw-tag">${TAGS.map((t,i)=>`<span class="${i===TAGS.length-1?'last':''}">${t}</span>`).join('')}</div>
+</div>
+${FULL?`<div class="fw-cards">
+ <div class="fw-card" style="--dx:-60px"><div class="ic"><div class="fw-mbars"><i></i><i></i><i></i><i></i></div></div><div><b>Every rupee, tracked</b><em>Spending, income and transfers on one clean timeline.</em></div></div>
+ <div class="fw-card" style="--dx:60px"><div class="ic"><div class="fw-mprog"><i></i></div></div><div><b>EMIs under control</b><em>See what each loan really costs and how to clear it sooner.</em></div></div>
+ <div class="fw-card" style="--dx:-60px"><div class="ic"><svg class="fw-mring" viewBox="0 0 34 34"><circle class="t" cx="17" cy="17" r="14"/><circle class="v" cx="17" cy="17" r="14"/></svg></div><div><b>A score for your money</b><em>One number that shows how healthy your finances are.</em></div></div>
+</div>
+<button type="button" class="fw-cta" id="fwGo">Get started</button><div class="fw-skip" id="fwSkip">Takes less than a minute</div>`:`<div class="fw-hint">Tap to continue</div>`}
+<div class="fw-check" id="fwCheck">Checking your session…</div>
+</div>`);
+
+/* --- particles: rupee glyphs and sparks drifting upwards --- */
+let raf=0;
+(function particles(){
+ if(reduced)return;const cv=document.getElementById('fwCanvas'),cx=cv.getContext('2d');if(!cx)return;
+ let w,h,dpr=Math.min(2,devicePixelRatio||1);const P=[];
+ const size=()=>{w=cv.clientWidth;h=cv.clientHeight;cv.width=w*dpr;cv.height=h*dpr;cx.setTransform(dpr,0,0,dpr,0,0);};size();addEventListener('resize',size);
+ const N=26;for(let i=0;i<N;i++)P.push({x:Math.random()*w,y:Math.random()*h,z:.4+Math.random()*.9,g:Math.random()<.34,a:Math.random()*6.28,s:.18+Math.random()*.5});
+ const t0=performance.now();
+ const loop=t=>{if(done)return;cx.clearRect(0,0,w,h);const fade=Math.min(1,(t-t0)/1500);
+  P.forEach(p=>{p.y-=p.s*p.z;p.a+=.01;p.x+=Math.sin(p.a)*.25*p.z;if(p.y<-20){p.y=h+20;p.x=Math.random()*w;}
+   const al=(.14+.3*p.z)*fade;
+   if(p.g){cx.font='800 '+Math.round(14*p.z+6)+'px system-ui';cx.fillStyle='rgba(196,181,253,'+al+')';cx.fillText('₹',p.x,p.y);}
+   else{cx.beginPath();cx.arc(p.x,p.y,1.2*p.z+.4,0,6.28);cx.fillStyle='rgba(165,243,252,'+al+')';cx.shadowBlur=8;cx.shadowColor='rgba(125,211,252,.8)';cx.fill();cx.shadowBlur=0;}});
+  raf=requestAnimationFrame(loop);};
+ raf=requestAnimationFrame(loop);
+})();
+
+/* --- timeline --- */
+function tagCycle(){
+ const sp=[...W.querySelectorAll('.fw-tag span')];let i=0;
+ const step=()=>{if(done||i>=sp.length)return;sp[i].classList.add('on');i++;if(i<sp.length)setTimeout(step,1150);};step();
+}
+async function timeline(){
+ await wait(reduced?100:1900);   // logo draws, wordmark builds
+ tagCycle();
+ if(FULL){
+  await wait(reduced?100:2300);
+  W.classList.add('fw-up');
+  await wait(reduced?100:900);
+  const cards=[...W.querySelectorAll('.fw-card')];
+  for(const c of cards){c.classList.add('in');await wait(reduced?50:260);}
+  await wait(reduced?50:700);
+  W.querySelector('.fw-cta').classList.add('in');W.querySelector('.fw-skip').classList.add('in');
+  await new Promise(r=>{if(goTap)return r();goRes=r;skip=r;});
+ }else{
+  await wait(reduced?100:1700);
+ }
+}
+document.getElementById('fwGo')&&document.getElementById('fwGo').addEventListener('click',()=>{goTap=true;if(goRes)goRes();});
+/* tap anywhere to skip the intro (not the Get-started wait) */
+W.addEventListener('click',e=>{if(FULL&&e.target.id!=='fwGo'&&!W.querySelector('.fw-cta.in'))skip&&skip();if(!FULL)skip&&skip();});
+
+/* --- decide what comes next --- */
+const cfg=()=>{try{const c=JSON.parse(ls.get('firebase_web_config')||'null');return !!(c&&c.apiKey);}catch(_){return false;}};
+const signed=()=>{try{return !!(typeof firebaseUser!=='undefined'&&firebaseUser);}catch(_){return false;}};
+const observed=()=>{try{return !!(typeof authObserverReady!=='undefined'&&authObserverReady);}catch(_){return true;}};
+async function needLogin(){
+ if(!signed()&&cfg()){ // give Firebase a moment to restore a saved session before deciding nobody is signed in
+  const chk=document.getElementById('fwCheck');const t0=Date.now();let shown=false;
+  while(!signed()&&!observed()&&Date.now()-t0<3500){if(!shown&&Date.now()-t0>350){chk&&chk.classList.add('in');shown=true;}await sleep(120);}
+  chk&&chk.classList.remove('in');
+ }
+ if(signed()){ls.del('ft_gate_local');return false;}
+ return ls.get('ft_gate_local')!=='1';
+}
+
+/* --- exit: an iris opens from the logo and reveals what is underneath --- */
+function iris(){
+ return new Promise(res=>{
+  if(reduced){res();return;}
+  const cy=Math.round(W.clientHeight*.38),cx=Math.round(W.clientWidth/2),max=Math.hypot(Math.max(cx,W.clientWidth-cx),Math.max(cy,W.clientHeight-cy))+30,D=900,t0=performance.now();
+  const ease=t=>1-Math.pow(1-t,3);
+  const f=t=>{const p=Math.min(1,(t-t0)/D),r=ease(p)*max;const m='radial-gradient(circle at '+cx+'px '+cy+'px,transparent '+r+'px,#000 '+(r+(p<1?36:0))+'px)';W.style.webkitMaskImage=m;W.style.maskImage=m;if(p<1)requestAnimationFrame(f);else res();};
+  requestAnimationFrame(f);
+ });
+}
+function riseHome(){
+ const h=document.getElementById('hubViewContainer')||document.querySelector('main');if(!h)return;
+ [...h.children].slice(0,9).forEach((c,i)=>{c.style.setProperty('--i',i);c.classList.add('ftw-rise');});
+ setTimeout(()=>[...h.children].forEach(c=>c.classList.remove('ftw-rise')),1800);
+}
+async function leave(login){
+ done=true;cancelAnimationFrame(raf);
+ if(login){try{openAuthModal();}catch(_){}}
+ await iris();
+ W.remove();document.documentElement.classList.remove('ftw-lock');
+ ls.set('ft_welcome_seen','1');
+ if(!login){riseHome();window.__ftGateFlush();return;}
+ // login page is up: the app (and the first-run quest) continues only once it is closed
+ const m=document.getElementById('authModal');
+ const open=()=>m&&getComputedStyle(m).display!=='none'&&!m.classList.contains('hidden');
+ const iv=setInterval(()=>{if(!open()){clearInterval(iv);riseHome();window.__ftGateFlush();}},300);
+}
+(async function run(){
+ try{await timeline();const login=await needLogin();await leave(login);}
+ catch(e){console.warn('welcome',e);try{W.remove();}catch(_){}document.documentElement.classList.remove('ftw-lock');window.__ftGateFlush();}
+})();
+/* remember "Continue in local mode" so the login page is not forced on every launch */
+const o=window.continueInLocalMode;if(typeof o==='function'){window.continueInLocalMode=function(){ls.set('ft_gate_local','1');return o.apply(this,arguments);};}
 })();
 </script>
 </body></html>
