@@ -1047,6 +1047,8 @@ setTimeout(function(){if(!window.__ftGateBooted){var w=document.getElementById('
 #mlApp input,#mlApp select,#mlApp textarea{font:inherit;color:#e8ecf7;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:12px 13px;width:100%;outline:none;font-size:15px}
 #mlApp select option{background:#121a2f}
 #mlApp input:focus,#mlApp select:focus,#mlApp textarea:focus{border-color:#34d399;box-shadow:0 0 0 3px rgba(52,211,153,.18)}
+.ml-wrap{animation:mlIn .55s cubic-bezier(.2,.8,.2,1) both}@keyframes mlIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+#authModal{z-index:6000!important}
 .ml-scroll{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:calc(18px + env(safe-area-inset-top)) 16px calc(112px + env(safe-area-inset-bottom))}
 .ml-wrap{max-width:460px;margin:0 auto}
 .ml-top{display:flex;align-items:flex-start;gap:12px}
@@ -1138,7 +1140,7 @@ setTimeout(function(){if(!window.__ftGateBooted){var w=document.getElementById('
 (function(){
 'use strict';
 /* MyLife hub: a separate layer in front of FinTrack. Own CSS (.ml-*), own data key (mylife_v1). Never writes FinTrack data. */
-var KEY='mylife_v1',REL=window.__ftGateFlush,held=null,shown=false,built=false;
+var KEY='mylife_v1',REL=window.__ftGateFlush,held=null,shown=false,built=false,prepared=false;
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v);}catch(e){return null;}}
 function $(s,r){return (r||document).querySelector(s);}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -1373,8 +1375,10 @@ function doExport(){try{var b=new Blob([JSON.stringify({app:'MyLife',v:1,exporte
 function doImport(ev){var f=ev.target.files[0];if(!f)return;var r=new FileReader();r.onload=function(){try{var j=JSON.parse(r.result);if(!j||j.app!=='MyLife'||!j.data)throw 0;if(!confirm('Replace current MyLife data with this backup?'))return;DATA=j.data;save();render();toast('Imported');}catch(e){toast('Not a MyLife backup file');}};r.readAsText(f);}
 /* ---- gate integration ---- */
 function skipHub(){try{return !!sessionStorage.getItem('ft_refresh_view');}catch(e){return false;}}
+window.__mlPrep=function(){if(prepared||shown||skipHub())return;prepared=true;held=REL;try{showHub();}catch(e){console.warn('MyLife hub',e);held=null;prepared=false;}};
 window.__ftGateFlush=function(){
  if(shown||window.__ftGateDone)return;shown=true;
+ if(prepared)return;
  if(skipHub()){try{REL();}catch(e){}return;}
  held=REL;
  try{showHub();}catch(e){console.warn('MyLife hub',e);held=null;try{REL();}catch(_){}}
@@ -11470,6 +11474,7 @@ function riseHome(){
 }
 async function leave(login){
  done=true;cancelAnimationFrame(raf);
+ try{window.__mlPrep&&window.__mlPrep();}catch(_){}
  if(login){try{openAuthModal();}catch(_){}}
  await iris();
  W.remove();document.documentElement.classList.remove('ftw-lock');
