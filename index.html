@@ -1137,6 +1137,19 @@ html.ml-on .aurora-bg,html.ml-on .aurora-bg *{animation:none!important}
 #mlBackChip{width:36px;height:36px;border-radius:12px;border:1px solid rgba(52,211,153,.4);background:rgba(52,211,153,.12);color:#34d399;display:inline-grid;place-items:center;font-size:15px;flex:none;margin-right:6px}
 @media(prefers-reduced-motion:reduce){.ml-mod,.ml-sp{transition:none}}
 .ml-eye2{width:34px;height:34px;border-radius:11px;background:rgba(255,255,255,.08);display:grid;place-items:center;font-size:14px;color:#b7c4e0}
+
+.ml-note{font-size:12.5px;color:#8e9ab8;line-height:1.45;margin:0 0 10px}
+.ml-fld{display:flex;align-items:center;gap:6px;padding:10px 4px;border-top:1px solid rgba(255,255,255,.08)}
+.ml-fld .t{flex:1;min-width:0}.ml-fld .t b{display:block;font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ml-fld .t span{font-size:11.5px;color:#8e9ab8}
+.ml-fld button,.ml-file button{width:34px;height:34px;border-radius:11px;background:rgba(255,255,255,.07);display:grid;place-items:center;font-size:13px;flex:none}
+.ml-fld button:disabled{opacity:.3}
+.ml-chk{display:flex!important;align-items:center;gap:10px;text-transform:none!important;letter-spacing:0!important;font-size:14.5px!important;color:#e8ecf7!important;margin:0!important}
+#mlApp .ml-chk input{width:22px;height:22px;padding:0;accent-color:#34d399;flex:none}
+.ml-files{display:flex;flex-direction:column;gap:8px}
+.ml-file{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:14px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1)}
+.ml-file>i{font-size:18px;color:#7dd3fc;width:22px;text-align:center}
+.ml-file .t{flex:1;min-width:0}.ml-file .t b{display:block;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ml-file .t span{font-size:11.5px;color:#8e9ab8}
+.ml-upl{display:flex;align-items:center;justify-content:center;gap:8px;padding:12px;border-radius:14px;border:1.5px dashed rgba(255,255,255,.22);font-weight:800;font-size:13.5px;color:#cfe3ff;cursor:pointer;text-transform:none!important;letter-spacing:0!important;margin:0!important}
 </style>
 <script id="ml-hub">
 (function(){
@@ -1195,10 +1208,32 @@ var MODS=[
 ];
 function mod(id){for(var i=0;i<MODS.length;i++)if(MODS[i].id===id)return MODS[i];}
 function tabDef(t){return t.same?(function(){for(var m=0;m<MODS.length;m++)for(var j=0;j<MODS[m].tabs.length;j++)if(MODS[m].tabs[j].id===t.same)return MODS[m].tabs[j];})():t;}
+
+MODS.forEach(function(m){m.tabs.forEach(function(x){x._k=m.id+'.'+x.id;});});
+(function(){var ATT={'vehicle.veh':'Papers (RC, insurance copy)','vehicle.svc':'Invoice','vehicle.fuel':'Bill','docs.docs':'Scan / file','home.ast':'Invoice & warranty card','home.bill':'Bill copy','travel.trip':'Tickets & bookings'};MODS.forEach(function(m){m.tabs.forEach(function(x){if(ATT[x._k]&&x.fields)x.fields.push(F('files',ATT[x._k],'file'));});});})();
+/* ---- editable field schema (per tab) ---- */
+function sch(t){var A=DATA.__schema||(DATA.__schema={});return A[t._k]||(A[t._k]={hidden:[],ov:{},custom:[],order:[]});}
+function eff(t){var sc=(DATA.__schema||{})[t._k],base=t.fields||[];if(!sc)return base;
+ var out=base.filter(function(f){return (sc.hidden||[]).indexOf(f.k)<0;}).map(function(f){var o=(sc.ov||{})[f.k];if(!o)return f;var g={};for(var i in f)g[i]=f[i];for(var j in o)g[j]=o[j];return g;}).concat(sc.custom||[]);
+ if(sc.order&&sc.order.length)out.sort(function(a,b){var x=sc.order.indexOf(a.k),y=sc.order.indexOf(b.k);return (x<0?999:x)-(y<0?999:y);});
+ return out;}
+var TYPES=[['text','Short text'],['area','Long text'],['number','Number'],['date','Date'],['select','Dropdown'],['check','Yes / No'],['url','Link'],['file','Attachments']];
+function tname(x){for(var i=0;i<TYPES.length;i++)if(TYPES[i][0]===x)return TYPES[i][1];return x;}
+/* ---- attachments (IndexedDB, device only) ---- */
+var _db=null;
+function idb(){return new Promise(function(res,rej){if(_db)return res(_db);if(!window.indexedDB)return rej(new Error('IndexedDB unavailable'));var r=indexedDB.open('mylife_files',1);r.onupgradeneeded=function(){r.result.createObjectStore('f');};r.onsuccess=function(){_db=r.result;res(_db);};r.onerror=function(){rej(r.error);};});}
+function idbTx(mode,fn){return idb().then(function(db){return new Promise(function(res,rej){var tx=db.transaction('f',mode),rq=fn(tx.objectStore('f'));tx.oncomplete=function(){res(rq&&rq.result);};tx.onerror=tx.onabort=function(){rej(tx.error||new Error('storage error'));};});});}
+function idbPut(id,blob){return idbTx('readwrite',function(o){return o.put(blob,id);});}
+function idbGet(id){return idbTx('readonly',function(o){return o.get(id);});}
+function idbDel(id){return idbTx('readwrite',function(o){return o.delete(id);});}
+function idbClear(){return idbTx('readwrite',function(o){return o.clear();});}
+function itemFileIds(it){var o=[];Object.keys(it).forEach(function(k){var v=it[k];if(Array.isArray(v))v.forEach(function(x){if(x&&x.id&&x.name)o.push(x.id);});});return o;}
+function sz(n){return n>1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';}
+var FM=null,ED=null;
 function val(i,p){return typeof p==='function'?p(i):i[p];}
 function titleOf(t,i){var v=val(i,t.title);return v||'Untitled';}
 /* ---- alerts ---- */
-function alertsFor(m){var out=[];m.tabs.forEach(function(t0){if(t0.cal)return;var t=tabDef(t0);if(t0.same)return;coll(t.coll).forEach(function(it){if(t.done&&it.done)return;t.fields.forEach(function(f){if(!f.al||!it[f.k])return;var d=parse(it[f.k]);if(!d)return;var rolled=false;if(t.roll&&f.t==='date'&&(f.k==='date'||f.k==='due')){var nd=roll(d,it[t.roll]);rolled=nd!==d;d=nd;}var dd=diff(d);if(dd>60||dd<-30)return;if(rolled&&dd<0)return;out.push({mod:m,tab:t0.id,item:it,id:it.id,title:titleOf(t,it),label:f.al,date:d,days:dd});});});});return out;}
+function alertsFor(m){var out=[];m.tabs.forEach(function(t0){if(t0.cal)return;var t=tabDef(t0);if(t0.same)return;coll(t.coll).forEach(function(it){if(t.done&&it.done)return;eff(t).forEach(function(f){if(!f.al||!it[f.k])return;var d=parse(it[f.k]);if(!d)return;var rolled=false;if(t.roll&&f.t==='date'&&(f.k==='date'||f.k==='due')){var nd=roll(d,it[t.roll]);rolled=nd!==d;d=nd;}var dd=diff(d);if(dd>60||dd<-30)return;if(rolled&&dd<0)return;out.push({mod:m,tab:t0.id,item:it,id:it.id,title:titleOf(t,it),label:f.al,date:d,days:dd});});});});return out;}
 function allAlerts(){var a=[];MODS.forEach(function(m){a=a.concat(alertsFor(m));});a.sort(function(x,y){return x.days-y.days;});return a;}
 /* ---- FinTrack summary (read-only) ---- */
 function fin(){var r={bal:0,inflow:0,spent:0,pts:[],ok:false};try{var bm=typeof calculateAccountBalances==='function'?calculateAccountBalances():{};r.bal=Object.keys(bm||{}).reduce(function(s,x){return s+(Number(bm[x])||0);},0);var rec=(typeof expenseRecords!=='undefined'&&Array.isArray(expenseRecords))?expenseRecords:[];var cm=key(today()).slice(0,7),net={};rec.forEach(function(x){if(!x||!x.date)return;var ty=String(x.type||'').toLowerCase(),a=Number(x.amount)||0;if(String(x.date).slice(0,7)===cm){if(ty==='income')r.inflow+=a;else if(ty==='expense')r.spent+=a;}var s=ty==='income'?a:ty==='expense'?-a:0;net[x.date]=(net[x.date]||0)+s;});var run=0,d0=addDays(today(),-29);for(var i=0;i<30;i++){var kk=key(addDays(d0,i));run+=net[kk]||0;r.pts.push(run);}r.ok=rec.length>0;}catch(e){}return r;}
@@ -1214,6 +1249,7 @@ function build(){
  root.innerHTML='<div class="ml-scroll" id="mlMain"></div><nav class="ml-nav" id="mlNav"></nav><section class="ml-mod" id="mlMod"></section><div class="ml-sheet" id="mlSheet"><div class="ml-sp" id="mlSP"></div></div><div class="ml-toast" id="mlToast"></div>';
  document.body.appendChild(root);
  root.addEventListener('click',onClick);
+ root.addEventListener('change',function(e){var x=e.target;if(x.dataset&&x.dataset.fk){addFiles(x.dataset.fk,x.files);x.value='';}else if(x.id==='mlFT')edToggle();});
  root.addEventListener('input',function(e){if(e.target.id==='mlQ')renderSearch(e.target.value);});
  var hdr=document.querySelector('header .flex.items-center.justify-between');
  if(hdr&&!$('#mlBackChip')){var b=document.createElement('button');b.id='mlBackChip';b.type='button';b.title='MyLife home';b.setAttribute('aria-label','Back to MyLife');b.innerHTML='<i class="fa-solid fa-grip"></i>';b.addEventListener('click',function(e){e.stopPropagation();showHub();});var right=hdr.lastElementChild;if(right&&right!==hdr.firstElementChild)right.insertBefore(b,right.firstChild);else hdr.appendChild(b);}
@@ -1267,13 +1303,13 @@ function settingsHTML(){
  var u=null;try{u=typeof firebaseUser!=='undefined'?firebaseUser:null;}catch(e){}
  var who=u?(u.email||u.displayName||'Signed in'):'Local mode (not signed in)';
  var h='<div class="ml-wrap"><div class="ml-hi"><h1>Settings</h1><p>MyLife &amp; data</p></div><div class="ml-sec" style="font-size:14px;color:#8e9ab8">Account</div><div class="ml-card ml-set"><div class="row"><div class="ml-bub" style="background:#059669"><i class="fa-solid fa-user"></i></div><div class="t"><b>'+esc(who)+'</b><span>FinTrack sign-in and cloud sync are managed inside FinTrack.</span></div></div><button class="row" data-a="finprofile"><div class="ml-bub" style="background:#4f46e5"><i class="fa-solid fa-id-card"></i></div><div class="t"><b>Open FinTrack profile &amp; sync</b><span>Sign in, sync, email reports, theme</span></div><i class="fa-solid fa-chevron-right"></i></button></div>';
- h+='<div class="ml-sec" style="font-size:14px;color:#8e9ab8">MyLife data</div><div class="ml-card ml-set"><div class="row"><div class="t"><b>Stored on this device</b><span>Vehicles, documents, dates and the other modules are saved in this browser for now. Cloud sync for them is a planned next step. FinTrack data is separate and unchanged.</span></div></div><button class="row" data-a="export"><div class="ml-bub" style="background:#0ea5e9"><i class="fa-solid fa-download"></i></div><div class="t"><b>Export MyLife data</b><span>Download a JSON backup</span></div></button><button class="row" data-a="import"><div class="ml-bub" style="background:#8b5cf6"><i class="fa-solid fa-upload"></i></div><div class="t"><b>Import MyLife data</b><span>Restore from a backup file</span></div></button><button class="row" data-a="wipe"><div class="ml-bub" style="background:#e11d48"><i class="fa-solid fa-trash"></i></div><div class="t"><b>Clear MyLife data</b><span>Does not touch FinTrack</span></div></button></div><input type="file" id="mlFile" accept="application/json" style="display:none"></div>';
+ h+='<div class="ml-sec" style="font-size:14px;color:#8e9ab8">MyLife data</div><div class="ml-card ml-set"><div class="row"><div class="t"><b>Stored on this device</b><span>Vehicles, documents, dates and the other modules are saved in this browser for now. Cloud sync for them is a planned next step. FinTrack data is separate and unchanged.</span></div></div><button class="row" data-a="export"><div class="ml-bub" style="background:#0ea5e9"><i class="fa-solid fa-download"></i></div><div class="t"><b>Export MyLife data</b><span>JSON backup of entries and your custom fields (attachments are not included)</span></div></button><button class="row" data-a="import"><div class="ml-bub" style="background:#8b5cf6"><i class="fa-solid fa-upload"></i></div><div class="t"><b>Import MyLife data</b><span>Restore from a backup file</span></div></button><button class="row" data-a="wipe"><div class="ml-bub" style="background:#e11d48"><i class="fa-solid fa-trash"></i></div><div class="t"><b>Clear MyLife data</b><span>Does not touch FinTrack</span></div></button></div><input type="file" id="mlFile" accept="application/json" style="display:none"></div>';
  return h;}
 function renderSearch(q){
  q=(q||'').trim().toLowerCase();var res=$('#mlRes'),body=$('#mlHomeBody');if(!res)return;
  if(!q){res.innerHTML='';body.style.display='';return;}
  body.style.display='none';var out=[];
- MODS.forEach(function(m){m.tabs.forEach(function(t0){if(t0.cal||t0.same)return;coll(t0.coll).forEach(function(it){var hay=Object.keys(it).map(function(x){return it[x];}).join(' ').toLowerCase();if(hay.indexOf(q)>-1)out.push({m:m,t:t0,it:it});});});});
+ MODS.forEach(function(m){m.tabs.forEach(function(t0){if(t0.cal||t0.same)return;coll(t0.coll).forEach(function(it){var hay=Object.keys(it).map(function(x){return Array.isArray(it[x])?'':it[x];}).join(' ').toLowerCase();if(hay.indexOf(q)>-1)out.push({m:m,t:t0,it:it});});});});
  res.innerHTML=out.length?out.slice(0,30).map(function(o){return '<button class="ml-item" data-a="alert" data-m="'+o.m.id+'" data-t="'+o.t.id+'" data-i="'+o.it.id+'"><div class="ml-bub" style="background:linear-gradient(135deg,'+o.m.c1+','+o.m.c2+')"><i class="fa-solid '+o.m.ic+'"></i></div><div class="t"><b>'+esc(titleOf(o.t,o.it))+'</b><span>'+esc(o.m.n)+' · '+esc(o.t.l)+'</span></div></button>';}).join(''):'<div class="ml-empty">No matches in MyLife. FinTrack records are searched inside FinTrack.</div>';
 }
 /* ---- module page ---- */
@@ -1288,7 +1324,7 @@ function openMod(id,tabId,itemId,prefill){
 function curTab(){var m=mod(S.mod);return m.tabs[S.tab];}
 function renderMod(){
  var m=mod(S.mod),el=$('#mlMod');if(!m)return;var t0=curTab(),t=tabDef(t0);
- var h='<div class="ml-scroll" style="--c1:'+m.c1+';--c2:'+m.c2+'"><div class="ml-wrap"><div class="ml-mh"><button class="ml-ic" data-a="back" aria-label="Back"><i class="fa-solid fa-arrow-left"></i></button><div class="ti" style="background:linear-gradient(135deg,'+m.c1+','+m.c2+')"><i class="fa-solid '+m.ic+'"></i></div><h2>'+m.n+'</h2>'+(t0.cal?'':'<button class="ml-ic" data-a="add" aria-label="Add"><i class="fa-solid fa-plus"></i></button>')+'</div>';
+ var h='<div class="ml-scroll" style="--c1:'+m.c1+';--c2:'+m.c2+'"><div class="ml-wrap"><div class="ml-mh"><button class="ml-ic" data-a="back" aria-label="Back"><i class="fa-solid fa-arrow-left"></i></button><div class="ti" style="background:linear-gradient(135deg,'+m.c1+','+m.c2+')"><i class="fa-solid '+m.ic+'"></i></div><h2>'+m.n+'</h2>'+(t0.cal?'':'<button class="ml-ic" data-a="fields" aria-label="Customise fields"><i class="fa-solid fa-sliders"></i></button><button class="ml-ic" data-a="add" aria-label="Add"><i class="fa-solid fa-plus"></i></button>')+'</div>';
  if(m.tabs.length>1)h+='<div class="ml-tabs">'+m.tabs.map(function(x,i){return '<button class="'+(i===S.tab?'on':'')+'" data-a="tab" data-i="'+i+'">'+x.l+'</button>';}).join('')+'</div>';
  h+=t0.cal?calHTML(m):listHTML(m,t0,t);
  el.innerHTML=h+'</div></div>';
@@ -1299,12 +1335,12 @@ function listHTML(m,t0,t){
  else if(t0.tf==='upcoming')items=items.filter(function(i){return !i.done&&i.due&&i.due>td;});
  var h='';
  if(t.chips){var cats=[];coll(t.coll).forEach(function(i){if(i[t.chips]&&cats.indexOf(i[t.chips])<0)cats.push(i[t.chips]);});if(cats.length>1){h+='<div class="ml-tabs" style="margin-top:6px"><button class="'+(!S.cat?'on':'')+'" data-a="cat" data-v="">All</button>'+cats.map(function(c){return '<button class="'+(S.cat===c?'on':'')+'" data-a="cat" data-v="'+esc(c)+'">'+esc(c)+'</button>';}).join('')+'</div>';}if(S.cat)items=items.filter(function(i){return i[t.chips]===S.cat;});}
- var df=t.fields.filter(function(f){return f.al;})[0];
+ var df=eff(t).filter(function(f){return f.al;})[0];
  items.sort(function(a,b){if(t.done&&!!a.done!==!!b.done)return a.done?1:-1;if(df){var x=a[df.k]||'9999',y=b[df.k]||'9999';if(x!==y)return x<y?-1:1;}return (b.created||0)-(a.created||0);});
  if(!items.length)return h+'<div class="ml-empty"><i class="fa-solid '+m.ic+'"></i>'+(t0.tf==='today'?'Nothing due today. Enjoy it, or add a task.':'No '+t.noun+'s yet. Tap below to add your first one.')+'</div><button class="ml-add" data-a="add">+ Add '+t.noun+'</button>';
  items.forEach(function(i){
-  var subs=(t.sub||[]).map(function(p){return val(i,p);}).filter(Boolean).join(' · ');
-  var chips='';t.fields.forEach(function(f){if(!f.al||!i[f.k]||i.done)return;var d=parse(i[f.k]);if(!d)return;if(t.roll&&(f.k==='date'||f.k==='due'))d=roll(d,i[t.roll]);chips+=chip(diff(d),f.al);});
+  var subs=(t.sub||[]).map(function(p){return val(i,p);}).filter(Boolean).concat(eff(t).filter(function(f){return f.c&&f.t!=='file'&&f.t!=='area'&&i[f.k];}).slice(0,2).map(function(f){return f.t==='check'?f.l:f.l+': '+i[f.k];})).join(' · ');
+  var chips='';eff(t).forEach(function(f){if(!f.al||!i[f.k]||i.done)return;var d=parse(i[f.k]);if(!d)return;if(t.roll&&(f.k==='date'||f.k==='due'))d=roll(d,i[t.roll]);chips+=chip(diff(d),f.al);});eff(t).forEach(function(f){if(f.t==='file'&&Array.isArray(i[f.k])&&i[f.k].length)chips+='<span class="ml-chip"><i class="fa-solid fa-paperclip"></i> '+i[f.k].length+'</span>';});
   h+='<div class="ml-item'+(i.done?' dn':'')+'" data-a="edit" data-i="'+i.id+'">'+(t.done?'<span class="ml-ck" data-a="done" data-i="'+i.id+'"><i class="fa-solid fa-check"></i></span>':'')+'<div class="t"><b>'+esc(titleOf(t,i))+'</b>'+(subs?'<span>'+esc(subs)+'</span>':'')+(chips?'<div class="ch">'+chips+'</div>':'')+'</div>'+(t.money&&i[t.money]?'<div class="rt">'+inr(i[t.money])+'</div>':'')+'</div>';
  });
  return h+'<button class="ml-add" data-a="add">+ Add '+t.noun+'</button>';
@@ -1315,7 +1351,7 @@ function calHTML(m){
  var y=S.cal.getFullYear(),mo=S.cal.getMonth(),first=new Date(y,mo,1,12),start=first.getDay(),dim=new Date(y,mo+1,0).getDate();
  var occ={},oth={};
  coll('dates').forEach(function(i){var d=parse(i.date);if(!d)return;if(i.rep==='Yearly'){if(d.getMonth()===mo){var kk=y+'-'+pad(mo+1)+'-'+pad(d.getDate());(occ[kk]=occ[kk]||[]).push(i);}}else if(d.getFullYear()===y&&d.getMonth()===mo)(occ[i.date]=occ[i.date]||[]).push(i);});
- MODS.forEach(function(mm){if(mm.id==='dates'||mm.id==='tasks')return;mm.tabs.forEach(function(t){if(t.cal||t.same)return;coll(t.coll).forEach(function(i){t.fields.forEach(function(f){if(f.al&&i[f.k]&&i[f.k].slice(0,7)===y+'-'+pad(mo+1))(oth[i[f.k]]=oth[i[f.k]]||[]).push({t:titleOf(t,i),l:f.al,m:mm});});});});});
+ MODS.forEach(function(mm){if(mm.id==='dates'||mm.id==='tasks')return;mm.tabs.forEach(function(t){if(t.cal||t.same)return;coll(t.coll).forEach(function(i){eff(t).forEach(function(f){if(f.al&&i[f.k]&&i[f.k].slice(0,7)===y+'-'+pad(mo+1))(oth[i[f.k]]=oth[i[f.k]]||[]).push({t:titleOf(t,i),l:f.al,m:mm});});});});});
  var h='<div class="ml-cal"><div class="hd"><button class="ml-ic" data-a="cmon" data-v="-1" aria-label="Previous month"><i class="fa-solid fa-chevron-left"></i></button><span>'+['January','February','March','April','May','June','July','August','September','October','November','December'][mo]+' '+y+'</span><button class="ml-ic" data-a="cmon" data-v="1" aria-label="Next month"><i class="fa-solid fa-chevron-right"></i></button></div><div class="g">'+['S','M','T','W','T','F','S'].map(function(x){return '<span>'+x+'</span>';}).join('');
  for(var b=0;b<start;b++)h+='<button class="o" disabled></button>';
  var tk=key(now);
@@ -1330,15 +1366,79 @@ function calHTML(m){
 }
 /* ---- add/edit form ---- */
 function sheetOpen(html){var s=$('#mlSheet');$('#mlSP').innerHTML=html;s.classList.add('on');requestAnimationFrame(function(){requestAnimationFrame(function(){s.classList.add('in');});});push('sheet');}
+function fieldHTML(f,v){
+ var c,nm=esc(f.k);
+ if(f.t==='select'){var o=f.o||[];c='<select name="'+nm+'"><option value="">—</option>'+o.map(function(x){return '<option'+(v===x?' selected':'')+'>'+esc(x)+'</option>';}).join('')+'</select>';}
+ else if(f.t==='area')c='<textarea name="'+nm+'" rows="3">'+esc(v)+'</textarea>';
+ else if(f.t==='check')return '<div class="ml-f"><label class="ml-chk"><input type="checkbox" name="'+nm+'"'+(v==='Yes'?' checked':'')+'> <span>'+esc(f.l)+'</span></label></div>';
+ else if(f.t==='file')return '<div class="ml-f"><label>'+esc(f.l)+'</label><div class="ml-files" id="mlFiles_'+nm+'"></div></div>';
+ else c='<input name="'+nm+'" type="'+(f.t==='number'?'number" inputmode="decimal':f.t==='url'?'url':f.t==='date'?'date':'text')+'" value="'+esc(v)+'" placeholder="'+esc(f.ph||'')+'"'+(f.r?' required':'')+'>';
+ return '<div class="ml-f"><label>'+esc(f.l)+(f.r?' *':'')+'</label>'+c+'</div>';
+}
+function renderFiles(k){
+ var box=$('#mlFiles_'+k);if(!box||!FM)return;var l=FM.files[k]||[];
+ box.innerHTML=l.map(function(x){var ic=/^image\//.test(x.type)?'fa-image':/pdf/.test(x.type)?'fa-file-pdf':'fa-file';return '<div class="ml-file"><i class="fa-solid '+ic+'"></i><div class="t"><b>'+esc(x.name)+'</b><span>'+sz(x.size)+(FM.pending[x.id]?' · not saved yet':'')+'</span></div><button type="button" data-a="fdl" data-k="'+esc(k)+'" data-id="'+x.id+'" aria-label="Download"><i class="fa-solid fa-download"></i></button>'+(/^image\/|pdf/.test(x.type)?'<button type="button" data-a="fop" data-k="'+esc(k)+'" data-id="'+x.id+'" aria-label="Open"><i class="fa-solid fa-arrow-up-right-from-square"></i></button>':'')+'<button type="button" data-a="frm" data-k="'+esc(k)+'" data-id="'+x.id+'" aria-label="Remove"><i class="fa-solid fa-xmark"></i></button></div>';}).join('')+'<label class="ml-upl"><i class="fa-solid fa-paperclip"></i> Add file<input type="file" multiple data-fk="'+esc(k)+'" style="display:none"></label>';
+}
+function addFiles(k,list){
+ if(!FM)return;var arr=FM.files[k]||(FM.files[k]=[]);
+ for(var n=0;n<list.length;n++){var f=list[n];if(f.size>25*1048576){toast(f.name+' is over 25 MB');continue;}var id=uid()+n;arr.push({id:id,name:f.name,size:f.size,type:f.type||'application/octet-stream'});FM.pending[id]=f;}
+ try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist();}catch(e){}
+ renderFiles(k);
+}
+function fileBlob(id){return FM&&FM.pending[id]?Promise.resolve(FM.pending[id]):idbGet(id);}
+function fileGo(k,id,open){
+ var meta=((FM&&FM.files[k])||[]).filter(function(x){return x.id===id;})[0];if(!meta)return;
+ fileBlob(id).then(function(bl){if(!bl){toast('File not found on this device');return;}var u=URL.createObjectURL(bl.type?bl:new Blob([bl],{type:meta.type})),a=document.createElement('a');a.href=u;if(open){a.target='_blank';a.rel='noopener';}else a.download=meta.name;document.body.appendChild(a);a.click();setTimeout(function(){a.remove();URL.revokeObjectURL(u);},open?60000:1000);}).catch(function(){toast('Could not read the file');});
+}
 function openForm(id,pre){
  var m=mod(S.mod),t0=curTab(),t=tabDef(t0);if(t0.cal){t0=m.tabs[1];t=t0;}
  var it=id?coll(t.coll).filter(function(x){return x.id===id;})[0]:null;if(id&&!it)return;
+ var flds=eff(t);FM={files:{},pending:{},removed:[]};
  var h='<h3>'+(it?'Edit ':'Add ')+t.noun+'</h3><form id="mlForm" autocomplete="off">';
- t.fields.forEach(function(f){var v=it?it[f.k]:(pre&&pre[f.k]!=null?pre[f.k]:''),c;if(f.t==='select')c='<select name="'+f.k+'">'+(f.o||[]).map(function(o){return '<option'+((v||f.o[0])===o?' selected':'')+'>'+esc(o)+'</option>';}).join('')+'</select>';else if(f.t==='area')c='<textarea name="'+f.k+'" rows="2">'+esc(v)+'</textarea>';else c='<input name="'+f.k+'" type="'+(f.t==='number'?'number" inputmode="decimal':f.t)+'" value="'+esc(v)+'" placeholder="'+esc(f.ph||'')+'"'+(f.r?' required':'')+'>';h+='<div class="ml-f"><label>'+esc(f.l)+(f.r?' *':'')+'</label>'+c+'</div>';});
+ flds.forEach(function(f){var v=it?it[f.k]:(pre&&pre[f.k]!=null?pre[f.k]:'');if(f.t==='file')FM.files[f.k]=Array.isArray(v)?v.slice():[];else if(f.t==='select'&&!it&&!v&&f.o&&!pre)v=f.o[0];h+=fieldHTML(f,v);});
  h+='<div class="ml-fr">'+(it?'<button type="button" class="ml-del" data-a="del" data-i="'+it.id+'" aria-label="Delete"><i class="fa-solid fa-trash"></i></button>':'')+'<button type="button" class="ml-cancel" data-a="back">Cancel</button><button type="submit" class="ml-save">Save</button></div></form>';
  sheetOpen(h);
- var fm=$('#mlForm');fm.addEventListener('submit',function(e){e.preventDefault();var o=it||{id:uid(),created:Date.now()};t.fields.forEach(function(f){var el=fm.elements[f.k];if(el)o[f.k]=String(el.value||'').trim();});var rq=t.fields.filter(function(f){return f.r&&!o[f.k];})[0];if(rq){toast(rq.l+' is required');return;}if(!it)coll(t.coll).unshift(o);save();back();setTimeout(function(){render();toast(it?'Saved':'Added');},60);});
+ flds.forEach(function(f){if(f.t==='file')renderFiles(f.k);});
+ var fm=$('#mlForm');fm.addEventListener('submit',function(e){e.preventDefault();
+  var o=it||{id:uid(),created:Date.now()};
+  flds.forEach(function(f){if(f.t==='file'){o[f.k]=FM.files[f.k]||[];return;}var el=fm.elements[f.k];if(!el)return;o[f.k]=f.t==='check'?(el.checked?'Yes':''):String(el.value||'').trim();});
+  var rq=flds.filter(function(f){return f.r&&f.t!=='check'&&f.t!=='file'&&!o[f.k];})[0];if(rq){toast(rq.l+' is required');return;}
+  var keep={};itemFileIds(o).forEach(function(x){keep[x]=1;});
+  var jobs=Object.keys(FM.pending).filter(function(x){return keep[x];}).map(function(x){return idbPut(x,FM.pending[x]);}).concat(FM.removed.map(function(x){return idbDel(x).catch(function(){});}));
+  Promise.all(jobs).then(function(){if(!it)coll(t.coll).unshift(o);save();back();setTimeout(function(){render();toast(it?'Saved':'Added');},60);}).catch(function(){toast('Could not store a file. Storage may be full.');});
+ });
 }
+/* ---- customise fields ---- */
+function mgrHTML(){
+ var t=tabDef(curTab()),fl=eff(t);
+ var h='<h3>Customise fields</h3><p class="ml-note">These are the fields on the “'+esc(curTab().l)+'” form. Add your own, rename, reorder or remove any of them. Existing entries keep their data.</p>';
+ fl.forEach(function(f,n){var main=typeof t.title==='string'&&f.k===t.title;h+='<div class="ml-fld"><div class="t"><b>'+esc(f.l)+'</b><span>'+tname(f.t)+(main?' · main title':'')+(f.r?' · required':'')+(f.al?' · reminder':'')+(f.c?' · custom':'')+'</span></div><button type="button" data-a="fldup" data-k="'+esc(f.k)+'"'+(n?'':' disabled')+' aria-label="Move up"><i class="fa-solid fa-arrow-up"></i></button><button type="button" data-a="flddn" data-k="'+esc(f.k)+'"'+(n<fl.length-1?'':' disabled')+' aria-label="Move down"><i class="fa-solid fa-arrow-down"></i></button><button type="button" data-a="fldedit" data-k="'+esc(f.k)+'" aria-label="Edit"><i class="fa-solid fa-pen"></i></button>'+(main?'':'<button type="button" data-a="flddel" data-k="'+esc(f.k)+'" aria-label="Delete"><i class="fa-solid fa-trash"></i></button>')+'</div>';});
+ return h+'<button type="button" class="ml-add" data-a="fldadd" style="margin-top:14px">+ Add field</button><div class="ml-fr"><button type="button" class="ml-cancel" data-a="fldreset">Reset to default</button><button type="button" class="ml-save" data-a="back">Done</button></div>';
+}
+function mgrShow(){$('#mlSP').innerHTML=mgrHTML();ED=null;}
+function edHTML(k){
+ var t=tabDef(curTab()),f=k?eff(t).filter(function(x){return x.k===k;})[0]:null;ED={k:k,f:f};
+ var ty=f?f.t:'text',main=f&&typeof t.title==='string'&&f.k===t.title;
+ return '<h3>'+(f?'Edit field':'New field')+'</h3><div class="ml-f"><label>Field name</label><input id="mlFL" value="'+esc(f?f.l:'')+'" placeholder="e.g. Chassis number"></div><div class="ml-f"><label>Type</label><select id="mlFT"'+(f?' disabled':'')+'>'+TYPES.map(function(x){return '<option value="'+x[0]+'"'+(x[0]===ty?' selected':'')+'>'+x[1]+'</option>';}).join('')+'</select>'+(f?'<p class="ml-note">Type is fixed once created. Delete and re-add the field to change it.</p>':'')+'</div><div class="ml-f" id="mlFOw"><label>Dropdown options (one per line)</label><textarea id="mlFO" rows="4">'+esc(f&&f.o?f.o.join('\n'):'')+'</textarea></div><div class="ml-f" id="mlFRw"><label class="ml-chk"><input type="checkbox" id="mlFR"'+(f&&f.r?' checked':'')+(main?' disabled':'')+'> <span>Required</span></label></div><div class="ml-f" id="mlFAw"><label class="ml-chk"><input type="checkbox" id="mlFA"'+(f&&f.al?' checked':'')+'> <span>Remind me before this date (shows in Alerts and the calendar)</span></label></div><div class="ml-fr"><button type="button" class="ml-cancel" data-a="fldcancel">Cancel</button><button type="button" class="ml-save" data-a="fldsave">Save field</button></div>';
+}
+function edToggle(){var ty=$('#mlFT')?$('#mlFT').value:'text';var d=function(id,on){var e=$(id);if(e)e.style.display=on?'':'none';};d('#mlFOw',ty==='select');d('#mlFAw',ty==='date');d('#mlFRw',ty!=='check'&&ty!=='file');}
+function edShow(k){$('#mlSP').innerHTML=edHTML(k);edToggle();}
+function edSave(){
+ var t=tabDef(curTab()),sc=sch(t),lab=($('#mlFL').value||'').trim(),ty=$('#mlFT').value;
+ if(!lab){toast('Give the field a name');return;}
+ var opts=($('#mlFO').value||'').split(/\n|,/).map(function(x){return x.trim();}).filter(Boolean);
+ if(ty==='select'&&!opts.length){toast('Add at least one option');return;}
+ var req=$('#mlFR')&&$('#mlFR').checked&&ty!=='check'&&ty!=='file',al=ty==='date'&&$('#mlFA').checked;
+ if(ED.k){var cu=sc.custom.filter(function(x){return x.k===ED.k;})[0];
+  if(cu){cu.l=lab;cu.o=ty==='select'?opts:cu.o;cu.r=req?1:0;cu.al=al?lab:'';}
+  else{var base=(t.fields||[]).filter(function(x){return x.k===ED.k;})[0],ov=sc.ov[ED.k]||(sc.ov[ED.k]={});ov.l=lab;if(base&&base.t==='select')ov.o=opts;if(!(typeof t.title==='string'&&ED.k===t.title))ov.r=req?1:0;if(base&&base.t==='date')ov.al=al?((base.al)||lab):'';}
+ }else{sc.custom.push({k:'c_'+uid(),l:lab,t:ty,o:ty==='select'?opts:undefined,r:req?1:0,al:al?lab:'',c:1});}
+ save();mgrShow();renderMod();toast('Field saved');
+}
+function fldMove(k,dir){var t=tabDef(curTab()),sc=sch(t),keys=eff(t).map(function(f){return f.k;}),i=keys.indexOf(k),j=i+dir;if(i<0||j<0||j>=keys.length)return;var x=keys[i];keys[i]=keys[j];keys[j]=x;sc.order=keys;save();mgrShow();}
+function fldDelete(k){var t=tabDef(curTab()),sc=sch(t),f=eff(t).filter(function(x){return x.k===k;})[0];if(!f)return;if(typeof t.title==='string'&&k===t.title){toast('This is the main title field');return;}if(!confirm('Remove the field “'+f.l+'”? Values already saved in entries are kept but hidden.'))return;
+ var cu=sc.custom.filter(function(x){return x.k===k;})[0];if(cu)sc.custom=sc.custom.filter(function(x){return x.k!==k;});else if(sc.hidden.indexOf(k)<0)sc.hidden.push(k);save();mgrShow();renderMod();}
+function fldReset(){var t=tabDef(curTab());if(!confirm('Reset this form to its default fields? Your custom fields will be removed from the form.'))return;if(DATA.__schema)delete DATA.__schema[t._k];save();mgrShow();renderMod();}
 function quickSheet(){
  var h='<h3>Quick add</h3><div class="ml-grid">';
  var Q=[['vehicle','veh','Vehicle'],['docs','docs','Document'],['dates','occ','Occasion'],['tasks','td','Task'],['bucket','bk','Bucket item'],['basket','wish','Wish'],['home','bill','Bill'],['travel','trip','Trip']];
@@ -1359,16 +1459,28 @@ function onClick(e){
  else if(a==='cat'){S.cat=el.dataset.v;renderMod();}
  else if(a==='add')openForm(null);
  else if(a==='edit'){if(el.dataset.tab){var m=mod(S.mod);m.tabs.forEach(function(x,i){if(x.id===el.dataset.tab)S.tab=i;});renderMod();}openForm(el.dataset.i);}
- else if(a==='del'){var t=tabDef(curTab());if(confirm('Delete this '+t.noun+'?')){DATA[t.coll]=coll(t.coll).filter(function(x){return x.id!==el.dataset.i;});save();back();setTimeout(function(){render();toast('Deleted');},60);}}
+ else if(a==='del'){var t=tabDef(curTab());if(confirm('Delete this '+t.noun+'?')){var gone=coll(t.coll).filter(function(x){return x.id===el.dataset.i;})[0];if(gone)itemFileIds(gone).forEach(function(x){idbDel(x).catch(function(){});});DATA[t.coll]=coll(t.coll).filter(function(x){return x.id!==el.dataset.i;});save();back();setTimeout(function(){render();toast('Deleted');},60);}}
  else if(a==='cmon'){S.cal=new Date(S.cal.getFullYear(),S.cal.getMonth()+(+el.dataset.v),1,12);renderMod();}
  else if(a==='cday'){S.calSel=el.dataset.v;renderMod();}
  else if(a==='addocc')openForm(null,{date:el.dataset.v,rep:'Yearly'});
  else if(a==='quick')quickSheet();
+ else if(a==='fields'){sheetOpen(mgrHTML());}
+ else if(a==='fldadd')edShow(null);
+ else if(a==='fldedit')edShow(el.dataset.k);
+ else if(a==='fldcancel')mgrShow();
+ else if(a==='fldsave')edSave();
+ else if(a==='fldup')fldMove(el.dataset.k,-1);
+ else if(a==='flddn')fldMove(el.dataset.k,1);
+ else if(a==='flddel')fldDelete(el.dataset.k);
+ else if(a==='fldreset')fldReset();
+ else if(a==='fdl')fileGo(el.dataset.k,el.dataset.id,false);
+ else if(a==='fop')fileGo(el.dataset.k,el.dataset.id,true);
+ else if(a==='frm'){var l=FM.files[el.dataset.k]||[],id=el.dataset.id;FM.files[el.dataset.k]=l.filter(function(x){return x.id!==id;});if(FM.pending[id])delete FM.pending[id];else FM.removed.push(id);renderFiles(el.dataset.k);}
  else if(a==='qadd'){var mid=el.dataset.m,tid=el.dataset.t;back();setTimeout(function(){openMod(mid,tid,null,{});},300);}
  else if(a==='finprofile'){openFin();setTimeout(function(){try{openFinTrackProfile();}catch(x){}},250);}
  else if(a==='export')doExport();
  else if(a==='import'){var f=$('#mlFile');f.onchange=doImport;f.click();}
- else if(a==='wipe'){if(confirm('Clear all MyLife data on this device? FinTrack data is not affected.')){DATA={};save();render();toast('MyLife data cleared');}}
+ else if(a==='wipe'){if(confirm('Clear all MyLife data on this device? FinTrack data is not affected.')){DATA={};save();idbClear().catch(function(){});render();toast('MyLife data cleared');}}
 }
 function toggleDone(id){var t=tabDef(curTab()),it=coll(t.coll).filter(function(x){return x.id===id;})[0];if(!it)return;
  if(!it.done&&t.roll==='rep'&&it.due&&it.rep&&it.rep!=='None'){var d=parse(it.due);if(it.rep==='Daily')d=addDays(d,1);else if(it.rep==='Weekly')d=addDays(d,7);else d=addM(d,1);it.due=key(d);toast('Done. Next: '+fmt(d));}else it.done=!it.done;
