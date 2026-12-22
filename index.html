@@ -1150,6 +1150,7 @@ html.ml-on .aurora-bg,html.ml-on .aurora-bg *{animation:none!important}
 .ml-file>i{font-size:18px;color:#7dd3fc;width:22px;text-align:center}
 .ml-file .t{flex:1;min-width:0}.ml-file .t b{display:block;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ml-file .t span{font-size:11.5px;color:#8e9ab8}
 .ml-upl{display:flex;align-items:center;justify-content:center;gap:8px;padding:12px;border-radius:14px;border:1.5px dashed rgba(255,255,255,.22);font-weight:800;font-size:13.5px;color:#cfe3ff;cursor:pointer;text-transform:none!important;letter-spacing:0!important;margin:0!important}
+.ml-one{margin-top:14px;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:#8fa3c4}.ml-one i{color:#34d399}
 </style>
 <script id="ml-hub">
 (function(){
@@ -1284,14 +1285,16 @@ function homeHTML(){
  var nm=name(),f=fin(),al=allAlerts(),d=today(),dn=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d.getDay()]+', '+d.getDate()+' '+MON[d.getMonth()];
  var money=function(v){return S.hide?'₹ ••••••':inr(v);},mk=function(v){return S.hide?'••••':k(v);};
  var h='<div class="ml-wrap"><div class="ml-top"><div class="ml-hi"><h1>'+greet()+(nm?', '+esc(nm):'')+'</h1><p>'+dn+' · here\'s what\'s happening</p></div><button class="ml-ic" data-a="view" data-v="alerts" aria-label="Alerts"><i class="fa-solid fa-bell"></i>'+(al.filter(function(a){return a.days<=7;}).length?'<b>'+al.filter(function(a){return a.days<=7;}).length+'</b>':'')+'</button></div>';
- h+='<div class="ml-search"><i class="fa-solid fa-magnifying-glass"></i><input id="mlQ" type="search" placeholder="Search documents, vehicles, dates, tasks…" autocomplete="off"></div><div id="mlRes"></div><div id="mlHomeBody">';
- h+='<button class="ml-hero" data-a="fin"><div class="r1"><div class="lg"><i class="fa-solid fa-wallet"></i></div><div class="nm">FINTRACK</div><span class="ml-eye2" data-a="eye" role="button" aria-label="Show or hide amounts"><i class="fa-solid '+(S.hide?'fa-eye-slash':'fa-eye')+'"></i></span><span class="ml-pill">Open <i class="fa-solid fa-arrow-right"></i></span></div><div class="lb">Net liquid capital</div><div class="am">'+money(f.bal)+'</div>'+spark(f.pts)+'<div class="io"><div class="a"><span>Inflow</span><strong>+'+mk(f.inflow)+'</strong></div><div class="b"><span>Spent</span><strong>-'+mk(f.spent)+'</strong></div></div></button>';
- h+='<div class="ml-sec">Today\'s highlights'+(al.length>3?'<small data-a="view" data-v="alerts">View all →</small>':'')+'</div><div class="ml-card ml-hl">';
- if(!al.length)h+='<div class="row"><div class="ml-bub" style="background:#059669"><i class="fa-solid fa-check"></i></div><div class="t"><b>All clear</b><span>Nothing due soon. Add dates, expiries and bills in the modules below.</span></div></div>';
- al.slice(0,4).forEach(function(a){h+='<button class="row" style="width:100%;text-align:left" data-a="alert" data-m="'+a.mod.id+'" data-t="'+a.tab+'" data-i="'+a.id+'"><div class="ml-bub" style="background:linear-gradient(135deg,'+a.mod.c1+','+a.mod.c2+')"><i class="fa-solid '+a.mod.ic+'"></i></div><div class="t"><b>'+esc(a.title)+'</b><span>'+esc(a.mod.n)+' · '+esc(a.label)+' '+fmt(a.date)+'</span></div>'+chip(a.days)+'</button>';});
- h+='</div><div class="ml-sec">Your modules</div><div class="ml-grid">';
+ var hl='<div id="mlHl">';
+ if(!al.length)hl+='<div class="ml-one"><i class="fa-solid fa-circle-check"></i> All clear · nothing due soon</div>';
+ else{hl+='<div class="ml-sec" style="margin-top:16px">Today\'s highlights'+(al.length>3?'<small data-a="view" data-v="alerts">View all →</small>':'')+'</div><div class="ml-card ml-hl">';
+  al.slice(0,3).forEach(function(a){hl+='<button class="row" style="width:100%;text-align:left" data-a="alert" data-m="'+a.mod.id+'" data-t="'+a.tab+'" data-i="'+a.id+'"><div class="ml-bub" style="background:linear-gradient(135deg,'+a.mod.c1+','+a.mod.c2+')"><i class="fa-solid '+a.mod.ic+'"></i></div><div class="t"><b>'+esc(a.title)+'</b><span>'+esc(a.mod.n)+' · '+esc(a.label)+' '+fmt(a.date)+'</span></div>'+chip(a.days)+'</button>';});
+  hl+='</div>';}
+ h+=hl+'</div>';
+ h+='<div class="ml-search"><i class="fa-solid fa-magnifying-glass"></i><input id="mlQ" type="search" placeholder="Search documents, vehicles, dates, tasks…" autocomplete="off"></div><div id="mlRes"></div><div id="mlHomeBody"><div class="ml-sec">Your modules</div><div class="ml-grid">';
+ h+='<button class="ml-tile" style="--c1:#10b981;--c2:#0f766e" data-a="fin"><div class="ti"><i class="fa-solid fa-wallet"></i></div><h3>FinTrack</h3><p>Money, EMIs &amp; budgets</p><em><i class="fa-solid fa-wallet"></i></em></button>';
  MODS.forEach(function(m){h+='<button class="ml-tile" style="--c1:'+m.c1+';--c2:'+m.c2+'" data-a="mod" data-m="'+m.id+'"><div class="ti"><i class="fa-solid '+m.ic+'"></i></div><h3>'+m.n+'</h3><p>'+esc(tileSub(m))+'</p><em><i class="fa-solid '+m.ic+'"></i></em></button>';});
- h+='</div><p style="text-align:center;color:#6c7899;font-size:12px;margin:22px 0 0">FinTrack keeps working exactly as before. Tap its card to open it.</p></div></div>';
+ h+='</div></div></div>';
  return h;
 }
 function tileSub(m){var t=m.tabs.filter(function(x){return !x.cal&&!x.same;})[0],c=coll(t.coll).filter(function(i){return !(t.done&&i.done);}).length,al=alertsFor(m)[0];var s=c?c+' '+t.noun+(c>1?'s':''):m.tag;if(al)s+=' · '+al.label+' '+(al.days<0?'overdue':al.days===0?'today':'in '+al.days+'d');return s;}
@@ -1307,8 +1310,8 @@ function settingsHTML(){
  return h;}
 function renderSearch(q){
  q=(q||'').trim().toLowerCase();var res=$('#mlRes'),body=$('#mlHomeBody');if(!res)return;
- if(!q){res.innerHTML='';body.style.display='';return;}
- body.style.display='none';var out=[];
+ if(!q){res.innerHTML='';body.style.display='';var hl1=$('#mlHl');if(hl1)hl1.style.display='';return;}
+ body.style.display='none';var hl0=$('#mlHl');if(hl0)hl0.style.display='none';var out=[];
  MODS.forEach(function(m){m.tabs.forEach(function(t0){if(t0.cal||t0.same)return;coll(t0.coll).forEach(function(it){var hay=Object.keys(it).map(function(x){return Array.isArray(it[x])?'':it[x];}).join(' ').toLowerCase();if(hay.indexOf(q)>-1)out.push({m:m,t:t0,it:it});});});});
  res.innerHTML=out.length?out.slice(0,30).map(function(o){return '<button class="ml-item" data-a="alert" data-m="'+o.m.id+'" data-t="'+o.t.id+'" data-i="'+o.it.id+'"><div class="ml-bub" style="background:linear-gradient(135deg,'+o.m.c1+','+o.m.c2+')"><i class="fa-solid '+o.m.ic+'"></i></div><div class="t"><b>'+esc(titleOf(o.t,o.it))+'</b><span>'+esc(o.m.n)+' · '+esc(o.t.l)+'</span></div></button>';}).join(''):'<div class="ml-empty">No matches in MyLife. FinTrack records are searched inside FinTrack.</div>';
 }
