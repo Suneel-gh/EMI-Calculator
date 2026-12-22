@@ -8,8 +8,8 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="FinTrack">
-  <title>FinTrack • Executive Wealth Command</title>
+  <meta name="apple-mobile-web-app-title" content="MyLife">
+  <title>MyLife</title>
   
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" href="https://cdn-icons-png.flaticon.com/512/5501/5501375.png">
@@ -1017,6 +1017,19 @@ html.ftw-lock,html.ftw-lock body{overflow:hidden}
 body.ft-light #ftWelcome{background:#04060f}
 .ftw-rise{animation:ftwRise .7s cubic-bezier(.2,1,.3,1) backwards;animation-delay:calc(var(--i,0)*60ms)}@keyframes ftwRise{from{opacity:0;transform:translateY(26px) scale(.97)}}
 </style>
+<style id="ftw-css2">
+#ftWelcome .fw-house{fill:none;stroke:#fff;stroke-width:5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1;animation:fwDraw 1.1s 1.05s cubic-bezier(.5,0,.2,1) forwards}
+#ftWelcome .fw-heart{fill:#ff6fae;opacity:0;transform-box:fill-box;transform-origin:center;animation:fwPop .7s 1.9s cubic-bezier(.2,1.8,.4,1) forwards,fwBeat 1.6s 2.8s ease-in-out infinite}
+@keyframes fwBeat{0%,100%{transform:scale(1)}14%{transform:scale(1.14)}28%{transform:scale(1)}42%{transform:scale(1.1)}}
+#ftWelcome .fw-word{font-size:50px;letter-spacing:-.035em}
+#ftWelcome .fw-word .my{font-weight:500;color:#fff}
+#ftWelcome .fw-word .lf{font-weight:900;background:linear-gradient(135deg,#ff8fc0,#a78bfa 55%,#6ee7b7);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent}
+#ftWelcome .fw-hint{color:#d5dcff;animation:fwHint2 2s 2.2s ease-in-out infinite}
+@keyframes fwHint2{0%,100%{opacity:.45}50%{opacity:1}}
+#ftWelcome .fw-skip{color:#a9b4e6}
+@media(prefers-reduced-motion:reduce){#ftWelcome .fw-house{animation:none;stroke-dashoffset:0}#ftWelcome .fw-heart{animation:none;opacity:1}#ftWelcome .fw-hint{animation:none;opacity:.9}}
+</style>
+
 </head>
 <body class="text-slate-100 min-h-screen flex flex-col justify-between selection:bg-indigo-500 selection:text-white pb-28">
 <div id="ftWelcome" aria-label="Welcome to FinTrack"><div class="fw-bg"></div></div>
@@ -11359,27 +11372,26 @@ function userName(){
 }
 const hr=new Date().getHours(),greet=hr<5?'Good night':hr<12?'Good morning':hr<17?'Good afternoon':'Good evening';
 const nm=userName();
-const TAGS=FULL?['Track every rupee.','Tame your EMIs.','Know where you stand.']:[greet+(nm?', '+nm:'')];
+const TAGS=FULL?['One place.','Everything that matters.','Your life, organised.']:[greet+(nm?', '+nm:'')];
 
 /* --- build --- */
-const word='FinTrack'.split('').map((c,i)=>`<span style="--i:${i}">${c}</span>`).join('');
+const word='MyLife'.split('').map((c,i)=>`<span class="${i<2?'my':'lf'}" style="--i:${i}">${c}</span>`).join('');
 W.insertAdjacentHTML('beforeend',`
 <i class="fw-blob fw-b1"></i><i class="fw-blob fw-b2"></i><i class="fw-blob fw-b3"></i>
 <canvas id="fwCanvas"></canvas>
 <div class="fw-wrap"><div class="fw-stage">
  <div class="fw-logo"><span class="fw-glow"></span><span class="fw-pulse"></span><span class="fw-pulse p2"></span>
-  <svg viewBox="0 0 132 132" aria-hidden="true"><defs><linearGradient id="fwG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a78bfa"/><stop offset=".5" stop-color="#60a5fa"/><stop offset="1" stop-color="#34d399"/></linearGradient><linearGradient id="fwD" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c3aed"/><stop offset="1" stop-color="#0ea5e9"/></linearGradient></defs>
+  <svg viewBox="0 0 132 132" aria-hidden="true"><defs><linearGradient id="fwG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff6fae"/><stop offset=".45" stop-color="#8b7bff"/><stop offset="1" stop-color="#34d399"/></linearGradient><linearGradient id="fwD" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b3df5"/><stop offset="1" stop-color="#1d4ed8"/></linearGradient></defs>
   <circle class="fw-disc" cx="66" cy="66" r="52"/>
   <circle class="fw-ring" pathLength="1" cx="66" cy="66" r="60"/>
-  <rect class="fw-bar a" x="36" y="68" width="11" height="24" rx="4"/><rect class="fw-bar b" x="52" y="56" width="11" height="36" rx="4"/><rect class="fw-bar c" x="68" y="44" width="11" height="48" rx="4"/>
-  <text class="fw-rs" x="95" y="62">₹</text></svg></div>
- <div class="fw-word" aria-label="FinTrack">${word}</div>
+  <path class="fw-house" pathLength="1" d="M32 70 L66 40 L100 70 M38 64 V96 a6 6 0 0 0 6 6 H88 a6 6 0 0 0 6 -6 V64"/><path class="fw-heart" d="M66 95 C49 84 47 69 56.500 67 C61 66.200 65 69 66 73 C67 69 71 66.200 75.500 67 C85 69 83 84 66 95 Z"/></svg></div>
+ <div class="fw-word" aria-label="MyLife">${word}</div>
  <div class="fw-tag">${TAGS.map((t,i)=>`<span class="${i===TAGS.length-1?'last':''}">${t}</span>`).join('')}</div>
 </div>
 ${FULL?`<div class="fw-cards">
- <div class="fw-card" style="--dx:-60px"><div class="ic"><div class="fw-mbars"><i></i><i></i><i></i><i></i></div></div><div><b>Every rupee, tracked</b><em>Spending, income and transfers on one clean timeline.</em></div></div>
- <div class="fw-card" style="--dx:60px"><div class="ic"><div class="fw-mprog"><i></i></div></div><div><b>EMIs under control</b><em>See what each loan really costs and how to clear it sooner.</em></div></div>
- <div class="fw-card" style="--dx:-60px"><div class="ic"><svg class="fw-mring" viewBox="0 0 34 34"><circle class="t" cx="17" cy="17" r="14"/><circle class="v" cx="17" cy="17" r="14"/></svg></div><div><b>A score for your money</b><em>One number that shows how healthy your finances are.</em></div></div>
+ <div class="fw-card" style="--dx:-60px"><div class="ic"><div class="fw-mbars"><i></i><i></i><i></i><i></i></div></div><div><b>Your money, tracked</b><em>FinTrack is inside: spending, EMIs and a health score for your finances.</em></div></div>
+ <div class="fw-card" style="--dx:60px"><div class="ic"><div class="fw-mprog"><i></i></div></div><div><b>Never miss a date</b><em>Vehicle papers, documents, birthdays and bills, reminded before they are due.</em></div></div>
+ <div class="fw-card" style="--dx:-60px"><div class="ic"><svg class="fw-mring" viewBox="0 0 34 34"><circle class="t" cx="17" cy="17" r="14"/><circle class="v" cx="17" cy="17" r="14"/></svg></div><div><b>One place for everything</b><em>Tasks, wishlist, home, travel and your bucket list, all together.</em></div></div>
 </div>
 <button type="button" class="fw-cta" id="fwGo">Get started</button><div class="fw-skip" id="fwSkip">Takes less than a minute</div>`:`<div class="fw-hint">Tap to continue</div>`}
 <div class="fw-check" id="fwCheck">Checking your session…</div>
@@ -11391,12 +11403,12 @@ let raf=0;
  if(reduced)return;const cv=document.getElementById('fwCanvas'),cx=cv.getContext('2d');if(!cx)return;
  let w,h,dpr=Math.min(2,devicePixelRatio||1);const P=[];
  const size=()=>{w=cv.clientWidth;h=cv.clientHeight;cv.width=w*dpr;cv.height=h*dpr;cx.setTransform(dpr,0,0,dpr,0,0);};size();addEventListener('resize',size);
- const N=26;for(let i=0;i<N;i++)P.push({x:Math.random()*w,y:Math.random()*h,z:.4+Math.random()*.9,g:Math.random()<.34,a:Math.random()*6.28,s:.18+Math.random()*.5});
+ const N=26;for(let i=0;i<N;i++)P.push({x:Math.random()*w,y:Math.random()*h,z:.4+Math.random()*.9,g:Math.random()<.34,ch:['✦','♥','✦'][Math.floor(Math.random()*3)],a:Math.random()*6.28,s:.18+Math.random()*.5});
  const t0=performance.now();
  const loop=t=>{if(done)return;cx.clearRect(0,0,w,h);const fade=Math.min(1,(t-t0)/1500);
   P.forEach(p=>{p.y-=p.s*p.z;p.a+=.01;p.x+=Math.sin(p.a)*.25*p.z;if(p.y<-20){p.y=h+20;p.x=Math.random()*w;}
    const al=(.14+.3*p.z)*fade;
-   if(p.g){cx.font='800 '+Math.round(14*p.z+6)+'px system-ui';cx.fillStyle='rgba(196,181,253,'+al+')';cx.fillText('₹',p.x,p.y);}
+   if(p.g){cx.font='800 '+Math.round(14*p.z+6)+'px system-ui';cx.fillStyle='rgba(255,170,205,'+al*.9+')';cx.fillText(p.ch,p.x,p.y);}
    else{cx.beginPath();cx.arc(p.x,p.y,1.2*p.z+.4,0,6.28);cx.fillStyle='rgba(165,243,252,'+al+')';cx.shadowBlur=8;cx.shadowColor='rgba(125,211,252,.8)';cx.fill();cx.shadowBlur=0;}});
   raf=requestAnimationFrame(loop);};
  raf=requestAnimationFrame(loop);
