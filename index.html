@@ -1049,6 +1049,8 @@ setTimeout(function(){if(!window.__ftGateBooted){var w=document.getElementById('
 #mlApp input:focus,#mlApp select:focus,#mlApp textarea:focus{border-color:#34d399;box-shadow:0 0 0 3px rgba(52,211,153,.18)}
 .ml-wrap{animation:mlIn .55s cubic-bezier(.2,.8,.2,1) both}@keyframes mlIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 #authModal{z-index:6000!important}
+html.ml-on body>*:not(#mlApp):not(#ftWelcome):not(#authModal):not(#ftQuest):not(#ftBackToast):not(script):not(style):not(link){visibility:hidden!important;animation:none!important}
+html.ml-on .aurora-bg,html.ml-on .aurora-bg *{animation:none!important}
 .ml-scroll{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:calc(18px + env(safe-area-inset-top)) 16px calc(112px + env(safe-area-inset-bottom))}
 .ml-wrap{max-width:460px;margin:0 auto}
 .ml-top{display:flex;align-items:flex-start;gap:12px}
@@ -1217,8 +1219,8 @@ function build(){
  if(hdr&&!$('#mlBackChip')){var b=document.createElement('button');b.id='mlBackChip';b.type='button';b.title='MyLife home';b.setAttribute('aria-label','Back to MyLife');b.innerHTML='<i class="fa-solid fa-grip"></i>';b.addEventListener('click',function(e){e.stopPropagation();showHub();});var right=hdr.lastElementChild;if(right&&right!==hdr.firstElementChild)right.insertBefore(b,right.firstChild);else hdr.appendChild(b);}
 }
 function toast(t){var e=$('#mlToast');if(!e)return;e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(function(){e.classList.remove('on');},1800);}
-function showHub(){build();root.classList.add('on');S.view=S.view||'home';render();try{window.scrollTo(0,0);}catch(e){}}
-function hideHub(){if(root)root.classList.remove('on');}
+function showHub(){build();root.classList.add('on');document.documentElement.classList.add('ml-on');S.view=S.view||'home';render();try{window.scrollTo(0,0);}catch(e){}}
+function hideHub(){if(root)root.classList.remove('on');document.documentElement.classList.remove('ml-on');}
 function openFin(){hideHub();if(held){var f=held;held=null;try{f();}catch(e){}}}
 /* ---- history-aware overlay levels ---- */
 function push(type){levels.push(type);try{history.pushState({ft:1,ml:1},'');}catch(e){}}
