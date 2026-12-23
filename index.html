@@ -1273,7 +1273,7 @@ var MODS=[
  {id:'inc',l:'Incidents',coll:'vinc',noun:'incident',title:function(i){return (i.kind||'Incident')+(i.what?' · '+i.what:'');},sd:'date',vf:1,fields:[F('kind','Type','select',['Breakdown','Accident']),F('vid','Vehicle','vref'),F('date','Date','date',0,{r:1}),F('place','Location'),F('what','What happened','text',0,{ph:'e.g. Flat battery, rear-ended'}),F('odo','Odometer (km)','number'),F('cost','Repair / recovery cost (₹)','number'),F('status','Status','select',['Open','Claim filed','Resolved']),F('claim','Insurance claim no.'),F('notes','Notes','area')]},
  {id:'doc',l:'Documents',coll:'docs',noun:'document',title:'title',vf:'doc',noal:1,after:function(o){o.cat=o.cat||'Vehicle';},fields:[F('title','Document','text',0,{r:1,ph:'e.g. RC book, insurance policy'}),F('kind','Type','select',['RC','Insurance','PUC','Invoice','Manual','Warranty','Other']),F('vid','Vehicle','vref'),F('num','Number / policy no.'),F('issued','Issued on','date'),F('exp','Expiry date','date',0,{al:'Expires'}),F('notes','Notes','area')]}]},
 {id:'docs',n:'MyDocuments',ic:'fa-folder-open',c1:'#8b5cf6',c2:'#6d28d9',tag:'IDs, policies & expiries',tabs:[
- {id:'docs',l:'Documents',coll:'docs',noun:'document',title:'title',sub:['cat',function(i){return i.num?'•••• '+String(i.num).slice(-4):'';}],chips:'cat',fields:[F('title','Document','text',0,{r:1,ph:'e.g. Passport'}),F('cat','Category','select',['Identity','Vehicle','Financial','Property','Medical','Insurance','Other']),F('vid','Linked vehicle','vref'),F('num','Number / policy no.'),F('issued','Issued on','date'),F('exp','Expiry date','date',0,{al:'Expires'}),F('where','Where kept (folder / locker)'),F('notes','Notes','area')]}]},
+ {id:'docs',l:'Documents',coll:'docs',noun:'document',title:'title',remKey:'rem',fileAt:1,chips:'cat',after:function(o){if(o.cat!=='Custom')o.catx='';},fields:[F('title','Document','text',0,{r:1,ph:'e.g. Passport',sec:'Document'}),F('cat','Category','dcat',0,{sec:'Details'}),F('catx','Custom category name','text',0,{ph:'e.g. School records',w:['cat','Custom']}),F('owner','Owner / holder','text',0,{ph:'Whose document is this?'}),F('num','Number / policy no.'),F('sens','Sensitive: hide number in lists','check'),F('issued','Issued on','date'),F('exp','Expiry date','date',0,{al:'Expires'}),F('rem','Remind me','select',['60 days before','90 days before','30 days before','14 days before','7 days before']),F('vid','Linked vehicle','vref',0,{sec:'Links & notes'}),F('aid','Linked asset (MyHome)','aref'),F('tags','Tags (comma separated)'),F('where','Where kept (folder / locker)'),F('notes','Notes','area')]}]},
 {id:'dates',n:'MyDates',ic:'fa-calendar-days',c1:'#fb923c',c2:'#ea580c',tag:'Birthdays, occasions & calendar',tabs:[
  {id:'up',l:'Upcoming',coll:'dates',noun:'occasion',title:'title',sub:['type','person'],roll:'rep',tf:'next',fields:[F('title','Occasion','text',0,{r:1,ph:"e.g. Mom's birthday"}),F('type','Type','select',['Birthday','Anniversary','Festival','Event','Other']),F('date','Date','date',0,{r:1,al:'Next'}),F('rep','Repeats','select',YN),F('person','Person'),F('gift','Gift idea'),F('notes','Notes','area')]},
  {id:'all',l:'All',coll:'dates',noun:'occasion',tf:'all',same:'up'},
@@ -1298,7 +1298,7 @@ function mod(id){for(var i=0;i<MODS.length;i++)if(MODS[i].id===id)return MODS[i]
 function tabDef(t){return t.same?(function(){for(var m=0;m<MODS.length;m++)for(var j=0;j<MODS[m].tabs.length;j++)if(MODS[m].tabs[j].id===t.same)return MODS[m].tabs[j];})():t;}
 
 MODS.forEach(function(m){m.tabs.forEach(function(x){x._k=m.id+'.'+x.id;});});
-(function(){var ATT={'vehicle.veh':'Papers (RC, insurance copy)','vehicle.svc':'Invoice','vehicle.fuel':'Bill','vehicle.part':'Invoice / warranty card','vehicle.inc':'Photos, FIR, claim papers','vehicle.doc':'Scan / file','docs.docs':'Scan / file','home.ast':'Invoice & warranty card','home.bill':'Bill copy','travel.trip':'Tickets & bookings'};MODS.forEach(function(m){m.tabs.forEach(function(x){if(ATT[x._k]&&x.fields)x.fields.push(F('files',ATT[x._k],'file'));});});})();
+(function(){var ATT={'vehicle.veh':'Papers (RC, insurance copy)','vehicle.svc':'Invoice','vehicle.fuel':'Bill','vehicle.part':'Invoice / warranty card','vehicle.inc':'Photos, FIR, claim papers','vehicle.doc':'Scan / file','docs.docs':'Scan or upload','home.ast':'Invoice & warranty card','home.bill':'Bill copy','travel.trip':'Tickets & bookings'};MODS.forEach(function(m){m.tabs.forEach(function(x){if(ATT[x._k]&&x.fields){var ff=F('files',ATT[x._k],'file');if(x.fileAt)x.fields.splice(x.fileAt,0,ff);else x.fields.push(ff);}});});})();
 
 (function(){var vs=coll('veh'),ch=0;if(!vs.length)return;['vsvc','vfuel'].forEach(function(c){coll(c).forEach(function(i){if(!i.vid&&i.veh){var n=String(i.veh).toLowerCase();for(var x=0;x<vs.length;x++)if(String(vs[x].name||'').toLowerCase()===n){i.vid=vs[x].id;ch=1;break;}}});});if(ch)save();})();
 /* ---- editable field schema (per tab) ---- */
@@ -1317,13 +1317,13 @@ function idbPut(id,blob){return idbTx('readwrite',function(o){return o.put(blob,
 function idbGet(id){return idbTx('readonly',function(o){return o.get(id);});}
 function idbDel(id){return idbTx('readwrite',function(o){return o.delete(id);});}
 function idbClear(){return idbTx('readwrite',function(o){return o.clear();});}
-function itemFileIds(it){var o=[];Object.keys(it).forEach(function(k){var v=it[k];if(Array.isArray(v))v.forEach(function(x){if(x&&x.id&&x.name)o.push(x.id);});});return o;}
+function itemFileIds(it){var o=[];Object.keys(it).forEach(function(k){var v=it[k];if(k==='versions'&&Array.isArray(v)){v.forEach(function(ver){(ver&&ver.files||[]).forEach(function(x){if(x&&x.id)o.push(x.id);});});return;}if(Array.isArray(v))v.forEach(function(x){if(x&&x.id&&x.name)o.push(x.id);});});return o;}
 function sz(n){return n>1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';}
 var FM=null,ED=null,FT=null;
 function val(i,p){return typeof p==='function'?p(i):i[p];}
 function titleOf(t,i){var v=val(i,t.title);return v||'Untitled';}
 /* ---- alerts ---- */
-function alertsFor(m){var out=[];m.tabs.forEach(function(t0){if(t0.cal||t0.tl||t0.noal)return;var t=tabDef(t0);if(t0.same)return;coll(t.coll).forEach(function(it){if(t.done&&it.done)return;eff(t).forEach(function(f){if(!f.al||!it[f.k])return;var d=parse(it[f.k]);if(!d)return;var rolled=false;if(t.roll&&f.t==='date'&&(f.k==='date'||f.k==='due')){var nd=roll(d,it[t.roll]);rolled=nd!==d;d=nd;}var dd=diff(d);if(dd>60||dd<-30)return;if(rolled&&dd<0)return;out.push({mod:m,tab:t0.id,item:it,id:it.id,title:titleOf(t,it),label:f.al,date:d,days:dd});});});});return out;}
+function alertsFor(m){var out=[];m.tabs.forEach(function(t0){if(t0.cal||t0.tl||t0.noal)return;var t=tabDef(t0);if(t0.same)return;coll(t.coll).forEach(function(it){if(t.done&&it.done)return;eff(t).forEach(function(f){if(!f.al||!it[f.k])return;var d=parse(it[f.k]);if(!d)return;var rolled=false;if(t.roll&&f.t==='date'&&(f.k==='date'||f.k==='due')){var nd=roll(d,it[t.roll]);rolled=nd!==d;d=nd;}var win=t.remKey&&it[t.remKey]?(parseInt(it[t.remKey],10)||60):60;var dd=diff(d);if(dd>win||dd<-30)return;if(rolled&&dd<0)return;out.push({mod:m,tab:t0.id,item:it,id:it.id,title:titleOf(t,it),label:f.al,date:d,days:dd});});});});return out;}
 function allAlerts(){var a=[];MODS.forEach(function(m){a=a.concat(alertsFor(m));});a.sort(function(x,y){return x.days-y.days;});return a;}
 /* ---- FinTrack summary (read-only) ---- */
 function fin(){var r={bal:0,inflow:0,spent:0,pts:[],ok:false};try{var bm=typeof calculateAccountBalances==='function'?calculateAccountBalances():{};r.bal=Object.keys(bm||{}).reduce(function(s,x){return s+(Number(bm[x])||0);},0);var rec=(typeof expenseRecords!=='undefined'&&Array.isArray(expenseRecords))?expenseRecords:[];var cm=key(today()).slice(0,7),net={};rec.forEach(function(x){if(!x||!x.date)return;var ty=String(x.type||'').toLowerCase(),a=Number(x.amount)||0;if(String(x.date).slice(0,7)===cm){if(ty==='income')r.inflow+=a;else if(ty==='expense')r.spent+=a;}var s=ty==='income'?a:ty==='expense'?-a:0;net[x.date]=(net[x.date]||0)+s;});var run=0,d0=addDays(today(),-29);for(var i=0;i<30;i++){var kk=key(addDays(d0,i));run+=net[kk]||0;r.pts.push(run);}r.ok=rec.length>0;}catch(e){}return r;}
@@ -1370,8 +1370,8 @@ function build(){
  root.innerHTML=defs3()+'<div class="ml-scroll" id="mlMain"></div><nav class="ml-nav" id="mlNav"></nav><section class="ml-mod" id="mlMod"></section><div class="ml-sheet" id="mlSheet"><div class="ml-sp" id="mlSP"></div></div><div class="ml-toast" id="mlToast"></div>';
  document.body.appendChild(root);
  root.addEventListener('click',onClick);
- root.addEventListener('change',function(e){var x=e.target;if(x.dataset&&x.dataset.fk){addFiles(x.dataset.fk,x.files);x.value='';}else if(x.id==='mlFT')edToggle();});
- root.addEventListener('input',function(e){if(e.target.id==='mlQ')renderSearch(e.target.value);});
+ root.addEventListener('change',function(e){var x=e.target;if(x.dataset&&x.dataset.scan!==undefined){scanFiles(x.dataset.fk,x.files);x.value='';}else if(x.dataset&&x.dataset.fk){addFiles(x.dataset.fk,x.files);x.value='';}else if(x.dataset&&x.dataset.bw!==undefined)S.bw=x.checked;else if(x.id==='mlFT')edToggle();else if(x.closest&&x.closest('#mlForm'))applyW();});
+ root.addEventListener('input',function(e){if(e.target.id==='mlQ')renderSearch(e.target.value);else if(e.target.id==='mlDQ'){S.dq=e.target.value;var dl=$('#mlDL');if(dl){dl.innerHTML=docList();hydrate();}}});
  var hdr=document.querySelector('header .flex.items-center.justify-between');
  if(hdr&&!$('#mlBackChip')){var b=document.createElement('button');b.id='mlBackChip';b.type='button';b.title='MyLife home';b.setAttribute('aria-label','Back to MyLife');b.innerHTML='<i class="fa-solid fa-grip"></i>';b.addEventListener('click',function(e){e.stopPropagation();showHub();});var right=hdr.lastElementChild;if(right&&right!==hdr.firstElementChild)right.insertBefore(b,right.firstChild);else hdr.appendChild(b);}
 }
@@ -1382,7 +1382,7 @@ function openFin(){hideHub();if(held){var f=held;held=null;try{f();}catch(e){}}}
 /* ---- history-aware overlay levels ---- */
 function push(type){levels.push(type);try{history.pushState({ft:1,ml:1},'');}catch(e){}}
 function back(){if(levels.length){try{history.back();}catch(e){pop();}}}
-function pop(){var t=levels.pop();if(t==='sheet'){var s=$('#mlSheet');s.classList.remove('in');setTimeout(function(){s.classList.remove('on');},250);}else if(t==='mod'){var m=$('#mlMod');m.classList.remove('in');setTimeout(function(){m.classList.remove('on');},290);S.mod=null;render();}}
+function pop(){var t=levels.pop();if(t==='sheet'){var s=$('#mlSheet');s.classList.remove('in');setTimeout(function(){s.classList.remove('on');},250);}else if(t==='view'){closeView();}else if(t==='mod'){var m=$('#mlMod');m.classList.remove('in');setTimeout(function(){m.classList.remove('on');},290);S.mod=null;render();}}
 function onPop(ev){
  if(!root||!root.classList.contains('on'))return;
  ev.stopImmediatePropagation();
@@ -1434,16 +1434,16 @@ function renderSearch(q){
  q=(q||'').trim().toLowerCase();var res=$('#mlRes'),body=$('#mlHomeBody');if(!res)return;
  if(!q){res.innerHTML='';body.style.display='';var hl1=$('#mlHl');if(hl1)hl1.style.display='';return;}
  body.style.display='none';var hl0=$('#mlHl');if(hl0)hl0.style.display='none';var out=[];
- MODS.forEach(function(m){m.tabs.forEach(function(t0){if(t0.cal||t0.same||t0.tl||t0.noal)return;coll(t0.coll).forEach(function(it){var hay=Object.keys(it).map(function(x){return Array.isArray(it[x])?'':it[x];}).join(' ').toLowerCase();if(hay.indexOf(q)>-1)out.push({m:m,t:t0,it:it});});});});
+ MODS.forEach(function(m){m.tabs.forEach(function(t0){if(t0.cal||t0.same||t0.tl||t0.noal)return;coll(t0.coll).forEach(function(it){var hay=Object.keys(it).map(function(x){return (Array.isArray(it[x])||(it.sens==='Yes'&&(x==='num'||x==='notes')))?'':it[x];}).join(' ').toLowerCase();if(hay.indexOf(q)>-1)out.push({m:m,t:t0,it:it});});});});
  res.innerHTML=out.length?out.slice(0,30).map(function(o){return '<button class="ml-item" data-a="alert" data-m="'+o.m.id+'" data-t="'+o.t.id+'" data-i="'+o.it.id+'">'+mbub(o.m)+'<div class="t"><b>'+esc(titleOf(o.t,o.it))+'</b><span>'+esc(o.m.n)+' · '+esc(o.t.l)+'</span></div></button>';}).join(''):'<div class="ml-empty">No matches in MyLife. FinTrack records are searched inside FinTrack.</div>';
 }
 /* ---- module page ---- */
 function openMod(id,tabId,itemId,prefill){
- var m=mod(id);if(!m)return;S.mod=id;S.tab=0;S.cat='';
+ var m=mod(id);if(!m)return;S.mod=id;S.tab=0;S.cat='';S.dq='';
  if(tabId)m.tabs.forEach(function(t,i){if(t.id===tabId)S.tab=i;});
  var el=$('#mlMod');el.classList.add('on');renderMod();requestAnimationFrame(function(){requestAnimationFrame(function(){el.classList.add('in');});});
  push('mod');
- if(itemId)setTimeout(function(){openForm(itemId);},120);
+ if(itemId)setTimeout(function(){if(id==='docs')docOpen(itemId);else openForm(itemId);},120);
  if(prefill)setTimeout(function(){openForm(null,prefill);},120);
 }
 function curTab(){var m=mod(S.mod);return m.tabs[S.tab];}
@@ -1456,9 +1456,9 @@ function renderMod(){
 }
 
 /* ---- module layouts ---- */
-function attN(i){var n=0;Object.keys(i).forEach(function(k){if(Array.isArray(i[k]))n+=i[k].length;});return n;}
+function attN(i){var n=0;Object.keys(i).forEach(function(k){if(Array.isArray(i[k]))i[k].forEach(function(x){if(x&&x.name)n++;});});return n;}
 function firstImg(i){var r=null;Object.keys(i).forEach(function(k){if(!r&&Array.isArray(i[k]))i[k].forEach(function(x){if(!r&&x&&x.type&&/^image\//.test(x.type))r=x;});});return r;}
-function hydrate(){document.querySelectorAll('#mlMod [data-fid]').forEach(function(el){if(el.dataset.done)return;el.dataset.done=1;idbGet(el.dataset.fid).then(function(bl){if(bl){el.style.backgroundImage='url('+URL.createObjectURL(bl)+')';el.classList.add('has');}}).catch(function(){});});}
+function hydrate(){document.querySelectorAll('#mlMod [data-fid],#mlSheet [data-fid]').forEach(function(el){if(el.dataset.done)return;el.dataset.done=1;idbGet(el.dataset.fid).then(function(bl){if(bl){el.style.backgroundImage='url('+URL.createObjectURL(bl)+')';el.classList.add('has');}}).catch(function(){});});}
 var CAT_IC={Identity:['fa-id-card','#3b82f6'],Vehicle:['fa-car','#fb923c'],Financial:['fa-landmark','#10b981'],Property:['fa-house','#f59e0b'],Medical:['fa-briefcase-medical','#ef4444'],Insurance:['fa-shield-halved','#f97316'],Other:['fa-file-lines','#64748b']};
 var TYPE_IC={Birthday:['fa-cake-candles','#ec4899'],Anniversary:['fa-ring','#f59e0b'],Festival:['fa-star','#fb923c'],Event:['fa-calendar-check','#3b82f6'],Other:['fa-calendar','#64748b']};
 var HC={Appliance:['fa-plug','#2dd4bf'],Electronics:['fa-tv','#f59e0b'],Furniture:['fa-couch','#8b5cf6'],Tools:['fa-screwdriver-wrench','#fb923c'],Other:['fa-box','#64748b']};
@@ -1596,7 +1596,7 @@ ROW['vehicle.fuel']=function(i,t){var fc=fuelCalc().byId[i.id];return vrow(i,'fa
 ROW['vehicle.part']=function(i,t){var c=PI[i.part]||['fa-gears','#64748b'];return vrow(i,c[0],c[1],(i.part||'Part')+(i.detail?' · '+i.detail:''),[vn(i),dfmt(i.date),i.odo?nf(i.odo)+' km':'',i.shop].filter(Boolean).join(' · '),rchips(t,i),i.cost?inr(i.cost):'');};
 ROW['vehicle.inc']=function(i,t){var c=II[i.kind]||['fa-circle-exclamation','#64748b'],sc=i.status==='Resolved'?'grn':i.status==='Claim filed'?'amb':'red';return vrow(i,c[0],c[1],(i.kind||'Incident')+(i.what?' · '+i.what:''),[vn(i),dfmt(i.date),i.place].filter(Boolean).join(' · '),(i.status?'<span class="ml-chip '+sc+'">'+esc(i.status)+'</span>':'')+(i.claim?'<span class="ml-chip">Claim '+esc(i.claim)+'</span>':'')+(attN(i)?'<span class="ml-chip"><i class="fa-solid fa-paperclip"></i> '+attN(i)+'</span>':''),i.cost?inr(i.cost):'');};
 var DI={RC:'fa-id-card',Insurance:'fa-shield-halved',PUC:'fa-leaf',Invoice:'fa-file-invoice',Manual:'fa-book',Warranty:'fa-certificate',Other:'fa-file-lines'};
-ROW['vehicle.doc']=function(i,t){var d=i.exp?parse(i.exp):null;return '<div class="ml-item" data-a="edit" data-i="'+i.id+'" data-ft="doc">'+bub(DI[i.kind]||DI.Other,'linear-gradient(135deg,#3b82f6,#1d4ed8)')+'<div class="t"><b>'+esc(i.title||'Document')+'</b>'+(d?stat(d):'<span class="ml-st g">No expiry</span>')+'<span>'+esc([vn(i),i.kind,i.num?'•••• '+String(i.num).slice(-4):''].filter(Boolean).join(' · '))+'</span></div>'+(attN(i)?'<span class="ml-chip"><i class="fa-solid fa-paperclip"></i> '+attN(i)+'</span>':'')+'</div>';};
+ROW['vehicle.doc']=function(i,t){var d=i.exp?parse(i.exp):null;return '<div class="ml-item" data-a="edit" data-i="'+i.id+'" data-ft="doc">'+bub(DI[i.kind]||DI.Other,'linear-gradient(135deg,#3b82f6,#1d4ed8)')+'<div class="t"><b>'+esc(i.title||'Document')+'</b>'+(d?stat(d):'<span class="ml-st g">No expiry</span>')+'<span>'+esc([vn(i),i.kind||(i.cat?dcn(i):''),i.num&&i.sens!=='Yes'?'•••• '+String(i.num).slice(-4):''].filter(Boolean).join(' · '))+'</span></div>'+(attN(i)?'<span class="ml-chip"><i class="fa-solid fa-paperclip"></i> '+attN(i)+'</span>':'')+'</div>';};
 function renewSheet(vid,k){
  var v=coll('veh').filter(function(x){return x.id===vid;})[0];if(!v)return;
  if(k==='svc'){S.ft='svc';openForm(null,{vid:vid});return;}
@@ -1624,12 +1624,198 @@ function homeTop(m){
 }
 function bucketTop(){var l=coll('bucket'),d=l.filter(function(x){return x.done;}).length,p=l.length?Math.round(d/l.length*100):0;return '<div class="ml-hero2" style="--g1:#f59e0b;--g2:#b45309"><i class="fa-solid fa-star"></i><div><b>'+d+' of '+l.length+' dreams done</b><span><u class="pb"><u style="width:'+p+'%"></u></u></span></div></div>';}
 function travelTop(){var td=key(today()),tr=coll('trips').filter(function(x){return x.start&&x.start>=td&&x.status!=='Done';}).sort(function(a,b){return a.start<b.start?-1:1;})[0];if(!tr)return '';var d=diff(parse(tr.start));return '<div class="ml-hero2" style="--g1:#6366f1;--g2:#3730a3"><i class="fa-solid fa-plane-departure"></i><div><b>'+esc(tr.dest)+'</b><span>'+(d===0?'Starts today':'In '+d+' day'+(d>1?'s':''))+' · '+fmt(parse(tr.start))+(tr.status?' · '+esc(tr.status):'')+'</span></div></div>';}
+
+/* ---- Phase 2: MyDocuments ---- */
+var DOC_CATS=['Personal Identity','Driving','Vehicle','Insurance','Property','Purchases','Warranty/AMC','Custom'];
+var DOC_IC={'Personal Identity':['fa-id-card','#3b82f6'],'Driving':['fa-id-card-clip','#10b981'],'Vehicle':['fa-car','#fb923c'],'Insurance':['fa-shield-halved','#f97316'],'Property':['fa-house','#f59e0b'],'Purchases':['fa-bag-shopping','#ec4899'],'Warranty/AMC':['fa-screwdriver-wrench','#14b8a6'],'Custom':['fa-folder','#64748b']};
+var OCRT={'docs.docs':1,'vehicle.doc':1};
+(function(){var ch=0;coll('docs').forEach(function(d){if(d.cat&&DOC_CATS.indexOf(d.cat)<0){if(d.cat==='Identity')d.cat='Personal Identity';else{d.catx=d.catx||d.cat;d.cat='Custom';}ch=1;}});if(ch)save();})();
+function dcn(i){return i.cat==='Custom'?(i.catx||'Custom'):(i.cat||'Custom');}
+function isImg(x){return !!x&&/^image\//.test(x.type||'');}
+function last4(n){return '•••• '+String(n).replace(/\s/g,'').slice(-4);}
+function tagsOf(i){return String(i.tags||'').split(',').map(function(x){return x.trim();}).filter(Boolean);}
+function docHay(i){var sn=i.sens==='Yes';return [i.title,i.owner,dcn(i),i.tags,i.where,sn?'':i.num,sn?'':i.notes].join(' ').toLowerCase();}
+function applyW(){var fm=$('#mlForm');if(!fm)return;fm.querySelectorAll('[data-w]').forEach(function(d){var el=fm.elements[d.dataset.w];d.style.display=(el&&el.value===d.dataset.wv)?'':'none';});}
+function shw(h){var s=$('#mlSheet');if(s.classList.contains('in'))$('#mlSP').innerHTML=h;else sheetOpen(h);}
+function docById(id){return coll('docs').filter(function(x){return x.id===id;})[0];}
+function docsFull(m,t){
+ var all=coll('docs'),ex=0,so=0,fl=0,cats=[];
+ all.forEach(function(i){var d=i.exp?parse(i.exp):null;if(d){var dd=diff(d);if(dd<0)ex++;else if(dd<=(parseInt(i.rem,10)||60))so++;}fl+=attN(i);var c=dcn(i);if(cats.indexOf(c)<0)cats.push(c);});
+ var h='<div class="dhero"><div><b>'+all.length+'</b><span>documents</span></div><div class="'+(ex?'r':'')+'"><b>'+ex+'</b><span>expired</span></div><div class="'+(so?'a':'')+'"><b>'+so+'</b><span>expiring soon</span></div><div><b>'+fl+'</b><span>files</span></div></div>';
+ h+='<div class="ml-qa dqa"><button type="button" data-a="dscan"><i class="fa-solid fa-camera"></i>Scan</button><button type="button" data-a="dupl"><i class="fa-solid fa-file-arrow-up"></i>Upload</button><button type="button" data-a="add"><i class="fa-solid fa-keyboard"></i>Manual</button></div>';
+ h+='<div class="dsr"><i class="fa-solid fa-magnifying-glass"></i><input id="mlDQ" type="search" placeholder="Search title, owner, tags, number…" value="'+esc(S.dq||'')+'" autocomplete="off"></div>';
+ if(cats.length>1){var ord=DOC_CATS.filter(function(c){return cats.indexOf(c)>-1;}).concat(cats.filter(function(c){return DOC_CATS.indexOf(c)<0;}));h+='<div class="ml-tabs" style="margin-top:8px"><button class="'+(!S.cat?'on':'')+'" data-a="cat" data-v="">All</button>'+ord.map(function(c){return '<button class="'+(S.cat===c?'on':'')+'" data-a="cat" data-v="'+esc(c)+'">'+esc(c)+'</button>';}).join('')+'</div>';}
+ return h+'<div id="mlDL">'+docList()+'</div>';
+}
+function docList(){
+ var q=(S.dq||'').trim().toLowerCase(),items=coll('docs').filter(function(i){return (!S.cat||dcn(i)===S.cat)&&(!q||docHay(i).indexOf(q)>-1);});
+ items.sort(function(a,b){var x=a.exp||'9999',y=b.exp||'9999';if(x!==y)return x<y?-1:1;return (b.created||0)-(a.created||0);});
+ if(!items.length)return '<div class="ml-empty"><i class="fa-solid fa-folder-open"></i>'+(coll('docs').length?'Nothing matches. Try another word or category.':'No documents yet. Scan, upload or add one manually.')+'</div>';
+ return items.map(docRow).join('');
+}
+function docRow(i){
+ var c=DOC_IC[i.cat]||DOC_IC.Custom,im=firstImg(i),d=i.exp?parse(i.exp):null,n=attN(i),nv=(i.versions||[]).length,sn=i.sens==='Yes';
+ var meta=[i.owner,dcn(i),(i.num&&!sn)?last4(i.num):''].filter(Boolean).join(' · ');
+ var ch=tagsOf(i).slice(0,3).map(function(x){return '<span class="ml-chip">#'+esc(x)+'</span>';}).join('');
+ var v=i.vid?coll('veh').filter(function(x){return x.id===i.vid;})[0]:null;if(v)ch+='<span class="ml-chip"><i class="fa-solid fa-car"></i> '+esc(v.name||'Vehicle')+'</span>';
+ var a=i.aid?coll('hast').filter(function(x){return x.id===i.aid;})[0]:null;if(a)ch+='<span class="ml-chip"><i class="fa-solid fa-plug"></i> '+esc(a.name||'Asset')+'</span>';
+ return '<div class="ml-item dr" data-a="dopen" data-i="'+i.id+'">'+((im&&!sn)?'<div class="ml-th sm" data-fid="'+im.id+'"></div>':bub(c[0],c[1]))+'<div class="t"><b>'+(sn?'<i class="fa-solid fa-lock lk"></i> ':'')+esc(i.title||'Untitled')+'</b>'+(d?stat(d):'<span class="ml-st g">No expiry</span>')+'<span>'+esc(meta)+'</span>'+(ch?'<div class="ch">'+ch+'</div>':'')+'</div><div class="rc">'+(n?'<span class="ml-chip"><i class="fa-solid fa-paperclip"></i> '+n+'</span>':'')+(nv?'<span class="ml-chip">v'+(nv+1)+'</span>':'')+'</div></div>';
+}
+function dFile(x){
+ var pdf=/pdf/.test(x.type||''),ic=isImg(x)?'fa-image':pdf?'fa-file-pdf':'fa-file',at=' data-id="'+x.id+'" data-n="'+esc(x.name)+'" data-ty="'+esc(x.type)+'"';
+ return '<div class="ml-file"><i class="fa-solid '+ic+'"></i><div class="t"><b>'+esc(x.name)+'</b><span>'+sz(x.size)+'</span></div>'+(isImg(x)?'<button type="button" data-a="dview"'+at+' aria-label="View"><i class="fa-solid fa-eye"></i></button>':pdf?'<button type="button" data-a="fout" data-open="1"'+at+' aria-label="Open"><i class="fa-solid fa-eye"></i></button>':'')+'<button type="button" data-a="fout"'+at+' aria-label="Download"><i class="fa-solid fa-download"></i></button></div>';
+}
+function kv(l,v){return v?'<div class="kv"><span>'+esc(l)+'</span><b>'+v+'</b></div>':'';}
+function docOpen(id){
+ var i=docById(id);if(!i)return;
+ var sn=i.sens==='Yes',files=i.files||[],im=files.filter(isImg)[0],d=i.exp?parse(i.exp):null,iss=i.issued?parse(i.issued):null;
+ var v=i.vid?coll('veh').filter(function(x){return x.id===i.vid;})[0]:null,a=i.aid?coll('hast').filter(function(x){return x.id===i.aid;})[0]:null;
+ var h='<h3>'+(sn?'<i class="fa-solid fa-lock lk"></i> ':'')+esc(i.title||'Document')+'</h3>';
+ if(im)h+='<div class="dprev" data-fid="'+im.id+'" data-a="dview" data-id="'+im.id+'" data-n="'+esc(im.name)+'" data-ty="'+esc(im.type)+'"><span><i class="fa-solid fa-expand"></i> Tap to view</span></div>';
+ h+=files.length?'<div class="dfl">'+files.map(dFile).join('')+'</div>':'<p class="ml-note">No file attached yet. Tap Edit to scan or upload one.</p>';
+ h+='<div class="dkv">'+kv('Category',esc(dcn(i)))+kv('Owner',esc(i.owner))+(i.num?kv('Number',sn?'<span id="mlNum" data-n="'+esc(i.num)+'">•••• •••• <button type="button" class="dreveal" data-a="dreveal">Show</button></span>':esc(i.num)):'')+kv('Issued',iss?fmt(iss):'')+(d?kv('Expires',stat(d))+kv('Reminder',esc(i.rem||'60 days before')):'')+kv('Vehicle',v?esc(v.name||'Vehicle'):'')+kv('Asset',a?esc(a.name||'Asset'):'')+kv('Tags',tagsOf(i).map(function(x){return '<span class="ml-chip">#'+esc(x)+'</span>';}).join(' '))+kv('Kept at',esc(i.where))+kv('Notes',esc(i.notes).replace(/\n/g,'<br>'))+'</div>';
+ var vs=(i.versions||[]).slice().reverse();
+ if(vs.length)h+='<div class="ml-fsec">Version history</div><div class="dfl"><div class="dver now"><b>v'+(vs.length+1)+' · current</b><span>'+(d?'Expires '+fmt(d):'No expiry')+'</span></div>'+vs.map(function(x,n){return '<div class="dver"><b>v'+(vs.length-n)+' · replaced '+fmt(new Date(x.at))+'</b><span>'+esc([x.exp?'Was valid to '+fmt(parse(x.exp)):'',x.num?'No. '+(sn?'hidden':x.num):'',x.note].filter(Boolean).join(' · ')||'Earlier details')+'</span>'+(x.files||[]).map(dFile).join('')+'</div>';}).join('')+'</div>';
+ h+='<div class="dact"><button type="button" data-a="dver" data-i="'+i.id+'"><i class="fa-solid fa-code-branch"></i>New version</button><button type="button" data-a="dshare" data-i="'+i.id+'"><i class="fa-solid fa-share-nodes"></i>Share</button><button type="button" data-a="dedit" data-i="'+i.id+'"><i class="fa-solid fa-pen"></i>Edit</button><button type="button" class="rd" data-a="ddel" data-i="'+i.id+'"><i class="fa-solid fa-trash"></i>Delete</button></div><div class="ml-fr"><button type="button" class="ml-cancel" data-a="back">Close</button></div>';
+ shw(h);hydrate();
+}
+function viewImg(id,name,ty){
+ idbGet(id).then(function(bl){if(!bl){toast('File not found on this device');return;}var u=URL.createObjectURL(bl.type?bl:new Blob([bl],{type:ty})),v=document.createElement('div');v.id='mlView';v._u=u;v.innerHTML='<div class="vb"><b>'+esc(name)+'</b><button type="button" data-a="fout" data-id="'+id+'" data-n="'+esc(name)+'" data-ty="'+esc(ty)+'" aria-label="Download"><i class="fa-solid fa-download"></i></button><button type="button" data-a="back" aria-label="Close"><i class="fa-solid fa-xmark"></i></button></div><div class="vi" data-a="vzoom"><img alt="" src="'+u+'"></div>';root.appendChild(v);push('view');}).catch(function(){toast('Could not read the file');});
+}
+function closeView(){var v=$('#mlView');if(!v)return;try{URL.revokeObjectURL(v._u);}catch(e){}v.remove();}
+function verSheet(id){
+ var i=docById(id);if(!i)return;FM={files:{nvf:[]},pending:{},removed:[]};
+ var h='<h3>New version</h3><p class="ml-note">Current details and files move to the version history. Fill in only what changed. '+(i.exp?'Current expiry: '+fmt(parse(i.exp))+'.':'')+'</p><div class="ml-f"><label>New issue date</label><input id="vIss" type="date"></div><div class="ml-f"><label>New expiry date</label><input id="vExp" type="date"></div><div class="ml-f"><label>New number</label><input id="vNum" placeholder="Leave empty to keep the current one"></div><div class="ml-f"><label>Note (e.g. renewed for 2027)</label><input id="vNote"></div><div class="ml-f"><label>New scan or file</label><div class="ml-files" id="mlFiles_nvf"></div></div><div class="ml-fr"><button type="button" class="ml-cancel" data-a="back">Cancel</button><button type="button" class="ml-save" data-a="dversave" data-i="'+i.id+'">Save version</button></div>';
+ shw(h);renderFiles('nvf');
+}
+function verSave(id){
+ var i=docById(id);if(!i||!FM)return;var nf=FM.files.nvf||[],g=function(s){return (($(s)||{}).value||'').trim();},iss=g('#vIss'),ex=g('#vExp'),num=g('#vNum'),note=g('#vNote');
+ if(!nf.length&&!iss&&!ex&&!num&&!note){toast('Add a new expiry date, file or note');return;}
+ var old={id:uid(),at:Date.now(),issued:i.issued||'',exp:i.exp||'',num:i.num||'',note:note,files:nf.length?(i.files||[]):[]};
+ Promise.all(Object.keys(FM.pending).map(function(x){return idbPut(x,FM.pending[x]);})).then(function(){
+  (i.versions=i.versions||[]).push(old);if(nf.length)i.files=nf;if(iss)i.issued=iss;if(ex)i.exp=ex;if(num)i.num=num;save();FM=null;back();
+  setTimeout(function(){render();if(S.mod)renderMod();docOpen(id);toast('New version saved');},340);
+ }).catch(function(){toast('Could not store the file. Storage may be full.');});
+}
+function docShare(id){
+ var i=docById(id);if(!i)return;var fl=i.files||[];if(!fl.length){toast('Nothing to share: no file attached');return;}
+ if(!confirm('Share “'+(i.title||'document')+'”?\n\nOnly the attached file'+(fl.length>1?'s are':' is')+' sent. The number and notes are not included. You choose who receives it in the next step.'))return;
+ Promise.all(fl.map(function(x){return idbGet(x.id).then(function(bl){return bl?new File([bl],x.name,{type:x.type||bl.type}):null;});})).then(function(a){
+  a=a.filter(Boolean);if(!a.length){toast('File not found on this device');return;}
+  if(navigator.canShare&&navigator.share&&navigator.canShare({files:a})){navigator.share({files:a,title:i.title||'Document'}).catch(function(e){if(e&&e.name!=='AbortError')toast('Sharing failed');});}
+  else{fl.forEach(function(x){fileOut(x.id,x.name,x.type,false);});toast('Sharing is not available here. File downloaded instead.');}
+ }).catch(function(){toast('Could not read the file');});
+}
+function docDelete(id){
+ var i=docById(id);if(!i)return;if(!confirm('Delete “'+(i.title||'document')+'” with all its files and versions from this device?'))return;
+ itemFileIds(i).forEach(function(x){idbDel(x).catch(function(){});});DATA.docs=coll('docs').filter(function(x){return x.id!==id;});save();back();
+ setTimeout(function(){render();if(S.mod)renderMod();toast('Deleted');},300);
+}
+/* scan: camera photo -> optional greyscale + contrast stretch -> JPEG */
+function scanBlob(file,bw){
+ return new Promise(function(res,rej){var u=URL.createObjectURL(file),im=new Image();
+  im.onload=function(){try{
+   var w=im.naturalWidth,h=im.naturalHeight,s=Math.min(1,1800/Math.max(w,h)),cw=Math.max(1,Math.round(w*s)),ch=Math.max(1,Math.round(h*s)),c=document.createElement('canvas');c.width=cw;c.height=ch;var x=c.getContext('2d');x.drawImage(im,0,0,cw,ch);
+   if(bw){var d=x.getImageData(0,0,cw,ch),p=d.data,n=cw*ch,G=new Uint8Array(n),hist=new Array(256).fill(0),i,j,g;
+    for(i=0,j=0;i<p.length;i+=4,j++){g=(p[i]*299+p[i+1]*587+p[i+2]*114)/1000|0;G[j]=g;hist[g]++;}
+    var lo=0,hi=255,acc=0;for(i=0;i<256;i++){acc+=hist[i];if(acc>=n*.02){lo=i;break;}}acc=0;for(i=255;i>=0;i--){acc+=hist[i];if(acc>=n*.02){hi=i;break;}}if(hi-lo<30){lo=0;hi=255;}
+    var kf=255/(hi-lo),v;for(i=0,j=0;i<p.length;i+=4,j++){v=(G[j]-lo)*kf;v=v<0?0:v>255?255:v;p[i]=p[i+1]=p[i+2]=v;}x.putImageData(d,0,0);}
+   c.toBlob(function(b){URL.revokeObjectURL(u);b?res(b):rej(new Error('blob'));},'image/jpeg',.82);
+  }catch(e){URL.revokeObjectURL(u);rej(e);}};
+  im.onerror=function(){URL.revokeObjectURL(u);rej(new Error('img'));};im.src=u;});
+}
+function scanFiles(k,list){
+ var arr=[].slice.call(list||[]);if(!arr.length)return;
+ var bw=S.bw==null?!!(FT&&FT._k==='docs.docs'):S.bw,cnt=((FM&&FM.files[k])||[]).filter(function(x){return /^Scan /.test(x.name);}).length,t=new Date(),stamp=pad(t.getHours())+'.'+pad(t.getMinutes());
+ toast('Processing scan…');
+ arr.reduce(function(p,f,n){return p.then(function(){return scanBlob(f,bw).then(function(b){return new File([b],'Scan '+stamp+' p'+(cnt+n+1)+'.jpg',{type:'image/jpeg'});},function(){return f;}).then(function(nf){addFiles(k,[nf]);});});},Promise.resolve());
+}
+/* assisted OCR: runs in the browser, results are only suggestions */
+var MONI={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
+function isoD(y,m,d){y=+y;m=+m;d=+d;if(y<1900||y>2100||m<1||m>12||d<1||d>31)return '';return y+'-'+pad(m)+'-'+pad(d);}
+function ocrDates(t){
+ var out=[],re=/(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})|(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})|(\d{1,2})(?:st|nd|rd|th)?[\s\-]+([A-Za-z]{3,9})\.?,?[\s\-]+(\d{4})/g,m;
+ while((m=re.exec(t))){var v='';
+  if(m[1])v=isoD(m[1],m[2],m[3]);
+  else if(m[4]){var a=+m[4],b=+m[5];v=(b>12&&a<=12)?isoD(m[6],a,b):isoD(m[6],b,a);}
+  else{var mo=MONI[m[8].slice(0,3).toLowerCase()];if(mo)v=isoD(m[9],mo,m[7]);}
+  if(v)out.push({v:v,ctx:t.slice(Math.max(0,m.index-45),m.index).toLowerCase()});}
+ return out;
+}
+function ocrKind(ctx){
+ var best='',bi=-1;
+ [['x',/(valid\s*(?:up\s*)?(?:to|till|until|upto|thru|through)|validity|expir\w*|exp\.?\s*date|date of expiry|renewal\s*due|due\s*date|\bexp\b|end date|(?:\bto|\btill|\buntil)\s*[:\-]?\s*$)/g],['i',/(date of issue|issue[d]?\s*(?:on|date)?|\bdoi\b|valid\s*from|from date|start date|commencement|effective|\bdated\b|\bfrom\s*[:\-]?\s*$)/g],['b',/(birth|\bdob\b|d\.o\.b)/g]].forEach(function(p){var m;p[1].lastIndex=0;while((m=p[1].exec(ctx))){if(m.index>=bi){bi=m.index;best=p[0];}if(m[0]==='')p[1].lastIndex++;}});
+ return best;
+}
+function ocrParse(t){
+ t=String(t||'');var T=t.replace(/[ \t]+/g,' '),r=[],A=function(k,l,v){if(v)r.push({k:k,l:l,v:v});};
+ var title='',cat='',num='',sens='',m;
+ var dl=T.match(/\b[A-Z]{2}[\s-]?\d{2}[\s-]?(?:19|20)\d{2}[\s-]?\d{7}\b/)||T.match(/\b[A-Z]{2}\d{2}\s?\d{11}\b/),
+  aad=T.match(/\b\d{4}\s\d{4}\s\d{4}\b/),pan=T.match(/\b[A-Z]{5}\d{4}[A-Z]\b/),pp=T.match(/\b[A-PR-WY][1-9]\d{6}\b/),
+  rc=T.match(/\b[A-Z]{2}[\s-]?\d{1,2}[\s-]?[A-Z]{1,3}[\s-]?\d{4}\b/),vt=T.match(/\b[A-Z]{3}\d{7}\b/),
+  pol=T.match(/policy\s*(?:no\.?|number|#)\s*[:.\-]?\s*([A-Z0-9][A-Z0-9\/\-]{5,24})/i);
+ if(dl&&/licen[cs]e|driving/i.test(T)){title='Driving licence';cat='Driving';num=dl[0];sens='Yes';}
+ else if(pol&&/policy|insur/i.test(T)){title='Insurance policy';cat='Insurance';num=pol[1];}
+ else if(pp&&/passport|republic of india/i.test(T)){title='Passport';cat='Personal Identity';num=pp[0];sens='Yes';}
+ else if(rc&&/registration|regn|certificate of reg/i.test(T)){title='Vehicle RC';cat='Vehicle';num=rc[0].replace(/\s+/g,' ');}
+ else if(pan&&/income\s*tax|permanent account/i.test(T)){title='PAN card';cat='Personal Identity';num=pan[0];sens='Yes';}
+ else if(aad&&/aadhaar|uidai|unique identification/i.test(T)){title='Aadhaar card';cat='Personal Identity';num=aad[0];sens='Yes';}
+ else if(vt&&/election|elector|voter/i.test(T)){title='Voter ID';cat='Personal Identity';num=vt[0];sens='Yes';}
+ A('title','Title',title);A('cat','Category',cat);
+ if((m=T.match(/(?:^|\n)\s*(?:name|holder'?s? name|insured(?: name)?|policy\s*holder|owner'?s? name|name of (?:the )?(?:holder|owner|insured))\s*[:\-]\s*([A-Za-z][A-Za-z .']{2,40})/i)))A('owner','Owner',m[1].trim());
+ A('num','Number',num);A('sens','Sensitive',sens);
+ var ds=ocrDates(T),ex=ds.filter(function(x){return ocrKind(x.ctx)==='x';}).map(function(x){return x.v;}).sort(),is=ds.filter(function(x){return ocrKind(x.ctx)==='i';}).map(function(x){return x.v;}).sort();
+ A('issued','Issued on',is[0]);A('exp','Expiry date',ex[ex.length-1]);
+ return r;
+}
+function loadOcr(){return window.Tesseract?Promise.resolve():new Promise(function(res,rej){var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=res;s.onerror=function(){rej(new Error('load'));};document.head.appendChild(s);});}
+function ocrRun(){
+ var l=(FM&&FM.files.files)||[],f=l.filter(isImg)[0],box=$('#mlOcr');if(!box)return;
+ if(!f){toast(l.length?'OCR reads images only. Scan or add a photo of the document':'Scan or add an image first');return;}
+ box.innerHTML='<div class="ml-note"><i class="fa-solid fa-spinner fa-spin"></i> Reading the document on this device… The first time, the reading engine is downloaded (internet needed). Your image is not uploaded.</div>';
+ Promise.all([loadOcr(),fileBlob(f.id)]).then(function(a){if(!a[1])throw new Error('nofile');return window.Tesseract.recognize(a[1],'eng');}).then(function(res){ocrReview((res&&res.data&&res.data.text)||'');}).catch(function(e){var b=$('#mlOcr');if(b)b.innerHTML='<div class="ml-note">Could not read the document'+(e&&e.message==='load'?': the reading engine needs internet the first time':'')+'. You can still fill the form manually.</div>';});
+}
+function ocrReview(text){
+ var box=$('#mlOcr'),fm=$('#mlForm');if(!box||!fm)return;
+ var r=ocrParse(text).filter(function(x){return fm.elements[x.k];});
+ var h='<div class="box"><h4><i class="fa-solid fa-wand-magic-sparkles"></i> Review before filling</h4>';
+ h+=r.length?'<p class="ml-note" style="margin:0">Suggestions only. Untick or edit anything that is wrong. Nothing is saved until you tap Save on the form.</p>'+r.map(function(x){return '<label class="r"><input type="checkbox" checked data-ok="'+esc(x.k)+'"><span>'+esc(x.l)+'</span><input type="text" data-ov="'+esc(x.k)+'" value="'+esc(x.v)+'"></label>';}).join('')+'<div class="bt"><button type="button" data-a="ocrno">Discard</button><button type="button" class="go" data-a="ocrfill">Fill form</button></div>':'<p class="ml-note" style="margin:0">No details could be recognised. Try a flatter, brighter scan, or fill the form manually.</p><div class="bt"><button type="button" data-a="ocrno">Close</button></div>';
+ h+='<details><summary>Recognised text</summary><pre>'+esc(String(text).slice(0,2500))+'</pre></details></div>';box.innerHTML=h;
+}
+function ocrFill(){
+ var fm=$('#mlForm'),box=$('#mlOcr');if(!fm||!box)return;
+ box.querySelectorAll('[data-ok]').forEach(function(c){if(!c.checked)return;var k=c.dataset.ok,iv=box.querySelector('[data-ov="'+k+'"]'),v=iv?iv.value.trim():'',el=fm.elements[k];if(!el||!v)return;
+  if(el.type==='checkbox')el.checked=(v==='Yes'||v==='yes');
+  else if(el.tagName==='SELECT'){var ok=[].some.call(el.options,function(o){return o.value===v;});if(ok)el.value=v;}
+  else el.value=v;});
+ applyW();box.innerHTML='<div class="ml-note">Filled from the scan. Please check every field, then tap Save.</div>';
+}
+function docAct(a,el){
+ var id=el.dataset.i;
+ if(a==='dopen'){docOpen(id);return true;}
+ if(a==='dscan'||a==='dupl'){openForm(null);var inp=document.querySelector(a==='dscan'?'#mlForm [data-scan]':'#mlForm input[data-fk]:not([data-scan])');if(inp)inp.click();return true;}
+ if(a==='dview'){viewImg(el.dataset.id,el.dataset.n,el.dataset.ty);return true;}
+ if(a==='vzoom'){el.classList.toggle('z');return true;}
+ if(a==='dreveal'){var s=$('#mlNum');if(s)s.textContent=s.dataset.n;return true;}
+ if(a==='dver'){verSheet(id);return true;}
+ if(a==='dversave'){verSave(id);return true;}
+ if(a==='dshare'){docShare(id);return true;}
+ if(a==='dedit'){back();setTimeout(function(){openForm(id);},340);return true;}
+ if(a==='ddel'){docDelete(id);return true;}
+ if(a==='ocr'){ocrRun();return true;}
+ if(a==='ocrfill'){ocrFill();return true;}
+ if(a==='ocrno'){var b=$('#mlOcr');if(b)b.innerHTML='';return true;}
+ return false;
+}
+window.__mlOcrParse=ocrParse;
+
 var TOP={'home.ast':homeTop,'bucket.bk':bucketTop,'travel.trip':travelTop};
 TOP['vehicle.fuel']=function(){var s=fuelScope(S.vf),multi=!S.vf&&coll('veh').length>1;return '<div style="margin-top:12px">'+fuelCard(s,multi?'Pick a vehicle above to see its mileage history.':'')+'</div>';};
 TOP['vehicle.part']=function(){var v=S.vf?coll('veh').filter(function(x){return x.id===S.vf;})[0]:null;return v?'<div class="ml-pts" style="margin-top:12px">'+partTile(v,'Tyre','fa-circle-dot')+partTile(v,'Battery','fa-car-battery')+'</div>':'';};
 TOP['vehicle.inc']=function(){var l=coll('vinc').filter(function(i){return !S.vf||i.vid===S.vf;});if(!l.length)return '';var b=l.filter(function(i){return i.kind==='Breakdown';}).length,a=l.filter(function(i){return i.kind==='Accident';}).length,o=l.filter(function(i){return i.status&&i.status!=='Resolved';}).length;return '<div class="ml-hero2" style="--g1:#f59e0b;--g2:#b45309"><i class="fa-solid fa-triangle-exclamation"></i><div><b>'+b+' breakdown'+(b===1?'':'s')+' · '+a+' accident'+(a===1?'':'s')+'</b><span>'+(o?o+' still open':'All resolved')+'</span></div></div>';};
 function listHTML(m,t0,t){
  if(t._k==='vehicle.veh')return vehGarage(m);
+ if(t._k==='docs.docs')return docsFull(m,t);
  var items=coll(t.coll).slice(),td=key(today());
  if(t0.tf==='today')items=items.filter(function(i){return !i.done&&(!i.due||i.due<=td);});
  else if(t0.tf==='week')items=items.filter(function(i){return !i.done&&i.due&&i.due<=key(addDays(today(),7));});
@@ -1673,15 +1859,17 @@ function fieldHTML(f,v){
  var c,nm=esc(f.k);
  if(f.t==='select'){var o=f.o||[];c='<select name="'+nm+'"><option value="">—</option>'+o.map(function(x){return '<option'+(v===x?' selected':'')+'>'+esc(x)+'</option>';}).join('')+'</select>';}
  else if(f.t==='vref'){var vl=coll('veh');c='<select name="'+nm+'"><option value="">'+(vl.length?'—':'No vehicles yet')+'</option>'+vl.map(function(x){return '<option value="'+esc(x.id)+'"'+(v===x.id?' selected':'')+'>'+esc(x.name||'Vehicle')+(x.reg?' · '+esc(x.reg):'')+'</option>';}).join('')+'</select>';}
+ else if(f.t==='dcat'){var vc=v||DOC_CATS[0];c='<select name="'+nm+'">'+DOC_CATS.map(function(x){return '<option value="'+esc(x)+'"'+(vc===x?' selected':'')+'>'+esc(x)+'</option>';}).join('')+'</select>';}
+ else if(f.t==='aref'){var al=coll('hast');c='<select name="'+nm+'"><option value="">'+(al.length?'—':'No assets yet')+'</option>'+al.map(function(x){return '<option value="'+esc(x.id)+'"'+(v===x.id?' selected':'')+'>'+esc(x.name||'Asset')+'</option>';}).join('')+'</select>';}
  else if(f.t==='area')c='<textarea name="'+nm+'" rows="3">'+esc(v)+'</textarea>';
  else if(f.t==='check')return '<div class="ml-f"><label class="ml-chk"><input type="checkbox" name="'+nm+'"'+(v==='Yes'?' checked':'')+'> <span>'+esc(f.l)+'</span></label></div>';
- else if(f.t==='file')return '<div class="ml-f"><label>'+esc(f.l)+'</label><div class="ml-files" id="mlFiles_'+nm+'"></div></div>';
+ else if(f.t==='file')return '<div class="ml-f"><label>'+esc(f.l)+'</label><div class="ml-files" id="mlFiles_'+nm+'"></div>'+(f.k==='files'&&FT&&OCRT[FT._k]?'<button type="button" class="ml-upl ocrb" data-a="ocr"><i class="fa-solid fa-wand-magic-sparkles"></i> Extract details from the image (OCR)</button><div class="ocr" id="mlOcr"></div>':'')+'</div>';
  else c='<input name="'+nm+'" type="'+(f.t==='number'?'number" inputmode="decimal':f.t==='url'?'url':f.t==='tel'?'tel':f.t==='date'?'date':'text')+'" value="'+esc(v)+'" placeholder="'+esc(f.ph||'')+'"'+(f.r?' required':'')+'>';
- return '<div class="ml-f"><label>'+esc(f.l)+(f.r?' *':'')+'</label>'+c+'</div>';
+ return '<div class="ml-f"'+(f.w?' data-w="'+esc(f.w[0])+'" data-wv="'+esc(f.w[1])+'"':'')+'><label>'+esc(f.l)+(f.r?' *':'')+'</label>'+c+'</div>';
 }
 function renderFiles(k){
  var box=$('#mlFiles_'+k);if(!box||!FM)return;var l=FM.files[k]||[];
- box.innerHTML=l.map(function(x){var ic=/^image\//.test(x.type)?'fa-image':/pdf/.test(x.type)?'fa-file-pdf':'fa-file';return '<div class="ml-file"><i class="fa-solid '+ic+'"></i><div class="t"><b>'+esc(x.name)+'</b><span>'+sz(x.size)+(FM.pending[x.id]?' · not saved yet':'')+'</span></div><button type="button" data-a="fdl" data-k="'+esc(k)+'" data-id="'+x.id+'" aria-label="Download"><i class="fa-solid fa-download"></i></button>'+(/^image\/|pdf/.test(x.type)?'<button type="button" data-a="fop" data-k="'+esc(k)+'" data-id="'+x.id+'" aria-label="Open"><i class="fa-solid fa-arrow-up-right-from-square"></i></button>':'')+'<button type="button" data-a="frm" data-k="'+esc(k)+'" data-id="'+x.id+'" aria-label="Remove"><i class="fa-solid fa-xmark"></i></button></div>';}).join('')+'<label class="ml-upl"><i class="fa-solid fa-paperclip"></i> Add file<input type="file" multiple data-fk="'+esc(k)+'" style="display:none"></label>';
+ box.innerHTML=l.map(function(x){var ic=/^image\//.test(x.type)?'fa-image':/pdf/.test(x.type)?'fa-file-pdf':'fa-file';return '<div class="ml-file"><i class="fa-solid '+ic+'"></i><div class="t"><b>'+esc(x.name)+'</b><span>'+sz(x.size)+(FM.pending[x.id]?' · not saved yet':'')+'</span></div><button type="button" data-a="fdl" data-k="'+esc(k)+'" data-id="'+x.id+'" aria-label="Download"><i class="fa-solid fa-download"></i></button>'+(/^image\/|pdf/.test(x.type)?'<button type="button" data-a="fop" data-k="'+esc(k)+'" data-id="'+x.id+'" aria-label="Open"><i class="fa-solid fa-arrow-up-right-from-square"></i></button>':'')+'<button type="button" data-a="frm" data-k="'+esc(k)+'" data-id="'+x.id+'" aria-label="Remove"><i class="fa-solid fa-xmark"></i></button></div>';}).join('')+'<div class="ml-upr"><label class="ml-upl"><i class="fa-solid fa-paperclip"></i> Add file<input type="file" multiple data-fk="'+esc(k)+'" style="display:none"></label><label class="ml-upl"><i class="fa-solid fa-camera"></i> Scan<input type="file" accept="image/*" capture="environment" data-scan data-fk="'+esc(k)+'" style="display:none"></label></div><label class="dbw"><input type="checkbox" data-bw'+((S.bw==null?!!(FT&&FT._k==='docs.docs'):S.bw)?' checked':'')+'> <span>Enhance scans (greyscale, sharper contrast)</span></label>';
 }
 function addFiles(k,list){
  if(!FM)return;var arr=FM.files[k]||(FM.files[k]=[]);
@@ -1699,10 +1887,10 @@ function openForm(id,pre){
  var it=id?coll(t.coll).filter(function(x){return x.id===id;})[0]:null;if(id&&!it)return;
  var flds=eff(t);FM={files:{},pending:{},removed:[]};
  var h='<h3>'+(it?'Edit ':'Add ')+t.noun+'</h3><form id="mlForm" autocomplete="off">';
- var lastSec='';flds.forEach(function(f){var v=it?it[f.k]:(pre&&pre[f.k]!=null?pre[f.k]:'');if(f.sec&&f.sec!==lastSec){h+='<div class="ml-fsec">'+esc(f.sec)+'</div>';lastSec=f.sec;}if(f.t==='file')FM.files[f.k]=Array.isArray(v)?v.slice():[];else if(f.t==='select'&&!it&&!v&&f.o)v=f.o[0];else if(f.t==='vref'&&!v&&!it){var vl0=coll('veh');v=S.vf||(vl0[0]&&vl0[0].id)||'';}h+=fieldHTML(f,v);});
+ var lastSec='';flds.forEach(function(f){var v=it?it[f.k]:(pre&&pre[f.k]!=null?pre[f.k]:'');if(f.sec&&f.sec!==lastSec){h+='<div class="ml-fsec">'+esc(f.sec)+'</div>';lastSec=f.sec;}if(f.t==='file')FM.files[f.k]=Array.isArray(v)?v.slice():[];else if(f.t==='select'&&!it&&!v&&f.o)v=f.o[0];else if(f.t==='vref'&&!v&&!it&&t.vf){var vl0=coll('veh');v=S.vf||(vl0[0]&&vl0[0].id)||'';}h+=fieldHTML(f,v);});
  h+='<div class="ml-fr">'+(it?'<button type="button" class="ml-del" data-a="del" data-i="'+it.id+'" aria-label="Delete"><i class="fa-solid fa-trash"></i></button>':'')+'<button type="button" class="ml-cancel" data-a="back">Cancel</button><button type="submit" class="ml-save">Save</button></div></form>';
  sheetOpen(h);
- flds.forEach(function(f){if(f.t==='file')renderFiles(f.k);});
+ flds.forEach(function(f){if(f.t==='file')renderFiles(f.k);});applyW();
  var fm=$('#mlForm');fm.addEventListener('submit',function(e){e.preventDefault();
   var o=it||{id:uid(),created:Date.now()};
   flds.forEach(function(f){if(f.t==='file'){o[f.k]=FM.files[f.k]||[];return;}var el=fm.elements[f.k];if(!el)return;o[f.k]=f.t==='check'?(el.checked?'Yes':''):String(el.value||'').trim();});
@@ -1776,6 +1964,7 @@ function onClick(e){
  else if(a==='vren')renewSheet(el.dataset.v,el.dataset.k);
  else if(a==='vrensave')renewSave(el.dataset.v,el.dataset.k);
  else if(a==='fout')fileOut(el.dataset.id,el.dataset.n,el.dataset.ty,!!el.dataset.open);
+ else if(docAct(a,el)){}
  else if(a==='refresh'){try{sessionStorage.setItem('ml_soft','1');}catch(x){}location.reload();}
  else if(a==='quick')quickSheet();
  else if(a==='fields'){sheetOpen(mgrHTML());}
@@ -11988,5 +12177,48 @@ body>*:not(#mlApp):not(#ftWelcome) :is(button,a,[role=button],[onclick]):active 
 #ftRedesignHome>*:nth-child(4),#dailyModuleContainer>*:nth-child(4),#plannerModuleContainer>*:nth-child(4),#debtModuleContainer>*:nth-child(4),#ftInsightsPage>*:nth-child(4),#ftProfilePage>*:nth-child(4){animation-delay:.15s}
 #ftRedesignHome>*:nth-child(n+5),#dailyModuleContainer>*:nth-child(n+5),#plannerModuleContainer>*:nth-child(n+5),#debtModuleContainer>*:nth-child(n+5),#ftInsightsPage>*:nth-child(n+5),#ftProfilePage>*:nth-child(n+5){animation-delay:.2s}
 @media (prefers-reduced-motion:reduce){body>*:not(#mlApp) :is(.fa-solid,.fas),.ft-nav-btn i,.ft-nav-plus,#ftRedesignHome>*,#dailyModuleContainer>*,#plannerModuleContainer>*,#debtModuleContainer>*,#ftInsightsPage>*,#ftProfilePage>*{animation:none!important;transition:none!important}}
+</style>
+<style id="ml-docs-css">
+.dhero{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:14px;padding:16px 6px;border-radius:24px;background:linear-gradient(135deg,rgba(139,92,246,.30),rgba(109,40,217,.10));border:1px solid rgba(139,92,246,.38);animation:mlIn .5s both}
+.dhero div{text-align:center}.dhero b{display:block;font-size:24px;font-weight:900;font-variant-numeric:tabular-nums}.dhero span{font-size:11px;color:#c4b5fd;font-weight:700}
+.dhero .r b{color:#ff8a9b}.dhero .a b{color:#fbbf24}
+.dqa{grid-template-columns:repeat(3,1fr)!important;margin-top:12px}
+.dqa button:nth-child(1) i{color:#f472b6}.dqa button:nth-child(2) i{color:#60a5fa}.dqa button:nth-child(3) i{color:#a78bfa}
+.dsr{position:relative;margin-top:12px}.dsr i{position:absolute;left:15px;top:50%;transform:translateY(-50%);color:#8e9ab8}
+.dsr input{width:100%;padding:13px 14px 13px 42px;border-radius:16px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);color:#fff;font-size:15px}
+.ml-item .ch{display:flex;gap:5px;flex-wrap:wrap;margin-top:7px}
+.ml-item .ch .ml-chip{display:inline-block;margin:0;color:#aab4cf;font-size:11px;padding:3px 9px;white-space:nowrap}
+.dr .rc{display:flex;flex-direction:column;gap:5px;align-items:flex-end}
+.lk{color:#fbbf24;font-size:.85em}
+.dprev{height:190px;border-radius:18px;background:#0a0f20 center/contain no-repeat;border:1px solid rgba(255,255,255,.1);display:grid;place-items:end center;margin-bottom:10px;overflow:hidden;cursor:pointer}
+.dprev span{margin-bottom:8px;font-size:11.5px;font-weight:800;padding:5px 11px;border-radius:99px;background:rgba(0,0,0,.55);color:#fff}
+.dfl{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.dkv{margin-top:12px;border-radius:18px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);padding:4px 14px}
+.dkv .kv{display:flex;gap:12px;justify-content:space-between;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.06);font-size:13.5px}.dkv .kv:last-child{border:0}
+.dkv .kv>span{color:#8e9ab8;font-weight:700;flex:none}.dkv .kv>b{text-align:right;font-weight:700;min-width:0;overflow-wrap:anywhere}
+.dkv .ml-st{display:inline;margin:0}.dkv .ml-chip{margin:0 0 0 4px}
+.dreveal{margin-left:6px;color:#7dd3fc;font-weight:800;font-size:12px}
+.dver{padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08)}.dver.now{border-color:rgba(52,211,153,.4)}
+.dver>b{display:block;font-size:13.5px}.dver>span{display:block;font-size:12px;color:#8e9ab8;margin:2px 0 6px}.dver .ml-file{margin-top:6px}
+.dact{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
+.dact button{border-radius:14px;padding:11px 2px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);font-size:11.5px;font-weight:800;display:flex;flex-direction:column;align-items:center;gap:6px;color:#dbe4fb}.dact button.rd{color:#ff9aa9;background:rgba(255,93,115,.12)}
+.dact button:active{transform:scale(.96)}
+.ml-upr{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.ml-upr .ml-upl{margin:0}
+.ml-files label.dbw input{width:auto!important;flex:none;margin:0}.ml-files label.dbw{display:flex;align-items:center;justify-content:flex-start;gap:8px;margin-top:8px;font-size:12.5px;font-weight:700;text-transform:none;letter-spacing:0;color:#aab4cf}
+.ocrb{margin-top:8px;width:100%;color:#c4b5fd!important;border-color:rgba(196,181,253,.5)!important;background:transparent}
+.ocr{margin-top:8px}.ocr .box{border-radius:16px;background:rgba(139,92,246,.1);border:1px solid rgba(139,92,246,.35);padding:12px}
+.ocr h4{margin:0 0 8px;font-size:13.5px;font-weight:900}
+.ocr .r{display:grid;grid-template-columns:22px 82px 1fr;gap:8px;align-items:center;margin-top:8px;text-transform:none;letter-spacing:0}
+.ocr .r>span{font-size:12px;color:#c4b5fd;font-weight:800}
+.ocr .r input[type=text]{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:8px 10px;color:#fff;width:100%;font-size:13.5px;min-width:0}
+.ocr .bt{display:flex;gap:8px;margin-top:12px}.ocr .bt button{flex:1;padding:11px;border-radius:12px;font-weight:800;background:rgba(255,255,255,.09);color:#fff}.ocr .bt .go{background:linear-gradient(135deg,#a78bfa,#7c3aed)}
+.ocr details{margin-top:10px;font-size:12px;color:#aab4cf}.ocr pre{white-space:pre-wrap;max-height:140px;overflow:auto;font-size:11px;margin:6px 0 0}
+#mlView{position:absolute;inset:0;z-index:9;background:#05070f;display:flex;flex-direction:column;animation:mlIn .25s both}
+#mlView .vb{display:flex;align-items:center;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 12px 10px}#mlView .vb b{flex:1;min-width:0;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#mlView .vb button{width:40px;height:40px;border-radius:12px;background:rgba(255,255,255,.1);display:grid;place-items:center;color:#fff}
+#mlView .vi{flex:1;overflow:auto;display:grid;place-items:center;-webkit-overflow-scrolling:touch}
+#mlView .vi img{max-width:100%;max-height:100%;object-fit:contain}
+#mlView .vi.z{place-items:start}#mlView .vi.z img{max-width:none;max-height:none;width:220%}
+@media (prefers-reduced-motion:reduce){.dhero,#mlView{animation:none}}
 </style>
 </body></html>
