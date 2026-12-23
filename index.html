@@ -1800,7 +1800,8 @@ function toggleDone(id){var t=tabDef(curTab()),it=coll(t.coll).filter(function(x
 function doExport(){try{var b=new Blob([JSON.stringify({app:'MyLife',v:1,exported:new Date().toISOString(),data:DATA},null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='mylife-backup-'+key(today())+'.json';document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},500);toast('Backup downloaded');}catch(e){toast('Export failed');}}
 function doImport(ev){var f=ev.target.files[0];if(!f)return;var r=new FileReader();r.onload=function(){try{var j=JSON.parse(r.result);if(!j||j.app!=='MyLife'||!j.data)throw 0;if(!confirm('Replace current MyLife data with this backup?'))return;DATA=j.data;save();render();toast('Imported');}catch(e){toast('Not a MyLife backup file');}};r.readAsText(f);}
 /* ---- gate integration ---- */
-function skipHub(){try{return !!sessionStorage.getItem('ft_refresh_view');}catch(e){return false;}}
+var RV=false;try{RV=!!sessionStorage.getItem('ft_refresh_view');}catch(e){}
+function skipHub(){return RV;}
 window.__mlPrep=function(){if(prepared||shown||skipHub())return;prepared=true;held=REL;try{showHub();}catch(e){console.warn('MyLife hub',e);held=null;prepared=false;}};
 window.__ftGateFlush=function(){
  if(shown||window.__ftGateDone)return;shown=true;
@@ -11959,4 +11960,34 @@ async function leave(login){
 const o=window.continueInLocalMode;if(typeof o==='function'){window.continueInLocalMode=function(){ls.set('ft_gate_local','1');return o.apply(this,arguments);};}
 })();
 </script>
+<style id="ft-3d-icons">
+/* FinTrack 3D icon skin: every Font Awesome glyph outside MyLife/welcome gets a bevelled, extruded look, plus motion.
+   Pure presentation: no markup, logic or data is touched. */
+@keyframes ftIcoPop{0%{transform:scale(.5) rotate(-16deg)}55%{transform:scale(1.16) rotate(5deg)}100%{transform:none}}
+@keyframes ftBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2.5px)}}
+@keyframes ftRise{from{transform:translateY(12px)}to{transform:none}}
+@keyframes ftPlusGlow{0%,100%{box-shadow:0 8px 22px rgba(99,102,241,.45)}50%{box-shadow:0 10px 30px rgba(99,102,241,.75)}}
+body>*:not(#mlApp):not(#ftWelcome) :is(.fa-solid,.fas):not([class*="watermark"]):not([class*="text-4xl"]):not([class*="text-5xl"]):not([class*="text-6xl"]){
+ text-shadow:0 .06em 0 rgba(0,0,0,.38),0 .12em .1em rgba(0,0,0,.4);
+ text-shadow:-.022em -.026em 0 rgba(255,255,255,.34),.015em .03em 0 color-mix(in srgb,currentColor 58%,#000),.03em .065em 0 color-mix(in srgb,currentColor 42%,#000),.045em .1em 0 color-mix(in srgb,currentColor 28%,#000),.04em .16em .11em rgba(0,0,0,.45);
+ transition:transform .22s cubic-bezier(.34,1.56,.64,1)
+}
+body.ft-light>*:not(#mlApp):not(#ftWelcome) :is(.fa-solid,.fas):not([class*="watermark"]):not([class*="text-4xl"]):not([class*="text-5xl"]):not([class*="text-6xl"]){text-shadow:0 .05em 0 rgba(0,0,0,.18),0 .1em .09em rgba(0,0,0,.2);text-shadow:-.02em -.024em 0 rgba(255,255,255,.7),.015em .03em 0 color-mix(in srgb,currentColor 70%,#000),.03em .06em 0 color-mix(in srgb,currentColor 55%,#000),.04em .13em .1em rgba(0,0,0,.28)}
+/* appear: a quick springy pop whenever an icon is shown or inserted */
+body>*:not(#mlApp):not(#ftWelcome) :is(.fa-solid,.fas):not([class*="spin"]):not([class*="animate"]):not([class*="pulse"]):not([class*="beat"]):not([class*="bounce"]):not([class*="fade"]):not([class*="shake"]){animation:ftIcoPop .5s cubic-bezier(.34,1.56,.64,1) backwards}
+/* press: icons squish under the finger */
+body>*:not(#mlApp):not(#ftWelcome) :is(button,a,[role=button],[onclick]):active :is(.fa-solid,.fas){transform:scale(.8) translateY(1px)}
+/* bottom navigation: bigger glyphs, active one floats */
+.ft-nav-btn i{font-size:17px}
+.ft-nav-btn.active i{animation:ftIcoPop .55s cubic-bezier(.34,1.56,.64,1) backwards,ftBob 3.2s ease-in-out .6s infinite}
+.ft-nav-plus{animation:ftPlusGlow 3.4s ease-in-out infinite}
+.ft-nav-btn:active .ft-nav-plus{transform:scale(.9) rotate(90deg);transition:transform .2s}
+/* screens rise in softly when shown */
+#ftRedesignHome>*,#dailyModuleContainer>*,#plannerModuleContainer>*,#debtModuleContainer>*,#ftInsightsPage>*,#ftProfilePage>*{animation:ftRise .42s cubic-bezier(.2,.8,.2,1) backwards}
+#ftRedesignHome>*:nth-child(2),#dailyModuleContainer>*:nth-child(2),#plannerModuleContainer>*:nth-child(2),#debtModuleContainer>*:nth-child(2),#ftInsightsPage>*:nth-child(2),#ftProfilePage>*:nth-child(2){animation-delay:.05s}
+#ftRedesignHome>*:nth-child(3),#dailyModuleContainer>*:nth-child(3),#plannerModuleContainer>*:nth-child(3),#debtModuleContainer>*:nth-child(3),#ftInsightsPage>*:nth-child(3),#ftProfilePage>*:nth-child(3){animation-delay:.1s}
+#ftRedesignHome>*:nth-child(4),#dailyModuleContainer>*:nth-child(4),#plannerModuleContainer>*:nth-child(4),#debtModuleContainer>*:nth-child(4),#ftInsightsPage>*:nth-child(4),#ftProfilePage>*:nth-child(4){animation-delay:.15s}
+#ftRedesignHome>*:nth-child(n+5),#dailyModuleContainer>*:nth-child(n+5),#plannerModuleContainer>*:nth-child(n+5),#debtModuleContainer>*:nth-child(n+5),#ftInsightsPage>*:nth-child(n+5),#ftProfilePage>*:nth-child(n+5){animation-delay:.2s}
+@media (prefers-reduced-motion:reduce){body>*:not(#mlApp) :is(.fa-solid,.fas),.ft-nav-btn i,.ft-nav-plus,#ftRedesignHome>*,#dailyModuleContainer>*,#plannerModuleContainer>*,#debtModuleContainer>*,#ftInsightsPage>*,#ftProfilePage>*{animation:none!important;transition:none!important}}
+</style>
 </body></html>
