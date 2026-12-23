@@ -1376,7 +1376,7 @@ function build(){
  if(hdr&&!$('#mlBackChip')){var b=document.createElement('button');b.id='mlBackChip';b.type='button';b.title='MyLife home';b.setAttribute('aria-label','Back to MyLife');b.innerHTML='<i class="fa-solid fa-grip"></i>';b.addEventListener('click',function(e){e.stopPropagation();showHub();});var right=hdr.lastElementChild;if(right&&right!==hdr.firstElementChild)right.insertBefore(b,right.firstChild);else hdr.appendChild(b);}
 }
 function toast(t){var e=$('#mlToast');if(!e)return;e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(function(){e.classList.remove('on');},1800);}
-function showHub(){build();root.classList.add('on');document.documentElement.classList.add('ml-on');S.view=S.view||'home';render();try{window.scrollTo(0,0);}catch(e){}}
+function showHub(){window.__mlShownOnce=true;build();root.classList.add('on');document.documentElement.classList.add('ml-on');S.view=S.view||'home';render();try{window.scrollTo(0,0);}catch(e){}}
 function hideHub(){if(root)root.classList.remove('on');document.documentElement.classList.remove('ml-on');}
 function openFin(){hideHub();if(held){var f=held;held=null;try{f();}catch(e){}}}
 /* ---- history-aware overlay levels ---- */
@@ -1387,10 +1387,12 @@ function onPop(ev){
  if(!root||!root.classList.contains('on'))return;
  ev.stopImmediatePropagation();
  if(levels.length){pop();return;}
- var atRoot=!(ev.state&&ev.state.ft),now=Date.now();
- if(now-lastBack<2000&&atRoot){window.removeEventListener('popstate',onPop,true);try{history.back();}catch(e){}return;}
- lastBack=now;if(atRoot){try{history.pushState({ft:1},'');}catch(e){}}toast('Press back again to exit');
+ var atRoot=!(ev.state&&ev.state.ft);
+ if(atRoot){try{history.pushState({ft:1},'');}catch(e){}}
+ if(S.view!=='home'){S.view='home';render();}
 }
+/* safety net: whatever handled the back gesture, make sure there is always a history entry left so the app is never closed by a swipe */
+window.addEventListener('popstate',function(){setTimeout(function(){try{if(!(history.state&&history.state.ft))history.pushState({ft:1,safe:1},'');}catch(e){}},40);},true);
 window.addEventListener('popstate',onPop,true);
 /* ---- rendering ---- */
 function render(){
@@ -10442,12 +10444,9 @@ html,body{overscroll-behavior-y:none!important}
    setTimeout(()=>{restoring=false;cur=sig();},450);return;
   }
   if(cur!=='hub'||sig()!=='hub'){ if(atRoot)history.pushState(SENT,'');restoring=true;guard(goFinTrackHome);cur='hub';setTimeout(()=>{restoring=false;cur=sig();},450);return; }
-  // at Home with nothing open: double-back to exit
-  const now=Date.now();
-  if(now-lastBack<2000&&atRoot){ // second press: we are already on the root entry, so one more back leaves the app
-   window.removeEventListener('popstate',onBack);history.back();return;
-  }
-  lastBack=now;if(atRoot)history.pushState(SENT,'');toast('Press back again to exit');
+  // at Home with nothing open: never leave the app. Go back to the MyLife home if that is the previous screen, otherwise stay here.
+  if(atRoot)history.pushState(SENT,'');
+  if(window.__mlShownOnce&&typeof window.ftOpenMyLife==='function'){guard(()=>window.ftOpenMyLife());}
  }
  // Only this script writes history; legacy pushState calls (modals/tabs/advisor) would leave stale entries.
  const nativePush=history.pushState.bind(history);
