@@ -1258,7 +1258,7 @@ function k(n){n=Number(n)||0;var a=Math.abs(n);return (n<0?'-':'')+'₹'+(a>=1e7
 function chip(days,label){var c='',t;if(days<0){c='red';t=(label?label+' ':'')+'overdue '+(-days)+'d';}else if(days===0){c='amb';t=(label?label+' ':'')+'today';}else if(days<=7){c='amb';t=(label?label+' ':'')+'in '+days+'d';}else if(days<=30){c='grn';t=(label?label+' ':'')+'in '+days+'d';}else t=(label?label+' ':'')+'in '+(days>90?Math.round(days/30)+' mo':days+'d');return '<span class="ml-chip '+c+'">'+esc(t)+'</span>';}
 /* ---- module config ---- */
 function F(k,l,t,o,x){var f={k:k,l:l,t:t||'text',o:o};if(x)for(var i in x)f[i]=x[i];return f;}
-var YN=['Yearly','Once'],PRI=['High','Medium','Low'];
+var DT_TYPES=['Birthday','Anniversary','Family function','Festival','Special occasion','Other'];var YN=['Yearly','Once'],PRI=['High','Medium','Low'];
 var MODS=[
 {id:'vehicle',n:'MyVehicle',ic:'fa-car-side',c1:'#3b82f6',c2:'#1d4ed8',tag:'Cars, bikes, service & fuel',tabs:[
  {id:'veh',l:'Vehicles',coll:'veh',noun:'vehicle',title:'name',sub:['reg','make','fuel'],fields:[F('name','Nickname','text',0,{r:1,ph:'e.g. Creta, Activa',sec:'Vehicle'}),F('reg','Registration no.','text',0,{ph:'e.g. KA01AB1234'}),F('type','Type','select',['Car','Bike','Scooter','Other']),F('make','Make','text',0,{ph:'e.g. Hyundai'}),F('model','Model'),F('variant','Variant'),F('fuel','Fuel type','select',['Petrol','Diesel','CNG','Electric','Hybrid']),F('photo','Vehicle photo','file'),
@@ -1275,9 +1275,10 @@ var MODS=[
 {id:'docs',n:'MyDocuments',ic:'fa-folder-open',c1:'#8b5cf6',c2:'#6d28d9',tag:'IDs, policies & expiries',tabs:[
  {id:'docs',l:'Documents',coll:'docs',noun:'document',title:'title',remKey:'rem',fileAt:1,chips:'cat',after:function(o){if(o.cat!=='Custom')o.catx='';},fields:[F('title','Document','text',0,{r:1,ph:'e.g. Passport',sec:'Document'}),F('cat','Category','dcat',0,{sec:'Details'}),F('catx','Custom category name','text',0,{ph:'e.g. School records',w:['cat','Custom']}),F('owner','Owner / holder','text',0,{ph:'Whose document is this?'}),F('num','Number / policy no.'),F('sens','Sensitive: hide number in lists','check'),F('issued','Issued on','date'),F('exp','Expiry date','date',0,{al:'Expires'}),F('rem','Remind me','select',['60 days before','90 days before','30 days before','14 days before','7 days before']),F('vid','Linked vehicle','vref',0,{sec:'Links & notes'}),F('aid','Linked asset (MyHome)','aref'),F('tags','Tags (comma separated)'),F('where','Where kept (folder / locker)'),F('notes','Notes','area')]}]},
 {id:'dates',n:'MyDates',ic:'fa-calendar-days',c1:'#fb923c',c2:'#ea580c',tag:'Birthdays, occasions & calendar',tabs:[
- {id:'up',l:'Upcoming',coll:'dates',noun:'occasion',title:'title',sub:['type','person'],roll:'rep',tf:'next',fields:[F('title','Occasion','text',0,{r:1,ph:"e.g. Mom's birthday"}),F('type','Type','select',['Birthday','Anniversary','Festival','Event','Other']),F('date','Date','date',0,{r:1,al:'Next'}),F('rep','Repeats','select',YN),F('person','Person'),F('gift','Gift idea'),F('notes','Notes','area')]},
- {id:'all',l:'All',coll:'dates',noun:'occasion',tf:'all',same:'up'},
- {id:'cal',l:'Calendar',cal:1,coll:'dates'}]},
+  {id:'up',l:'Upcoming',coll:'dates',noun:'occasion',title:'title',remKey:'rem',remDef:14,sub:['type','person'],roll:'rep',tf:'next',fields:[F('title','Occasion','text',0,{r:1,ph:"e.g. Mom's birthday",sec:'Occasion'}),F('type','Type','select',DT_TYPES),F('date','Date (original, e.g. birth date)','date',0,{r:1,al:'Next'}),F('rep','Repeats','select',YN),F('person','Person / family member'),F('rem','Remind me','select',['7 days before','On the day','1 day before','3 days before','14 days before','30 days before'],{sec:'Planning'}),F('gift','Gift ideas','area'),F('prep','Preparation notes','area'),F('notes','Other notes','area')]},
+  {id:'cal',l:'Calendar',cal:1,coll:'dates'},
+  {id:'hist',l:'History',coll:'dates',noun:'occasion',tf:'hist',same:'up'},
+  {id:'all',l:'All',coll:'dates',noun:'occasion',tf:'all',same:'up'}]},
 {id:'bucket',n:'MyBucket',ic:'fa-star',c1:'#fbbf24',c2:'#d97706',tag:'Dreams & life goals',tabs:[
  {id:'bk',l:'Bucket list',coll:'bucket',noun:'dream',done:1,title:'title',sub:['cat','status'],money:'cost',fields:[F('title','Dream / goal','text',0,{r:1,ph:'e.g. See the northern lights'}),F('cat','Category','select',['Travel','Experience','Learning','Health','Career','Family','Other']),F('status','Status','select',['Dream','Planning','In progress']),F('target','Target date','date',0,{al:'Target'}),F('cost','Estimated cost (₹)','number'),F('notes','Notes','area')]}]},
 {id:'tasks',n:'MyTasks',ic:'fa-circle-check',c1:'#34d399',c2:'#059669',tag:'To-dos & reminders',tabs:[
@@ -1323,7 +1324,7 @@ var FM=null,ED=null,FT=null;
 function val(i,p){return typeof p==='function'?p(i):i[p];}
 function titleOf(t,i){var v=val(i,t.title);return v||'Untitled';}
 /* ---- alerts ---- */
-function alertsFor(m){var out=[];m.tabs.forEach(function(t0){if(t0.cal||t0.tl||t0.noal)return;var t=tabDef(t0);if(t0.same)return;coll(t.coll).forEach(function(it){if(t.done&&it.done)return;eff(t).forEach(function(f){if(!f.al||!it[f.k])return;var d=parse(it[f.k]);if(!d)return;var rolled=false;if(t.roll&&f.t==='date'&&(f.k==='date'||f.k==='due')){var nd=roll(d,it[t.roll]);rolled=nd!==d;d=nd;}var win=t.remKey&&it[t.remKey]?(parseInt(it[t.remKey],10)||60):60;var dd=diff(d);if(dd>win||dd<-30)return;if(rolled&&dd<0)return;out.push({mod:m,tab:t0.id,item:it,id:it.id,title:titleOf(t,it),label:f.al,date:d,days:dd});});});});return out;}
+function alertsFor(m){var out=[];m.tabs.forEach(function(t0){if(t0.cal||t0.tl||t0.noal)return;var t=tabDef(t0);if(t0.same)return;coll(t.coll).forEach(function(it){if(t.done&&it.done)return;eff(t).forEach(function(f){if(!f.al||!it[f.k])return;var d=parse(it[f.k]);if(!d)return;var rolled=false;if(t.roll&&f.t==='date'&&(f.k==='date'||f.k==='due')){var nd=roll(d,it[t.roll]);rolled=nd!==d;d=nd;}var rv=t.remKey?it[t.remKey]:'';var win=rv?(/^on/i.test(rv)?0:(parseInt(rv,10)||60)):(t.remDef!=null?t.remDef:60);var dd=diff(d);if(dd>win||dd<-30)return;if(rolled&&dd<0)return;out.push({mod:m,tab:t0.id,item:it,id:it.id,title:titleOf(t,it),label:f.al,date:d,days:dd});});});});return out;}
 function allAlerts(){var a=[];MODS.forEach(function(m){a=a.concat(alertsFor(m));});a.sort(function(x,y){return x.days-y.days;});return a;}
 /* ---- FinTrack summary (read-only) ---- */
 function fin(){var r={bal:0,inflow:0,spent:0,pts:[],ok:false};try{var bm=typeof calculateAccountBalances==='function'?calculateAccountBalances():{};r.bal=Object.keys(bm||{}).reduce(function(s,x){return s+(Number(bm[x])||0);},0);var rec=(typeof expenseRecords!=='undefined'&&Array.isArray(expenseRecords))?expenseRecords:[];var cm=key(today()).slice(0,7),net={};rec.forEach(function(x){if(!x||!x.date)return;var ty=String(x.type||'').toLowerCase(),a=Number(x.amount)||0;if(String(x.date).slice(0,7)===cm){if(ty==='income')r.inflow+=a;else if(ty==='expense')r.spent+=a;}var s=ty==='income'?a:ty==='expense'?-a:0;net[x.date]=(net[x.date]||0)+s;});var run=0,d0=addDays(today(),-29);for(var i=0;i<30;i++){var kk=key(addDays(d0,i));run+=net[kk]||0;r.pts.push(run);}r.ok=rec.length>0;}catch(e){}return r;}
@@ -1372,6 +1373,7 @@ function build(){
  root.addEventListener('click',onClick);
  root.addEventListener('change',function(e){var x=e.target;if(x.dataset&&x.dataset.scan!==undefined){scanFiles(x.dataset.fk,x.files);x.value='';}else if(x.dataset&&x.dataset.fk){addFiles(x.dataset.fk,x.files);x.value='';}else if(x.dataset&&x.dataset.bw!==undefined)S.bw=x.checked;else if(x.id==='mlFT')edToggle();else if(x.closest&&x.closest('#mlForm'))applyW();});
  root.addEventListener('input',function(e){if(e.target.id==='mlQ')renderSearch(e.target.value);else if(e.target.id==='mlDQ'){S.dq=e.target.value;var dl=$('#mlDL');if(dl){dl.innerHTML=docList();hydrate();}}});
+ root.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.id==='dtNew'){e.preventDefault();var b=$('[data-a=dtca]');if(b)b.click();}});
  var hdr=document.querySelector('header .flex.items-center.justify-between');
  if(hdr&&!$('#mlBackChip')){var b=document.createElement('button');b.id='mlBackChip';b.type='button';b.title='MyLife home';b.setAttribute('aria-label','Back to MyLife');b.innerHTML='<i class="fa-solid fa-grip"></i>';b.addEventListener('click',function(e){e.stopPropagation();showHub();});var right=hdr.lastElementChild;if(right&&right!==hdr.firstElementChild)right.insertBefore(b,right.firstChild);else hdr.appendChild(b);}
 }
@@ -1443,7 +1445,7 @@ function openMod(id,tabId,itemId,prefill){
  if(tabId)m.tabs.forEach(function(t,i){if(t.id===tabId)S.tab=i;});
  var el=$('#mlMod');el.classList.add('on');renderMod();requestAnimationFrame(function(){requestAnimationFrame(function(){el.classList.add('in');});});
  push('mod');
- if(itemId)setTimeout(function(){if(id==='docs')docOpen(itemId);else openForm(itemId);},120);
+ if(itemId)setTimeout(function(){if(id==='docs')docOpen(itemId);else if(id==='dates')dtOpen(itemId);else openForm(itemId);},120);
  if(prefill)setTimeout(function(){openForm(null,prefill);},120);
 }
 function curTab(){var m=mod(S.mod);return m.tabs[S.tab];}
@@ -1460,7 +1462,7 @@ function attN(i){var n=0;Object.keys(i).forEach(function(k){if(Array.isArray(i[k
 function firstImg(i){var r=null;Object.keys(i).forEach(function(k){if(!r&&Array.isArray(i[k]))i[k].forEach(function(x){if(!r&&x&&x.type&&/^image\//.test(x.type))r=x;});});return r;}
 function hydrate(){document.querySelectorAll('#mlMod [data-fid],#mlSheet [data-fid]').forEach(function(el){if(el.dataset.done)return;el.dataset.done=1;idbGet(el.dataset.fid).then(function(bl){if(bl){el.style.backgroundImage='url('+URL.createObjectURL(bl)+')';el.classList.add('has');}}).catch(function(){});});}
 var CAT_IC={Identity:['fa-id-card','#3b82f6'],Vehicle:['fa-car','#fb923c'],Financial:['fa-landmark','#10b981'],Property:['fa-house','#f59e0b'],Medical:['fa-briefcase-medical','#ef4444'],Insurance:['fa-shield-halved','#f97316'],Other:['fa-file-lines','#64748b']};
-var TYPE_IC={Birthday:['fa-cake-candles','#ec4899'],Anniversary:['fa-ring','#f59e0b'],Festival:['fa-star','#fb923c'],Event:['fa-calendar-check','#3b82f6'],Other:['fa-calendar','#64748b']};
+var TYPE_IC={Birthday:['fa-cake-candles','#ec4899'],Anniversary:['fa-ring','#f59e0b'],Festival:['fa-star','#fb923c'],Event:['fa-calendar-check','#3b82f6'],'Family function':['fa-people-roof','#8b5cf6'],'Special occasion':['fa-champagne-glasses','#f43f5e'],Other:['fa-calendar','#64748b']};
 var HC={Appliance:['fa-plug','#2dd4bf'],Electronics:['fa-tv','#f59e0b'],Furniture:['fa-couch','#8b5cf6'],Tools:['fa-screwdriver-wrench','#fb923c'],Other:['fa-box','#64748b']};
 function bub(ic,col){return '<div class="ml-bub" style="background:'+col+'"><i class="fa-solid '+ic+'"></i></div>';}
 function stat(d){var dd=diff(d);return '<span class="ml-st '+(dd<0?'r':dd<=90?'a':'g')+'">'+(dd<0?'Expired ':'Exp: ')+fmt(d)+'</span>';}
@@ -1809,6 +1811,81 @@ function docAct(a,el){
 }
 window.__mlOcrParse=ocrParse;
 
+/* ---- Phase 3: MyDates ---- */
+(function(){var ch=0;coll('dates').forEach(function(d){if(d.type==='Event'){d.type='Special occasion';ch=1;}});if(ch)save();})();
+function ordinal(n){var v=n%100;return n+(['th','st','nd','rd'][(v>10&&v<14)?0:(n%10<4?n%10:0)]);}
+function dtById(id){return coll('dates').filter(function(x){return x.id===id;})[0];}
+function ckN(i){var l=i.chk||[];return {n:l.length,d:l.filter(function(x){return x.d;}).length};}
+function turnTxt(i,nx){var d=parse(i.date);if(i.rep!=='Yearly'||!d)return '';var n=nx.getFullYear()-d.getFullYear();if(n<1)return '';if(i.type==='Birthday')return 'turns '+n;if(i.type==='Anniversary')return ordinal(n)+' anniversary';return '';}
+function dtInfo(i){var d=parse(i.date);if(!d)return null;var nx=i.rep==='Yearly'?roll(d,'Yearly'):d;return {i:i,nx:nx,dd:diff(nx),tt:turnTxt(i,nx),ck:ckN(i)};}
+function dtRow(o){
+ var i=o.i,c=TYPE_IC[i.type]||TYPE_IC.Other,ck=o.ck,ch=(ck.n?'<span class="ml-chip"><i class="fa-solid fa-list-check"></i> '+ck.d+'/'+ck.n+'</span>':'')+(i.gift?'<span class="ml-chip"><i class="fa-solid fa-gift"></i> gift idea</span>':'');
+ return '<button type="button" class="ml-item" data-a="dtopen" data-i="'+i.id+'">'+bub(c[0],c[1])+'<div class="t"><b>'+esc(i.title)+'</b><span>'+esc([fmt(o.nx),o.tt,i.person].filter(Boolean).join(' · '))+'</span>'+(ch?'<div class="ch">'+ch+'</div>':'')+'</div>'+(o.dd<0?'<span class="ml-chip">Past</span>':chip(o.dd))+'</button>';
+}
+function datesFull(m,t0){
+ var all=coll('dates').map(dtInfo).filter(Boolean),h='';
+ if(t0.tf==='hist')return dtHist(all);
+ if(!all.length)return '<div class="ml-empty"><i class="fa-solid fa-calendar-days"></i>No occasions yet. Add birthdays, anniversaries and family functions, and set when you want to be reminded.</div><button class="ml-add" data-a="add">+ Add occasion</button>';
+ if(t0.tf==='all'){
+  all.sort(function(a,b){return String(a.i.title).toLowerCase()<String(b.i.title).toLowerCase()?-1:1;});
+  return '<p class="ml-note" style="margin-top:12px">'+all.length+' occasions, A to Z.</p>'+all.map(dtRow).join('');
+ }
+ var up=all.filter(function(o){return o.i.rep==='Yearly'||o.dd>=0;}).sort(function(a,b){return a.dd-b.dd;});
+ if(!up.length)return '<div class="ml-empty"><i class="fa-solid fa-calendar-check"></i>Nothing coming up. Past one-time occasions are in History.</div><button class="ml-add" data-a="add">+ Add occasion</button>';
+ var o=up[0],c=TYPE_IC[o.i.type]||TYPE_IC.Other,wk=up.filter(function(x){return x.dd<=7;}).length,mo=up.filter(function(x){return x.dd<=30;}).length;
+ h+='<button type="button" class="dnx" data-a="dtopen" data-i="'+o.i.id+'"><div class="l"><span>NEXT UP</span><b>'+esc(o.i.title)+'</b><em>'+esc([fmt(o.nx),o.tt,o.i.person].filter(Boolean).join(' · '))+'</em>'+(o.ck.n?'<div class="dpb w"><i style="width:'+Math.round(o.ck.d/o.ck.n*100)+'%"></i></div><em>Checklist '+o.ck.d+'/'+o.ck.n+'</em>':'')+'</div><div class="n">'+(o.dd===0?'<b class="td">Today</b>':'<b>'+o.dd+'</b><span>'+(o.dd===1?'day to go':'days to go')+'</span>')+'</div></button>';
+ h+='<div class="dsum"><span><b>'+wk+'</b> this week</span><span><b>'+mo+'</b> in 30 days</span><span><b>'+all.length+'</b> total</span></div>';
+ var types=[];up.forEach(function(x){var t=x.i.type||'Other';if(types.indexOf(t)<0)types.push(t);});
+ if(types.length>1)h+='<div class="ml-tabs" style="margin-top:8px"><button class="'+(!S.cat?'on':'')+'" data-a="cat" data-v="">All</button>'+types.map(function(t){return '<button class="'+(S.cat===t?'on':'')+'" data-a="cat" data-v="'+esc(t)+'">'+esc(t)+'</button>';}).join('')+'</div>';
+ if(S.cat)up=up.filter(function(x){return (x.i.type||'Other')===S.cat;});
+ [['Today',function(x){return x.dd===0;}],['This week',function(x){return x.dd>=1&&x.dd<=7;}],['This month',function(x){return x.dd>=8&&x.dd<=30;}],['Later',function(x){return x.dd>30;}]].forEach(function(g){var l=up.filter(g[1]);if(!l.length)return;h+='<div class="ml-sec" style="font-size:14px;color:#8e9ab8">'+g[0]+'</div>'+l.map(dtRow).join('');});
+ return h;
+}
+function dtHist(all){
+ var rows=[];
+ all.forEach(function(o){var hs=o.i.hist||[];hs.forEach(function(x){rows.push({d:x.date||'',o:o,x:x});});if(o.i.rep!=='Yearly'&&o.dd<0&&!hs.length)rows.push({d:o.i.date,o:o,x:null});});
+ if(!rows.length)return '<div class="ml-empty"><i class="fa-solid fa-clock-rotate-left"></i>No history yet. Open an occasion and tap “Celebrated” to log what happened and the gift given. One-time events appear here after they pass.</div>';
+ rows.sort(function(a,b){return a.d<b.d?1:a.d>b.d?-1:0;});
+ return rows.map(function(r){var i=r.o.i,c=TYPE_IC[i.type]||TYPE_IC.Other,d=parse(r.d);return '<button type="button" class="ml-item" data-a="dtopen" data-i="'+i.id+'"><div class="ml-bub dyr" style="background:'+c[1]+'"><b>'+(d?d.getFullYear():'')+'</b></div><div class="t"><b>'+esc(i.title)+'</b><span>'+esc([d?fmt(d):'',r.x&&r.x.note?r.x.note:(r.x?'':'Took place')].filter(Boolean).join(' · '))+'</span>'+(r.x&&r.x.gift?'<div class="ch"><span class="ml-chip"><i class="fa-solid fa-gift"></i> '+esc(r.x.gift)+'</span></div>':'')+'</div></button>';}).join('');
+}
+function dtOpen(id){
+ var i=dtById(id);if(!i)return;var o=dtInfo(i);if(!o)return;
+ var c=TYPE_IC[i.type]||TYPE_IC.Other,ck=o.ck,sp=$('#mlSP'),st=$('#mlSheet').classList.contains('in')?sp.scrollTop:0;
+ var h='<div class="dth">'+bub(c[0],c[1])+'<div class="t"><h3 style="margin:0">'+esc(i.title)+'</h3><span>'+esc([i.type,i.person].filter(Boolean).join(' · '))+'</span></div>'+(o.dd<0?'<span class="ml-chip">Past</span>':chip(o.dd))+'</div>';
+ h+='<div class="dkv">'+kv(i.rep==='Yearly'?'Next':'Date',esc(fmt(o.nx)))+kv('Original date',i.rep==='Yearly'?esc(fmt(parse(i.date))+(parse(i.date).getFullYear()===today().getFullYear()?' '+parse(i.date).getFullYear():'')):'')+kv('Milestone',esc(o.tt))+kv('Repeats',esc(i.rep||'Once'))+kv('Reminder',esc(i.rem||'14 days before'))+'</div>';
+ h+='<div class="ml-fsec">Checklist'+(ck.n?' · '+ck.d+'/'+ck.n:'')+'</div>'+(ck.n?'<div class="dpb"><i style="width:'+Math.round(ck.d/ck.n*100)+'%"></i></div>':'')+'<div class="dck">'+(i.chk||[]).map(function(x){return '<div class="r'+(x.d?' d':'')+'"><button type="button" class="b" data-a="dtck" data-i="'+i.id+'" data-c="'+x.id+'" aria-label="Toggle"><i class="fa-solid fa-check"></i></button><span>'+esc(x.t)+'</span><button type="button" data-a="dtcd" data-i="'+i.id+'" data-c="'+x.id+'" aria-label="Remove"><i class="fa-solid fa-xmark"></i></button></div>';}).join('')+'<div class="add"><input id="dtNew" placeholder="Add a task, e.g. Book the cake" maxlength="80"><button type="button" data-a="dtca" data-i="'+i.id+'">Add</button></div></div>';
+ if(i.gift)h+='<div class="ml-fsec">Gift ideas</div><p class="dtx">'+esc(i.gift).replace(/\n/g,'<br>')+'</p>';
+ if(i.prep)h+='<div class="ml-fsec">Preparation notes</div><p class="dtx">'+esc(i.prep).replace(/\n/g,'<br>')+'</p>';
+ if(i.notes)h+='<div class="ml-fsec">Notes</div><p class="dtx">'+esc(i.notes).replace(/\n/g,'<br>')+'</p>';
+ var hs=(i.hist||[]).slice().sort(function(a,b){return a.date<b.date?1:-1;});
+ if(hs.length)h+='<div class="ml-fsec">History</div><div class="dfl">'+hs.map(function(x){var d=parse(x.date);return '<div class="dver"><b>'+(d?fmt(d)+' '+d.getFullYear():'')+'</b><span>'+esc([x.note,x.gift?'Gift: '+x.gift:''].filter(Boolean).join(' · ')||'Celebrated')+'</span><button type="button" class="dhx" data-a="dthd" data-i="'+i.id+'" data-c="'+x.id+'">Remove</button></div>';}).join('')+'</div>';
+ h+='<div class="dact c3"><button type="button" data-a="dtcel" data-i="'+i.id+'"><i class="fa-solid fa-champagne-glasses"></i>Celebrated</button><button type="button" data-a="dtedit" data-i="'+i.id+'"><i class="fa-solid fa-pen"></i>Edit</button><button type="button" class="rd" data-a="dtdel" data-i="'+i.id+'"><i class="fa-solid fa-trash"></i>Delete</button></div><div class="ml-fr"><button type="button" class="ml-cancel" data-a="back">Close</button></div>';
+ shw(h);sp.scrollTop=st;
+}
+function dtCelSheet(id){
+ var i=dtById(id);if(!i)return;var ck=ckN(i);
+ shw('<h3>Mark as celebrated</h3><p class="ml-note">Saved to the history of “'+esc(i.title)+'”.</p><div class="ml-f"><label>Date</label><input id="cDate" type="date" value="'+key(today())+'"></div><div class="ml-f"><label>What happened / notes</label><textarea id="cNote" rows="3"></textarea></div><div class="ml-f"><label>Gift given (optional)</label><input id="cGift"></div>'+(ck.n?'<div class="ml-f"><label class="ml-chk"><input type="checkbox" id="cReset" checked> <span>Reset checklist for next time</span></label></div>':'')+'<div class="ml-fr"><button type="button" class="ml-cancel" data-a="dtopen" data-i="'+id+'">Cancel</button><button type="button" class="ml-save" data-a="dtcelsave" data-i="'+id+'">Save</button></div>');
+}
+function dtCelSave(id){
+ var i=dtById(id);if(!i)return;var g=function(s){return (($(s)||{}).value||'').trim();},dt=g('#cDate')||key(today());
+ (i.hist=i.hist||[]).push({id:uid(),date:dt,note:g('#cNote'),gift:g('#cGift')});
+ if($('#cReset')&&$('#cReset').checked)(i.chk||[]).forEach(function(x){x.d=false;});
+ save();render();if(S.mod)renderMod();dtOpen(id);toast('Added to history');
+}
+function dtDelete(id){var i=dtById(id);if(!i)return;if(!confirm('Delete “'+i.title+'” with its checklist and history?'))return;DATA.dates=coll('dates').filter(function(x){return x.id!==id;});save();back();setTimeout(function(){render();if(S.mod)renderMod();toast('Deleted');},300);}
+function dtAct(a,el){
+ var id=el.dataset.i,i=id?dtById(id):null;
+ if(a==='dtopen'){dtOpen(id);return true;}
+ if(a==='dtck'||a==='dtcd'){if(!i)return true;var l=i.chk||[];if(a==='dtck')l.forEach(function(x){if(x.id===el.dataset.c)x.d=!x.d;});else i.chk=l.filter(function(x){return x.id!==el.dataset.c;});save();if(S.mod)renderMod();dtOpen(id);return true;}
+ if(a==='dtca'){var inp=$('#dtNew'),t=inp?inp.value.trim():'';if(!i||!t){if(inp)inp.focus();return true;}(i.chk=i.chk||[]).push({id:uid(),t:t,d:false});save();if(S.mod)renderMod();dtOpen(id);var n=$('#dtNew');if(n)n.focus();return true;}
+ if(a==='dthd'){if(i){i.hist=(i.hist||[]).filter(function(x){return x.id!==el.dataset.c;});save();if(S.mod)renderMod();dtOpen(id);}return true;}
+ if(a==='dtcel'){dtCelSheet(id);return true;}
+ if(a==='dtcelsave'){dtCelSave(id);return true;}
+ if(a==='dtedit'){back();setTimeout(function(){openForm(id);},340);return true;}
+ if(a==='dtdel'){dtDelete(id);return true;}
+ return false;
+}
+
 var TOP={'home.ast':homeTop,'bucket.bk':bucketTop,'travel.trip':travelTop};
 TOP['vehicle.fuel']=function(){var s=fuelScope(S.vf),multi=!S.vf&&coll('veh').length>1;return '<div style="margin-top:12px">'+fuelCard(s,multi?'Pick a vehicle above to see its mileage history.':'')+'</div>';};
 TOP['vehicle.part']=function(){var v=S.vf?coll('veh').filter(function(x){return x.id===S.vf;})[0]:null;return v?'<div class="ml-pts" style="margin-top:12px">'+partTile(v,'Tyre','fa-circle-dot')+partTile(v,'Battery','fa-car-battery')+'</div>':'';};
@@ -1816,6 +1893,7 @@ TOP['vehicle.inc']=function(){var l=coll('vinc').filter(function(i){return !S.vf
 function listHTML(m,t0,t){
  if(t._k==='vehicle.veh')return vehGarage(m);
  if(t._k==='docs.docs')return docsFull(m,t);
+ if(t._k==='dates.up')return datesFull(m,t0);
  var items=coll(t.coll).slice(),td=key(today());
  if(t0.tf==='today')items=items.filter(function(i){return !i.done&&(!i.due||i.due<=td);});
  else if(t0.tf==='week')items=items.filter(function(i){return !i.done&&i.due&&i.due<=key(addDays(today(),7));});
@@ -1847,7 +1925,7 @@ function calHTML(m){
  for(var d=1;d<=dim;d++){var kk=y+'-'+pad(mo+1)+'-'+pad(d),dots=(occ[kk]?'<b></b>':'')+(oth[kk]?'<b class="x"></b>':'');h+='<button class="'+(kk===tk?'t ':'')+(kk===S.calSel?'s':'')+'" data-a="cday" data-v="'+kk+'">'+d+(dots?'<i>'+dots+'</i>':'')+'</button>';}
  h+='</div></div>';
  var sel=S.calSel||tk,sl=[];
- (occ[sel]||[]).forEach(function(i){sl.push('<button class="ml-item" data-a="edit" data-i="'+i.id+'" data-tab="up"><div class="ml-bub" style="background:linear-gradient(135deg,#fb923c,#ea580c)"><i class="fa-solid fa-cake-candles"></i></div><div class="t"><b>'+esc(i.title)+'</b><span>'+esc([i.type,i.person].filter(Boolean).join(' · '))+'</span></div></button>');});
+ (occ[sel]||[]).forEach(function(i){sl.push('<button class="ml-item" data-a="dtopen" data-i="'+i.id+'"><div class="ml-bub" style="background:linear-gradient(135deg,#fb923c,#ea580c)"><i class="fa-solid fa-cake-candles"></i></div><div class="t"><b>'+esc(i.title)+'</b><span>'+esc([i.type,i.person].filter(Boolean).join(' · '))+'</span></div></button>');});
  (oth[sel]||[]).forEach(function(o){sl.push('<div class="ml-item">'+mbub(o.m)+'<div class="t"><b>'+esc(o.t)+'</b><span>'+esc(o.m.n)+' · '+esc(o.l)+'</span></div></div>');});
  var sd=parse(sel);
  h+='<div class="ml-sec" style="font-size:14px;color:#8e9ab8;margin-top:16px">'+(sd?fmt(sd):'')+(sel===tk?' · today':'')+'</div>'+(sl.length?sl.join(''):'<div class="ml-empty" style="margin-top:6px;padding:18px">Nothing on this day.</div>')+'<button class="ml-add" data-a="addocc" data-v="'+sel+'">+ Add occasion on this day</button><p style="color:#6c7899;font-size:12px;margin-top:14px"><span style="color:#fb923c">●</span> your occasions &nbsp; <span style="color:#60a5fa">●</span> expiries, renewals and warranties from other modules</p>';
@@ -1964,7 +2042,7 @@ function onClick(e){
  else if(a==='vren')renewSheet(el.dataset.v,el.dataset.k);
  else if(a==='vrensave')renewSave(el.dataset.v,el.dataset.k);
  else if(a==='fout')fileOut(el.dataset.id,el.dataset.n,el.dataset.ty,!!el.dataset.open);
- else if(docAct(a,el)){}
+ else if(docAct(a,el)||dtAct(a,el)){}
  else if(a==='refresh'){try{sessionStorage.setItem('ml_soft','1');}catch(x){}location.reload();}
  else if(a==='quick')quickSheet();
  else if(a==='fields'){sheetOpen(mgrHTML());}
@@ -12220,5 +12298,22 @@ body>*:not(#mlApp):not(#ftWelcome) :is(button,a,[role=button],[onclick]):active 
 #mlView .vi img{max-width:100%;max-height:100%;object-fit:contain}
 #mlView .vi.z{place-items:start}#mlView .vi.z img{max-width:none;max-height:none;width:220%}
 @media (prefers-reduced-motion:reduce){.dhero,#mlView{animation:none}}
+</style>
+<style id="ml-dates-css">
+.dnx{display:flex;align-items:center;gap:12px;width:100%;text-align:left;margin-top:14px;padding:18px;border-radius:26px;background:linear-gradient(135deg,#fb923c,#ea580c 60%,#c2410c);box-shadow:0 14px 34px rgba(234,88,12,.35);color:#fff;animation:mlIn .5s both}
+.dnx .l{flex:1;min-width:0}.dnx .l>span{font-size:11px;font-weight:900;letter-spacing:.1em;opacity:.85}.dnx .l>b{display:block;font-size:20px;margin:4px 0 2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dnx .l em{display:block;font-style:normal;font-size:12.5px;opacity:.92}
+.dnx .dpb.w{background:rgba(255,255,255,.28);margin:10px 0 4px}.dnx .dpb.w i{background:#fff}
+.dnx .n{text-align:center;min-width:86px;padding:12px 8px;border-radius:20px;background:rgba(255,255,255,.2)}.dnx .n b{display:block;font-size:38px;line-height:1;font-weight:900;font-variant-numeric:tabular-nums}.dnx .n span{font-size:11px;font-weight:800}.dnx .n b.td{font-size:22px}
+.dsum{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}.dsum span{font-size:12px;font-weight:700;color:#aab4cf;padding:6px 11px;border-radius:99px;background:rgba(255,255,255,.06)}.dsum b{color:#fdba74}
+.dpb{height:7px;border-radius:9px;background:rgba(255,255,255,.1);overflow:hidden;margin:8px 0}.dpb i{display:block;height:100%;background:linear-gradient(90deg,#fb923c,#fbbf24);border-radius:9px;transition:width .4s}
+.dck{display:flex;flex-direction:column;gap:6px}.dck .r{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:14px;background:rgba(255,255,255,.05)}.dck .r span{flex:1;min-width:0;font-size:14px;overflow-wrap:anywhere}.dck .r.d span{text-decoration:line-through;opacity:.55}
+.dck .b{width:26px;height:26px;border-radius:9px;border:2px solid rgba(255,255,255,.25);display:grid;place-items:center;color:transparent;flex:none;font-size:12px}.dck .r.d .b{background:#34d399;border-color:#34d399;color:#062a24}
+.dck .r>button:last-child{color:#8e9ab8;width:28px;height:28px;flex:none}
+.dck .add{display:flex;gap:8px;margin-top:4px}.dck .add input{flex:1;min-width:0;padding:11px 12px;border-radius:12px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);color:#fff;font-size:14px}.dck .add button{padding:0 16px;border-radius:12px;background:linear-gradient(135deg,#fb923c,#ea580c);font-weight:800;color:#fff}
+.dact.c3{grid-template-columns:repeat(3,1fr)}
+.dth{display:flex;align-items:center;gap:12px;margin-bottom:12px}.dth .t{flex:1;min-width:0}.dth .t span{font-size:12.5px;color:#8e9ab8}
+.dtx{margin:6px 2px 0;font-size:14px;line-height:1.5;color:#dbe4fb;overflow-wrap:anywhere}
+.dyr b{font-size:12px;font-weight:900;color:#fff}
+.dhx{margin-top:4px;color:#ff9aa9;font-size:12px;font-weight:800}
 </style>
 </body></html>
