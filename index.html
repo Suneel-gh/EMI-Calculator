@@ -23,8 +23,8 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="MyLife">
-  <title>MyLife</title>
+  <meta name="apple-mobile-web-app-title" content="MySphere">
+  <title>MySphere</title>
   
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" href="icon-192.png">
@@ -1249,7 +1249,7 @@ body{min-height:calc(100dvh + 8px)!important}
 <script id="ml-hub">
 (function(){
 'use strict';
-/* MyLife hub: a separate layer in front of FinTrack. Own CSS (.ml-*), own data key (mylife_v1). Never writes FinTrack data. */
+/* MySphere hub: a separate layer in front of FinTrack. Own CSS (.ml-*), own data key (mylife_v1). Never writes FinTrack data. */
 var KEY='mylife_v1',REL=window.__ftGateFlush,held=null,shown=false,built=false,prepared=false;
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v);}catch(e){return null;}}
 function $(s,r){return (r||document).querySelector(s);}
@@ -1397,7 +1397,7 @@ function name(){try{var u=typeof firebaseUser!=='undefined'&&firebaseUser;if(u&&
 function build(){
  if(built)return;built=true;
  
- root=document.createElement('div');root.id='mlApp';root.setAttribute('role','application');root.setAttribute('aria-label','MyLife');
+ root=document.createElement('div');root.id='mlApp';root.setAttribute('role','application');root.setAttribute('aria-label','MySphere');
  root.innerHTML=defs3()+'<div class="ml-scroll" id="mlMain"></div><nav class="ml-nav" id="mlNav"></nav><section class="ml-mod" id="mlMod"></section><div class="ml-sheet" id="mlSheet"><div class="ml-sp" id="mlSP"></div></div><div class="ml-toast" id="mlToast"></div>';
  document.body.appendChild(root);
  root.addEventListener('click',onClick);
@@ -1405,7 +1405,7 @@ function build(){
  root.addEventListener('input',function(e){if(e.target.id==='mlQ')renderSearch(e.target.value);else if(e.target.id==='mlDQ'){S.dq=e.target.value;var dl=$('#mlDL');if(dl){dl.innerHTML=docList();hydrate();}}});
  root.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.id==='dtNew'){e.preventDefault();var b=$('[data-a=dtca]');if(b)b.click();}if(e.key==='Enter'&&e.target.id==='tkNew'){e.preventDefault();var b3=$('[data-a=tkqa]');if(b3)b3.click();}if(e.key==='Enter'&&e.target.id==='tkSub'){e.preventDefault();var b4=$('[data-a=tkca]');if(b4)b4.click();}if(e.key==='Enter'&&e.target.id==='bNew'){e.preventDefault();var b2=$('[data-a=bqa]');if(b2)b2.click();}});
  var hdr=document.querySelector('header .flex.items-center.justify-between');
- if(hdr&&!$('#mlBackChip')){var b=document.createElement('button');b.id='mlBackChip';b.type='button';b.title='MyLife home';b.setAttribute('aria-label','Back to MyLife');b.innerHTML='<i class="fa-solid fa-grip"></i>';b.addEventListener('click',function(e){e.stopPropagation();showHub();});var right=hdr.lastElementChild;if(right&&right!==hdr.firstElementChild)right.insertBefore(b,right.firstChild);else hdr.appendChild(b);}
+ if(hdr&&!$('#mlBackChip')){var b=document.createElement('button');b.id='mlBackChip';b.type='button';b.title='MySphere home';b.setAttribute('aria-label','Back to MySphere');b.innerHTML='<i class="fa-solid fa-grip"></i>';b.addEventListener('click',function(e){e.stopPropagation();showHub();});var right=hdr.lastElementChild;if(right&&right!==hdr.firstElementChild)right.insertBefore(b,right.firstChild);else hdr.appendChild(b);}
 }
 function toast(t){var e=$('#mlToast');if(!e)return;e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(function(){e.classList.remove('on');},1800);}
 function showHub(){window.__mlShownOnce=true;build();root.classList.add('on');document.documentElement.classList.add('ml-on');S.view=S.view||'home';render();try{window.scrollTo(0,0);}catch(e){}}
@@ -1438,7 +1438,7 @@ function greet(){var h=new Date().getHours();return h<5?'Good night':h<12?'Good 
 function homeHTML(){
  var nm=name(),f=fin(),al=allAlerts(),d=today(),dn=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d.getDay()]+', '+d.getDate()+' '+MON[d.getMonth()];
  var money=function(v){return S.hide?'₹ ••••••':inr(v);},mk=function(v){return S.hide?'••••':k(v);};
- var h='<div class="ml-wrap"><div class="ml-top"><div class="ml-hi"><h1>'+greet()+(nm?', '+esc(nm):'')+'</h1><p>'+dn+' · here\'s what\'s happening</p></div><div style="display:flex;gap:8px"><button class="ml-ic" data-a="refresh" aria-label="Refresh MyLife" title="Refresh"><i class="fa-solid fa-rotate"></i></button><button class="ml-ic" data-a="view" data-v="alerts" aria-label="Alerts"><i class="fa-solid fa-bell"></i>'+(al.filter(function(a){return a.days<=7;}).length?'<b>'+al.filter(function(a){return a.days<=7;}).length+'</b>':'')+'</button></div></div>';
+ var h='<div class="ml-wrap"><div class="ml-top"><div class="ml-hi"><h1>'+greet()+(nm?', '+esc(nm):'')+'</h1><p>'+dn+' · here\'s what\'s happening</p></div><div style="display:flex;gap:8px"><button class="ml-ic" data-a="refresh" aria-label="Refresh MySphere" title="Refresh"><i class="fa-solid fa-rotate"></i></button><button class="ml-ic" data-a="view" data-v="alerts" aria-label="Alerts"><i class="fa-solid fa-bell"></i>'+(al.filter(function(a){return a.days<=7;}).length?'<b>'+al.filter(function(a){return a.days<=7;}).length+'</b>':'')+'</button></div></div>';
  var hl='<div id="mlHl">';
  if(!al.length)hl+='<div class="ml-one"><i class="fa-solid fa-circle-check"></i> All clear · nothing due soon</div>';
  else{hl+='<div class="ml-sec" style="margin-top:16px">Today\'s highlights'+(al.length>3?'<small data-a="view" data-v="alerts">View all →</small>':'')+'</div><div class="ml-card ml-hl">';
@@ -1459,15 +1459,15 @@ function alertsHTML(){var al=allAlerts(),h='<div class="ml-wrap"><div class="ml-
 function settingsHTML(){
  var u=null;try{u=typeof firebaseUser!=='undefined'?firebaseUser:null;}catch(e){}
  var who=u?(u.email||u.displayName||'Signed in'):'Local mode (not signed in)';
- var h='<div class="ml-wrap"><div class="ml-hi"><h1>Settings</h1><p>MyLife &amp; data</p></div><div class="ml-sec" style="font-size:14px;color:#8e9ab8">Account</div><div class="ml-card ml-set"><div class="row"><div class="ml-bub" style="background:#059669"><i class="fa-solid fa-user"></i></div><div class="t"><b>'+esc(who)+'</b><span>FinTrack sign-in and cloud sync are managed inside FinTrack.</span></div></div><button class="row" data-a="refresh"><div class="ml-bub" style="background:#0891b2"><i class="fa-solid fa-rotate"></i></div><div class="t"><b>Refresh app</b><span>Reload MyLife. Pulling down never refreshes it</span></div></button><button class="row" data-a="diag"><div class="ml-bub" style="background:#64748b"><i class="fa-solid fa-stethoscope"></i></div><div class="t"><b>Back-gesture diagnostics</b><span>Log of back swipes and app close events</span></div><i class="fa-solid fa-chevron-right"></i></button><button class="row" data-a="finprofile"><div class="ml-bub" style="background:#4f46e5"><i class="fa-solid fa-id-card"></i></div><div class="t"><b>Open FinTrack profile &amp; sync</b><span>Sign in, sync, email reports, theme</span></div><i class="fa-solid fa-chevron-right"></i></button></div>';
- h+='<div class="ml-sec" style="font-size:14px;color:#8e9ab8">MyLife data</div><div class="ml-card ml-set"><div class="row"><div class="t"><b>Stored on this device</b><span>Vehicles, documents, dates and the other modules are saved in this browser for now. Cloud sync for them is a planned next step. FinTrack data is separate and unchanged.</span></div></div><button class="row" data-a="export"><div class="ml-bub" style="background:#0ea5e9"><i class="fa-solid fa-download"></i></div><div class="t"><b>Export MyLife data</b><span>JSON backup of entries and your custom fields (attachments are not included)</span></div></button><button class="row" data-a="import"><div class="ml-bub" style="background:#8b5cf6"><i class="fa-solid fa-upload"></i></div><div class="t"><b>Import MyLife data</b><span>Restore from a backup file</span></div></button><button class="row" data-a="wipe"><div class="ml-bub" style="background:#e11d48"><i class="fa-solid fa-trash"></i></div><div class="t"><b>Clear MyLife data</b><span>Does not touch FinTrack</span></div></button></div><input type="file" id="mlFile" accept="application/json" style="display:none"></div>';
+ var h='<div class="ml-wrap"><div class="ml-hi"><h1>Settings</h1><p>MySphere &amp; data</p></div><div class="ml-sec" style="font-size:14px;color:#8e9ab8">Account</div><div class="ml-card ml-set"><div class="row"><div class="ml-bub" style="background:#059669"><i class="fa-solid fa-user"></i></div><div class="t"><b>'+esc(who)+'</b><span>FinTrack sign-in and cloud sync are managed inside FinTrack.</span></div></div><button class="row" data-a="refresh"><div class="ml-bub" style="background:#0891b2"><i class="fa-solid fa-rotate"></i></div><div class="t"><b>Refresh app</b><span>Reload MySphere. Pulling down never refreshes it</span></div></button><button class="row" data-a="diag"><div class="ml-bub" style="background:#64748b"><i class="fa-solid fa-stethoscope"></i></div><div class="t"><b>Back-gesture diagnostics</b><span>Log of back swipes and app close events</span></div><i class="fa-solid fa-chevron-right"></i></button><button class="row" data-a="finprofile"><div class="ml-bub" style="background:#4f46e5"><i class="fa-solid fa-id-card"></i></div><div class="t"><b>Open FinTrack profile &amp; sync</b><span>Sign in, sync, email reports, theme</span></div><i class="fa-solid fa-chevron-right"></i></button></div>';
+ h+='<div class="ml-sec" style="font-size:14px;color:#8e9ab8">MySphere data</div><div class="ml-card ml-set"><div class="row"><div class="t"><b>Stored on this device</b><span>Vehicles, documents, dates and the other modules are saved in this browser for now. Cloud sync for them is a planned next step. FinTrack data is separate and unchanged.</span></div></div><button class="row" data-a="export"><div class="ml-bub" style="background:#0ea5e9"><i class="fa-solid fa-download"></i></div><div class="t"><b>Export MySphere data</b><span>JSON backup of entries and your custom fields (attachments are not included)</span></div></button><button class="row" data-a="import"><div class="ml-bub" style="background:#8b5cf6"><i class="fa-solid fa-upload"></i></div><div class="t"><b>Import MySphere data</b><span>Restore from a backup file</span></div></button><button class="row" data-a="wipe"><div class="ml-bub" style="background:#e11d48"><i class="fa-solid fa-trash"></i></div><div class="t"><b>Clear MySphere data</b><span>Does not touch FinTrack</span></div></button></div><input type="file" id="mlFile" accept="application/json" style="display:none"></div>';
  return h;}
 function renderSearch(q){
  q=(q||'').trim().toLowerCase();var res=$('#mlRes'),body=$('#mlHomeBody');if(!res)return;
  if(!q){res.innerHTML='';body.style.display='';var hl1=$('#mlHl');if(hl1)hl1.style.display='';return;}
  body.style.display='none';var hl0=$('#mlHl');if(hl0)hl0.style.display='none';var out=[];
  MODS.forEach(function(m){m.tabs.forEach(function(t0){if(t0.cal||t0.same||t0.tl||t0.noal)return;coll(t0.coll).forEach(function(it){var hay=Object.keys(it).map(function(x){return (Array.isArray(it[x])||(it.sens==='Yes'&&(x==='num'||x==='notes')))?'':it[x];}).join(' ').toLowerCase();if(hay.indexOf(q)>-1)out.push({m:m,t:t0,it:it});});});});
- res.innerHTML=out.length?out.slice(0,30).map(function(o){return '<button class="ml-item" data-a="alert" data-m="'+o.m.id+'" data-t="'+o.t.id+'" data-i="'+o.it.id+'">'+mbub(o.m)+'<div class="t"><b>'+esc(titleOf(o.t,o.it))+'</b><span>'+esc(o.m.n)+' · '+esc(o.t.l)+'</span></div></button>';}).join(''):'<div class="ml-empty">No matches in MyLife. FinTrack records are searched inside FinTrack.</div>';
+ res.innerHTML=out.length?out.slice(0,30).map(function(o){return '<button class="ml-item" data-a="alert" data-m="'+o.m.id+'" data-t="'+o.t.id+'" data-i="'+o.it.id+'">'+mbub(o.m)+'<div class="t"><b>'+esc(titleOf(o.t,o.it))+'</b><span>'+esc(o.m.n)+' · '+esc(o.t.l)+'</span></div></button>';}).join(''):'<div class="ml-empty">No matches in MySphere. FinTrack records are searched inside FinTrack.</div>';
 }
 /* ---- module page ---- */
 function openMod(id,tabId,itemId,prefill){
@@ -2466,23 +2466,23 @@ function onClick(e){
  else if(a==='finprofile'){openFin();setTimeout(function(){try{openFinTrackProfile();}catch(x){}},250);}
  else if(a==='export')doExport();
  else if(a==='import'){var f=$('#mlFile');f.onchange=doImport;f.click();}
- else if(a==='wipe'){if(confirm('Clear all MyLife data on this device? FinTrack data is not affected.')){DATA={};save();idbClear().catch(function(){});render();toast('MyLife data cleared');}}
+ else if(a==='wipe'){if(confirm('Clear all MySphere data on this device? FinTrack data is not affected.')){DATA={};save();idbClear().catch(function(){});render();toast('MySphere data cleared');}}
 }
 function toggleDone(id){var t=tabDef(curTab()),it=coll(t.coll).filter(function(x){return x.id===id;})[0];if(!it)return;if(t.coll==='tasks'){if(!it.done)tkLog(it);else tkUnlog(it);}
  if(!it.done&&t.roll==='rep'&&it.due&&it.rep&&it.rep!=='None'){var d=parse(it.due);if(it.rep==='Daily')d=addDays(d,1);else if(it.rep==='Weekly')d=addDays(d,7);else d=addM(d,1);it.due=key(d);toast('Done. Next: '+fmt(d));}else it.done=!it.done;
  save();renderMod();render();}
-function doExport(){try{var b=new Blob([JSON.stringify({app:'MyLife',v:1,exported:new Date().toISOString(),data:DATA},null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='mylife-backup-'+key(today())+'.json';document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},500);toast('Backup downloaded');}catch(e){toast('Export failed');}}
-function doImport(ev){var f=ev.target.files[0];if(!f)return;var r=new FileReader();r.onload=function(){try{var j=JSON.parse(r.result);if(!j||j.app!=='MyLife'||!j.data)throw 0;if(!confirm('Replace current MyLife data with this backup?'))return;DATA=j.data;save();render();toast('Imported');}catch(e){toast('Not a MyLife backup file');}};r.readAsText(f);}
+function doExport(){try{var b=new Blob([JSON.stringify({app:'MySphere',v:1,exported:new Date().toISOString(),data:DATA},null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='mylife-backup-'+key(today())+'.json';document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},500);toast('Backup downloaded');}catch(e){toast('Export failed');}}
+function doImport(ev){var f=ev.target.files[0];if(!f)return;var r=new FileReader();r.onload=function(){try{var j=JSON.parse(r.result);if(!j||(j.app!=='MySphere'&&j.app!=='MyLife')||!j.data)throw 0;if(!confirm('Replace current MySphere data with this backup?'))return;DATA=j.data;save();render();toast('Imported');}catch(e){toast('Not a MySphere backup file');}};r.readAsText(f);}
 /* ---- gate integration ---- */
 var RV=false;try{RV=!!sessionStorage.getItem('ft_refresh_view');}catch(e){}
 function skipHub(){return RV;}
-window.__mlPrep=function(){if(prepared||shown||skipHub())return;prepared=true;held=REL;try{showHub();}catch(e){console.warn('MyLife hub',e);held=null;prepared=false;}};
+window.__mlPrep=function(){if(prepared||shown||skipHub())return;prepared=true;held=REL;try{showHub();}catch(e){console.warn('MySphere hub',e);held=null;prepared=false;}};
 window.__ftGateFlush=function(){
  if(shown||window.__ftGateDone)return;shown=true;
  if(prepared)return;
  if(skipHub()){try{REL();}catch(e){}return;}
  held=REL;
- try{showHub();}catch(e){console.warn('MyLife hub',e);held=null;try{REL();}catch(_){}}
+ try{showHub();}catch(e){console.warn('MySphere hub',e);held=null;try{REL();}catch(_){}}
 };
 window.ftOpenMyLife=function(){showHub();};
 window.__mlOpenFinTrack=openFin;
@@ -2496,7 +2496,7 @@ window.__mlData=function(){return DATA;};
 'use strict';
 /* Scrolling down must never reload the app (Android WebView ignores overscroll-behavior).
    1) keep the page resting 1px below the top, set at touch start so the WebView never sees offset 0
-   2) cancel a downward pull when nothing under the finger can scroll up (MyLife screens, sheets, and FinTrack Home) */
+   2) cancel a downward pull when nothing under the finger can scroll up (MySphere screens, sheets, and FinTrack Home) */
 var root=function(){return document.scrollingElement||document.documentElement;};
 function nudge(){try{var r=root();if(r&&r.scrollTop<1&&r.scrollHeight>r.clientHeight+2)r.scrollTop=1;}catch(e){}}
 var y0=0,x0=0,tgt=null,on=false;
@@ -11116,7 +11116,7 @@ html,body{overscroll-behavior-y:none!important}
    setTimeout(()=>{restoring=false;cur=sig();},450);return;
   }
   if(cur!=='hub'||sig()!=='hub'){ if(atRoot)history.pushState(SENT,'');restoring=true;guard(goFinTrackHome);cur='hub';setTimeout(()=>{restoring=false;cur=sig();},450);return; }
-  // at Home with nothing open: never leave the app. Go back to the MyLife home if that is the previous screen, otherwise stay here.
+  // at Home with nothing open: never leave the app. Go back to the MySphere home if that is the previous screen, otherwise stay here.
   if(atRoot)history.pushState(SENT,'');
   if(window.__mlShownOnce&&typeof window.ftOpenMyLife==='function'){guard(()=>window.ftOpenMyLife());}
  }
@@ -12517,7 +12517,7 @@ const nm=userName();
 const TAGS=FULL?['One place.','Everything that matters.','Your life, organised.']:[greet+(nm?', '+nm:'')];
 
 /* --- build --- */
-const word='MyLife'.split('').map((c,i)=>`<span class="${i<2?'my':'lf'}" style="--i:${i}">${c}</span>`).join('');
+const word='MySphere'.split('').map((c,i)=>`<span class="${i<2?'my':'lf'}" style="--i:${i}">${c}</span>`).join('');
 W.insertAdjacentHTML('beforeend',`
 <i class="fw-blob fw-b1"></i><i class="fw-blob fw-b2"></i><i class="fw-blob fw-b3"></i>
 <canvas id="fwCanvas"></canvas>
@@ -12527,7 +12527,7 @@ W.insertAdjacentHTML('beforeend',`
   <circle class="fw-disc" cx="66" cy="66" r="52"/>
   <circle class="fw-ring" pathLength="1" cx="66" cy="66" r="60"/>
   <path class="fw-house" pathLength="1" d="M32 70 L66 40 L100 70 M38 64 V96 a6 6 0 0 0 6 6 H88 a6 6 0 0 0 6 -6 V64"/><path class="fw-heart" d="M66 95 C49 84 47 69 56.500 67 C61 66.200 65 69 66 73 C67 69 71 66.200 75.500 67 C85 69 83 84 66 95 Z"/></svg></div>
- <div class="fw-word" aria-label="MyLife">${word}</div>
+ <div class="fw-word" aria-label="MySphere">${word}</div>
  <div class="fw-tag">${TAGS.map((t,i)=>`<span class="${i===TAGS.length-1?'last':''}">${t}</span>`).join('')}</div>
 </div>
 ${FULL?`<div class="fw-cards">
@@ -12632,7 +12632,7 @@ const o=window.continueInLocalMode;if(typeof o==='function'){window.continueInLo
 })();
 </script>
 <style id="ft-3d-icons">
-/* FinTrack 3D icon skin: every Font Awesome glyph outside MyLife/welcome gets a bevelled, extruded look, plus motion.
+/* FinTrack 3D icon skin: every Font Awesome glyph outside MySphere/welcome gets a bevelled, extruded look, plus motion.
    Pure presentation: no markup, logic or data is touched. */
 @keyframes ftIcoPop{0%{transform:scale(.5) rotate(-16deg)}55%{transform:scale(1.16) rotate(5deg)}100%{transform:none}}
 @keyframes ftBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2.5px)}}

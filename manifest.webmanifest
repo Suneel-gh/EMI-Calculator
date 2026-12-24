@@ -1,6 +1,6 @@
 {
-  "name": "MyLife",
-  "short_name": "MyLife",
+  "name": "MySphere",
+  "short_name": "MySphere",
   "description": "FinTrack, vehicles, documents, dates, tasks, basket, home and bills in one place",
   "start_url": "./index.html",
   "scope": "./",
