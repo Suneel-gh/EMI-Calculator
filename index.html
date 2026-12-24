@@ -3640,6 +3640,8 @@ body { overscroll-behavior-y: none !important; }
           <label class="block text-[11px] font-semibold text-slate-300 mb-1">Password</label>
           <input type="password" id="authPasswordInput" required minlength="6" placeholder="••••••••" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white">
         </div>
+        <div id="authForgotRow" class="text-right -mt-1"><button type="button" id="btnAuthForgot" onclick="handleForgotPassword()" class="text-[11px] font-semibold text-cyan-300 hover:text-cyan-200 cursor-pointer" style="background:none;border:0;padding:4px 0">Forgot password?</button></div>
+        <div id="authForgotMsg" class="text-[11px] hidden" role="status" aria-live="polite"></div>
         <button type="submit" id="btnAuthSubmit" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-2.5 rounded-xl text-xs transition active:scale-98 shadow-md mt-1 cursor-pointer">
           Sign In to Cloud
         </button>
@@ -4791,6 +4793,7 @@ body { overscroll-behavior-y: none !important; }
 
     function setAuthMode(mode) {
       authMode = mode;
+      try{const fr=document.getElementById('authForgotRow'),fm=document.getElementById('authForgotMsg');if(fr)fr.style.display=mode==='signup'?'none':'';if(fm){fm.classList.add('hidden');fm.textContent='';}}catch(_){}
       const bIn = document.getElementById('tabAuthSignIn');
       const bUp = document.getElementById('tabAuthSignUp');
       const fName = document.getElementById('fieldAuthName');
@@ -4871,6 +4874,31 @@ body { overscroll-behavior-y: none !important; }
       } catch (err) {
         alert(err.message || "Authentication error.");
       }
+    }
+
+    async function handleForgotPassword() {
+      const msg = document.getElementById('authForgotMsg');
+      const btn = document.getElementById('btnAuthForgot');
+      const say = (t, ok) => { if (!msg) return alert(t); msg.textContent = t; msg.className = 'text-[11px] ' + (ok ? 'text-emerald-300' : 'text-amber-300'); };
+      const email = (document.getElementById('authEmailInput').value || '').trim();
+      if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return say('Enter the email you signed up with in the Email box above, then tap Forgot password again.', false);
+      if (navigator.onLine === false) return say('You are offline. Connect to the internet and try again.', false);
+      let stored = {};
+      try { stored = JSON.parse(localStorage.getItem('firebase_web_config') || '{}') || {}; } catch (_) {}
+      if (!stored.apiKey) return say('Online sync is not set up on this device yet. Tap "Set Up / Connect Online Sync" below and save your Firebase settings first.', false);
+      try {
+        if (btn) btn.disabled = true;
+        ensureFirebaseDefaultApp(stored);
+        await firebase.auth().sendPasswordResetEmail(email);
+        say('If an account exists for ' + email + ', a password reset link has been sent. Check your inbox and spam folder.', true);
+      } catch (err) {
+        const code = err && err.code || '';
+        if (code === 'auth/user-not-found') say('If an account exists for ' + email + ', a password reset link has been sent. Check your inbox and spam folder.', true);
+        else if (code === 'auth/invalid-email') say('That email address does not look valid.', false);
+        else if (code === 'auth/too-many-requests') say('Too many attempts. Wait a few minutes and try again.', false);
+        else if (code === 'auth/network-request-failed') say('Network error. Check your connection and try again.', false);
+        else say((err && err.message) || 'Could not send the reset email.', false);
+      } finally { if (btn) btn.disabled = false; }
     }
 
     function continueInLocalMode() {
