@@ -1293,9 +1293,16 @@ var MODS=[
   {id:'hist',l:'History',coll:'bhist',noun:'item',noal:1,ro:1,fields:[]},
  {id:'wish',l:'Wishlist',coll:'wish',noun:'wish',done:1,title:'item',sub:['store','pri'],money:'price',fields:[F('item','Item','text',0,{r:1}),F('price','Expected price (₹)','number'),F('store','Store / link'),F('pri','Priority','select',PRI),F('photo','Photo','file'),F('notes','Notes','area')]},
   ]},
-{id:'home',n:'MyHome',ic:'fa-house',c1:'#2dd4bf',c2:'#0d9488',tag:'Assets, warranties & bills',tabs:[
- {id:'ast',l:'Assets',coll:'hast',noun:'asset',title:'name',sub:['cat','bought'],money:'price',fields:[F('name','Item','text',0,{r:1,ph:'e.g. Refrigerator'}),F('cat','Category','select',['Appliance','Electronics','Furniture','Tools','Other']),F('bought','Purchased on','date'),F('war','Warranty ends','date',0,{al:'Warranty'}),F('price','Price (₹)','number'),F('notes','Notes / serial no.','area')]},
- {id:'bill',l:'Bills',coll:'hbill',noun:'bill',title:'name',sub:['freq'],money:'amount',roll:'freq',fields:[F('name','Bill','text',0,{r:1,ph:'e.g. Electricity'}),F('amount','Amount (₹)','number'),F('due','Next due date','date',0,{r:1,al:'Due'}),F('freq','Repeats','select',['Monthly','Quarterly','Half-yearly','Yearly','One-time']),F('notes','Notes','area')]}]},
+{id:'home',n:'MyHome',ic:'fa-house',c1:'#2dd4bf',c2:'#0d9488',tag:'Assets, maintenance & contacts',tabs:[
+ {id:'ast',l:'Assets',coll:'hast',noun:'asset',title:'name',sub:['cat','room'],money:'price',fields:[F('name','Item','text',0,{r:1,ph:'e.g. Refrigerator',sec:'Item'}),F('cat','Category','select',['Appliance','Electronics','Furniture','Tools','Other']),F('room','Room','select',['Living room','Bedroom','Kitchen','Bathroom','Balcony','Study','Other'],{nodef:1}),F('brand','Brand'),F('model','Model'),F('serial','Serial no.'),F('bought','Purchased on','date',0,{sec:'Purchase & warranty'}),F('store','Bought from'),F('price','Price (₹, optional)','number'),F('war','Warranty ends','date',0,{al:'Warranty'}),F('amc','AMC / extended warranty ends','date',0,{al:'AMC'}),F('sint','Service every','select',['3 months','6 months','12 months'],{sec:'Servicing',nodef:1}),F('nsvc','Next service due','date',0,{al:'Service due'}),F('notes','Notes','area')]},
+ {id:'mnt',l:'Maintenance',coll:'hmnt',noun:'task',done:1,title:'name',remKey:'rem',remDef:7,tf:'next',fields:[F('name','Task','text',0,{r:1,ph:'e.g. AC service, RO filter, gas cylinder'}),F('aid','For asset (optional)','aref'),F('due','Next due','date',0,{r:1,al:'Due'}),F('freq','Repeats','select',['Monthly','Quarterly','Half-yearly','Yearly','One-time']),F('rem','Remind me','select',['7 days before','On the day','1 day before','3 days before','14 days before','30 days before']),F('notes','Notes','area')]},
+ {id:'mhist',l:'History',coll:'hmnt',noun:'task',done:1,tf:'hist',same:'mnt'},
+ {id:'mall',l:'All',coll:'hmnt',noun:'task',done:1,tf:'all',same:'mnt'},
+ {id:'ctc',l:'Contacts',coll:'hctc',noun:'contact',title:'name',noal:1,fields:[F('name','Name','text',0,{r:1}),F('role','Role','select',['Plumber','Electrician','Carpenter','AC / appliance service','Maid / cook','Gas agency','Pest control','Society / RWA','Landlord','Other']),F('phone','Phone','tel'),F('phone2','Alternate phone','tel'),F('area','Area / flat / address'),F('notes','Notes','area')]}]},
+{id:'bills',n:'MyBills',ic:'fa-file-invoice',c1:'#38bdf8',c2:'#0284c7',tag:'Bills & renewal reminders',tabs:[
+ {id:'due',l:'Upcoming',coll:'bbill',noun:'bill',done:1,title:'name',remKey:'rem',remDef:3,od:180,tf:'next',fields:[F('name','Bill or renewal','text',0,{r:1,ph:'e.g. Electricity, Netflix, Car insurance',sec:'Bill'}),F('cat','Category','select',['Utilities','Rent & housing','Subscriptions','Insurance','Telecom & internet','Education','Other']),F('prov','Provider / company'),F('acct','Account / consumer no.'),F('due','Next due date','date',0,{r:1,al:'Due',sec:'Schedule'}),F('freq','Repeats','select',['Monthly','Quarterly','Half-yearly','Yearly','One-time']),F('rem','Remind me','select',['3 days before','On the day','1 day before','5 days before','7 days before','14 days before']),F('amount','Approx. amount (₹, optional, reference only)','number',0,{sec:'Extras'}),F('auto','Auto-pay is on','check'),F('link','Payment link','url'),F('notes','Notes','area')]},
+ {id:'hist',l:'Paid',coll:'bbill',noun:'bill',done:1,tf:'hist',same:'due'},
+ {id:'all',l:'All',coll:'bbill',noun:'bill',done:1,tf:'all',same:'due'}]},
 {id:'travel',n:'MyTravel',ic:'fa-plane',c1:'#818cf8',c2:'#4f46e5',tag:'Trips & packing',tabs:[
  {id:'trip',l:'Trips',coll:'trips',noun:'trip',title:'dest',sub:['status',function(i){return i.start?fmt(parse(i.start)):'';}],money:'budget',fields:[F('dest','Destination','text',0,{r:1}),F('start','Starts','date',0,{al:'Trip'}),F('end','Ends','date'),F('status','Status','select',['Idea','Planning','Booked','Done']),F('budget','Budget (₹)','number'),F('notes','Notes','area')]},
  {id:'pack',l:'Packing',coll:'pack',noun:'item',done:1,title:'item',sub:['trip'],fields:[F('item','Item','text',0,{r:1}),F('trip','Trip')]}]}
@@ -1304,7 +1311,7 @@ function mod(id){for(var i=0;i<MODS.length;i++)if(MODS[i].id===id)return MODS[i]
 function tabDef(t){return t.same?(function(){for(var m=0;m<MODS.length;m++)for(var j=0;j<MODS[m].tabs.length;j++)if(MODS[m].tabs[j].id===t.same)return MODS[m].tabs[j];})():t;}
 
 MODS.forEach(function(m){m.tabs.forEach(function(x){x._k=m.id+'.'+x.id;});});
-(function(){var ATT={'vehicle.veh':'Papers (RC, insurance copy)','vehicle.svc':'Invoice','vehicle.fuel':'Bill','vehicle.part':'Invoice / warranty card','vehicle.inc':'Photos, FIR, claim papers','vehicle.doc':'Scan / file','docs.docs':'Scan or upload','home.ast':'Invoice & warranty card','home.bill':'Bill copy','travel.trip':'Tickets & bookings'};MODS.forEach(function(m){m.tabs.forEach(function(x){if(ATT[x._k]&&x.fields){var ff=F('files',ATT[x._k],'file');if(x.fileAt)x.fields.splice(x.fileAt,0,ff);else x.fields.push(ff);}});});})();
+(function(){var ATT={'vehicle.veh':'Papers (RC, insurance copy)','vehicle.svc':'Invoice','vehicle.fuel':'Bill','vehicle.part':'Invoice / warranty card','vehicle.inc':'Photos, FIR, claim papers','vehicle.doc':'Scan / file','docs.docs':'Scan or upload','home.ast':'Invoice & warranty card','bills.due':'Bill copy or statement','home.mnt':'Receipts / photos','travel.trip':'Tickets & bookings'};MODS.forEach(function(m){m.tabs.forEach(function(x){if(ATT[x._k]&&x.fields){var ff=F('files',ATT[x._k],'file');if(x.fileAt)x.fields.splice(x.fileAt,0,ff);else x.fields.push(ff);}});});})();
 
 (function(){var vs=coll('veh'),ch=0;if(!vs.length)return;['vsvc','vfuel'].forEach(function(c){coll(c).forEach(function(i){if(!i.vid&&i.veh){var n=String(i.veh).toLowerCase();for(var x=0;x<vs.length;x++)if(String(vs[x].name||'').toLowerCase()===n){i.vid=vs[x].id;ch=1;break;}}});});if(ch)save();})();
 /* ---- editable field schema (per tab) ---- */
@@ -1329,7 +1336,7 @@ var FM=null,ED=null,FT=null;
 function val(i,p){return typeof p==='function'?p(i):i[p];}
 function titleOf(t,i){var v=val(i,t.title);return v||'Untitled';}
 /* ---- alerts ---- */
-function alertsFor(m){var out=[];m.tabs.forEach(function(t0){if(t0.cal||t0.tl||t0.noal)return;var t=tabDef(t0);if(t0.same)return;coll(t.coll).forEach(function(it){if(t.done&&it.done)return;eff(t).forEach(function(f){if(!f.al||!it[f.k])return;var d=parse(it[f.k]);if(!d)return;var rolled=false;if(t.roll&&f.t==='date'&&(f.k==='date'||f.k==='due')){var nd=roll(d,it[t.roll]);rolled=nd!==d;d=nd;}var rv=t.remKey?it[t.remKey]:'';var win=rv?(/^on/i.test(rv)?0:(parseInt(rv,10)||60)):(t.remDef!=null?t.remDef:60);var dd=diff(d);if(dd>win||dd<-30)return;if(rolled&&dd<0)return;out.push({mod:m,tab:t0.id,item:it,id:it.id,title:titleOf(t,it),label:f.al,date:d,days:dd});});});});return out;}
+function alertsFor(m){var out=[];m.tabs.forEach(function(t0){if(t0.cal||t0.tl||t0.noal)return;var t=tabDef(t0);if(t0.same)return;coll(t.coll).forEach(function(it){if(t.done&&it.done)return;eff(t).forEach(function(f){if(!f.al||!it[f.k])return;var d=parse(it[f.k]);if(!d)return;var rolled=false;if(t.roll&&f.t==='date'&&(f.k==='date'||f.k==='due')){var nd=roll(d,it[t.roll]);rolled=nd!==d;d=nd;}var rv=t.remKey?it[t.remKey]:'';var win=rv?(/^on/i.test(rv)?0:(parseInt(rv,10)||60)):(t.remDef!=null?t.remDef:60);var dd=diff(d);if(dd>win||dd<-(t.od||30))return;if(rolled&&dd<0)return;out.push({mod:m,tab:t0.id,item:it,id:it.id,title:titleOf(t,it),label:f.al,date:d,days:dd});});});});return out;}
 function allAlerts(){var a=[];MODS.forEach(function(m){a=a.concat(alertsFor(m));});a.sort(function(x,y){return x.days-y.days;});return a;}
 /* ---- FinTrack summary (read-only) ---- */
 function fin(){var r={bal:0,inflow:0,spent:0,pts:[],ok:false};try{var bm=typeof calculateAccountBalances==='function'?calculateAccountBalances():{};r.bal=Object.keys(bm||{}).reduce(function(s,x){return s+(Number(bm[x])||0);},0);var rec=(typeof expenseRecords!=='undefined'&&Array.isArray(expenseRecords))?expenseRecords:[];var cm=key(today()).slice(0,7),net={};rec.forEach(function(x){if(!x||!x.date)return;var ty=String(x.type||'').toLowerCase(),a=Number(x.amount)||0;if(String(x.date).slice(0,7)===cm){if(ty==='income')r.inflow+=a;else if(ty==='expense')r.spent+=a;}var s=ty==='income'?a:ty==='expense'?-a:0;net[x.date]=(net[x.date]||0)+s;});var run=0,d0=addDays(today(),-29);for(var i=0;i<30;i++){var kk=key(addDays(d0,i));run+=net[kk]||0;r.pts.push(run);}r.ok=rec.length>0;}catch(e){}return r;}
@@ -1351,6 +1358,7 @@ function bikeArt(id){return '<ellipse cx="60" cy="63" rx="46" ry="5" fill="rgba(
 function starPts(){var p=[],i,r,a;for(i=0;i<10;i++){r=i%2?10.5:25;a=-Math.PI/2+i*Math.PI/5;p.push((32+r*Math.cos(a)).toFixed(1)+','+(33+r*Math.sin(a)).toFixed(1));}return p.join(' ');}
 var CK='fill="none" stroke="#16a34a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"',LN='stroke="#cbd5e1" stroke-width="3" stroke-linecap="round"';
 var ICO={
+ bills:function(id){return SH3+ex('<path d="M12 8 L52 8 L52 54 L46 50 L40 54 L34 50 L28 54 L22 50 L16 54 L12 50 Z"/>',id)+'<path d="M20 20 h24 M20 29 h24 M20 38 h13" stroke="#fff" stroke-opacity=".85" stroke-width="3.2" stroke-linecap="round"/><circle cx="44" cy="41" r="9" fill="url(#m3-w)"/><path d="M39.5 41.5 l3.2 3.2 l6-6.6" '+CK+'/>';},
  fin:function(id){return SH3+'<rect x="15" y="9" width="30" height="16" rx="4" fill="url(#m3-w)" transform="rotate(-7 30 17)"/>'+ex('<rect x="6" y="18" width="52" height="38" rx="10"/>',id)+'<rect x="36" y="30" width="24" height="15" rx="7.5" fill="url(#m3-'+id+'-d)"/><circle cx="46" cy="37.5" r="3" fill="#fff"/><path d="M13 29 Q14 24 21 24 L40 24" '+HLS+'/>';},
  vehicle:function(id){return '<g transform="translate(-1,11) scale(.55)">'+carArt(id)+'</g>';},
  docs:function(id){return SH3+'<path d="M7 18 Q7 12 13 12 L26 12 L31 18 L51 18 Q57 18 57 24 L57 50 Q57 56 51 56 L13 56 Q7 56 7 50 Z" fill="url(#m3-'+id+'-d)"/><g transform="rotate(-4 31 33)"><rect x="14" y="19" width="34" height="27" rx="3" fill="url(#m3-w)"/><path d="M20 27 h18 M20 33 h24" stroke="#94a3b8" stroke-width="2.4" stroke-linecap="round"/></g>'+ex('<path d="M6 31 Q6 27 11 27 L53 27 Q58 27 58 32 L56 51 Q55 57 49 57 L15 57 Q9 57 8 51 Z"/>',id)+'<path d="M12 33 H48" '+HLS+'/>';},
@@ -1450,7 +1458,7 @@ function openMod(id,tabId,itemId,prefill){
  if(tabId)m.tabs.forEach(function(t,i){if(t.id===tabId)S.tab=i;});
  var el=$('#mlMod');el.classList.add('on');renderMod();requestAnimationFrame(function(){requestAnimationFrame(function(){el.classList.add('in');});});
  push('mod');
- if(itemId)setTimeout(function(){if(id==='docs')docOpen(itemId);else if(id==='dates')dtOpen(itemId);else openForm(itemId);},120);
+ if(itemId)setTimeout(function(){if(!deepOpen(id,tabId,itemId))openForm(itemId);},120);
  if(prefill)setTimeout(function(){openForm(null,prefill);},120);
 }
 function curTab(){var m=mod(S.mod);return m.tabs[S.tab];}
@@ -2037,6 +2045,138 @@ function bAct(a,el){
  return false;
 }
 
+/* ---- Phase 5: MyHome + recurring-item engine (also used by MyBills) ---- */
+var HS_IC={Appliance:['fa-plug','#2dd4bf'],Electronics:['fa-tv','#f59e0b'],Furniture:['fa-couch','#8b5cf6'],Tools:['fa-screwdriver-wrench','#fb923c'],Other:['fa-box','#64748b']};
+var HC_IC={'Plumber':'fa-faucet','Electrician':'fa-bolt','Carpenter':'fa-hammer','AC / appliance service':'fa-fan','Maid / cook':'fa-broom','Gas agency':'fa-fire-flame-simple','Pest control':'fa-bug','Society / RWA':'fa-building','Landlord':'fa-key','Other':'fa-address-book'};
+var BB_IC={'Utilities':['fa-bolt','#f59e0b'],'Rent & housing':['fa-house','#a78bfa'],'Subscriptions':['fa-tv','#ec4899'],'Insurance':['fa-shield-halved','#f97316'],'Telecom & internet':['fa-wifi','#38bdf8'],'Education':['fa-graduation-cap','#22c55e'],'Other':['fa-file-invoice','#64748b']};
+(function(){var hb=coll('hbill');if(!hb.length)return;hb.forEach(function(b){coll('bbill').push({id:b.id||uid(),created:b.created||Date.now(),name:b.name||'Bill',cat:'Utilities',due:b.due||'',freq:b.freq||'Monthly',amount:b.amount||'',notes:b.notes||'',files:b.files||[],done:!!b.done});});DATA.hbill=[];save();})();
+function assetById(id){return coll('hast').filter(function(x){return x.id===id;})[0];}
+var RC={
+ hmnt:{k:'hmnt',coll:'hmnt',log:'logs',mod:'home',tab:'mnt',noun:'task',doneL:'Mark done',did:'Done',histT:'History',hero:'NEXT MAINTENANCE',cls:'mn',refL:'Done by (optional)',
+  empty:'No maintenance tasks yet. Add recurring jobs such as AC service, water purifier filter, pest control or gas cylinder booking.',
+  ic:function(i){return ['fa-screwdriver-wrench','#14b8a6'];},
+  chipOf:function(i){var a=i.aid&&assetById(i.aid);return a?a.name:'General';},
+  sub:function(i){var a=i.aid&&assetById(i.aid);return [a?a.name:'',i.freq&&i.freq!=='One-time'?i.freq:''].filter(Boolean).join(' · ');},
+  kvs:function(i){var a=i.aid&&assetById(i.aid);return kv('Asset',a?esc(a.name):'')+kv('Repeats',esc(i.freq||'One-time'));}},
+ bbill:{k:'bbill',coll:'bbill',log:'paid',mod:'bills',tab:'due',noun:'bill',doneL:'Mark paid',did:'Paid',histT:'Payment history',hero:'NEXT DUE',cls:'bb',refL:'Confirmation / reference no. (optional)',
+  empty:'No bills or renewals yet. Add electricity, rent, subscriptions, insurance premiums and anything else with a due date.',
+  ic:function(i){return BB_IC[i.cat]||BB_IC.Other;},
+  chipOf:function(i){return i.cat||'Other';},
+  sub:function(i){return [i.prov,i.freq&&i.freq!=='One-time'?i.freq:'',i.auto==='Yes'?'Auto-pay':''].filter(Boolean).join(' · ');},
+  kvs:function(i){var ok=/^https?:\/\//i.test(i.link||'');return kv('Category',esc(i.cat))+kv('Provider',esc(i.prov))+kv('Account no.',esc(i.acct))+kv('Repeats',esc(i.freq||'One-time'))+kv('Reminder',esc(i.rem||'3 days before'))+kv('Approx. amount',i.amount?esc(inr(i.amount)):'')+kv('Auto-pay',i.auto==='Yes'?'On (still check the statement)':'')+(ok?kv('Pay via','<a class="rclink" href="'+esc(i.link)+'" target="_blank" rel="noopener">Open link</a>'):'');}}
+};
+function rcInfo(c,i){var d=parse(i.due);return d?{i:i,d:d,dd:diff(d),cl:!!i.done}:null;}
+function rcRow(c,o){var i=o.i,ic=c.ic(i),s=c.sub(i);return '<button type="button" class="ml-item'+(o.cl?' dn':'')+'" data-a="rcopen" data-k="'+c.k+'" data-i="'+i.id+'">'+bub(ic[0],ic[1])+'<div class="t"><b>'+esc(i.name)+'</b><span>'+esc(fmt(o.d)+(s?' · '+s:''))+'</span></div>'+(o.cl?'<span class="ml-chip grn">'+c.did+'</span>':chip(o.dd))+'</button>';}
+function rcList(c,t0){
+ var all=coll(c.coll).map(function(i){return rcInfo(c,i);}).filter(Boolean),h='';
+ if(t0.tf==='hist')return rcHist(c);
+ if(!all.length)return '<div class="ml-empty"><i class="fa-solid fa-calendar-check"></i>'+c.empty+'</div><button class="ml-add" data-a="add">+ Add '+c.noun+'</button>';
+ if(t0.tf==='all'){all.sort(function(a,b){return (a.cl-b.cl)||(a.dd-b.dd);});return all.map(function(o){return rcRow(c,o);}).join('');}
+ var up=all.filter(function(o){return !o.cl;}).sort(function(a,b){return a.dd-b.dd;});
+ if(!up.length)return '<div class="ml-empty"><i class="fa-solid fa-circle-check"></i>Everything is done. Nothing pending.</div><button class="ml-add" data-a="add">+ Add '+c.noun+'</button>';
+ var o=up[0],od=up.filter(function(x){return x.dd<0;}).length,wk=up.filter(function(x){return x.dd>=0&&x.dd<=7;}).length,mo=up.filter(function(x){return x.dd>=0&&x.dd<=30;}).length,ic=c.ic(o.i);
+ h+='<button type="button" class="dnx '+c.cls+'" data-a="rcopen" data-k="'+c.k+'" data-i="'+o.i.id+'"><div class="l"><span>'+c.hero+'</span><b>'+esc(o.i.name)+'</b><em>'+esc([fmt(o.d),c.sub(o.i)].filter(Boolean).join(' · '))+'</em></div><div class="n">'+(o.dd<0?'<b>'+(-o.dd)+'</b><span>'+(o.dd===-1?'day overdue':'days overdue')+'</span>':o.dd===0?'<b class="td">Today</b>':'<b>'+o.dd+'</b><span>'+(o.dd===1?'day to go':'days to go')+'</span>')+'</div></button>';
+ h+='<div class="dsum">'+(od?'<span class="odue"><b>'+od+'</b> overdue</span>':'')+'<span><b>'+wk+'</b> this week</span><span><b>'+mo+'</b> in 30 days</span><span><b>'+up.length+'</b> pending</span></div>';
+ var ch=[];up.forEach(function(x){var v=c.chipOf(x.i);if(ch.indexOf(v)<0)ch.push(v);});
+ if(ch.length>1)h+='<div class="ml-tabs" style="margin-top:8px"><button class="'+(!S.cat?'on':'')+'" data-a="cat" data-v="">All</button>'+ch.map(function(v){return '<button class="'+(S.cat===v?'on':'')+'" data-a="cat" data-v="'+esc(v)+'">'+esc(v)+'</button>';}).join('')+'</div>';
+ if(S.cat)up=up.filter(function(x){return c.chipOf(x.i)===S.cat;});
+ [['Overdue',function(x){return x.dd<0;}],['Today',function(x){return x.dd===0;}],['This week',function(x){return x.dd>=1&&x.dd<=7;}],['This month',function(x){return x.dd>=8&&x.dd<=30;}],['Later',function(x){return x.dd>30;}]].forEach(function(g){var l=up.filter(g[1]);if(!l.length)return;h+='<div class="ml-sec" style="font-size:14px;color:'+(g[0]==='Overdue'?'#ff8a9b':'#8e9ab8')+'">'+g[0]+'</div>'+l.map(function(x){return rcRow(c,x);}).join('');});
+ return h;
+}
+function rcHist(c){
+ var rows=[];coll(c.coll).forEach(function(i){(i[c.log]||[]).forEach(function(x){rows.push({d:x.date||'',i:i,x:x});});});
+ if(!rows.length)return '<div class="ml-empty"><i class="fa-solid fa-clock-rotate-left"></i>Nothing recorded yet. Open an item and tap “'+c.doneL+'” to log it here.</div>';
+ rows.sort(function(a,b){return a.d<b.d?1:a.d>b.d?-1:0;});
+ return rows.slice(0,200).map(function(r){var ic=c.ic(r.i),d=parse(r.d);return '<button type="button" class="ml-item" data-a="rcopen" data-k="'+c.k+'" data-i="'+r.i.id+'"><div class="ml-bub dyr" style="background:'+ic[1]+'"><b>'+(d?d.getFullYear():'')+'</b></div><div class="t"><b>'+esc(r.i.name)+'</b><span>'+esc([d?fmt(d):'',r.x.ref,r.x.note].filter(Boolean).join(' · '))+'</span></div><span class="ml-chip grn">'+c.did+'</span></button>';}).join('');
+}
+function rcOpen(k,id){
+ var c=RC[k],i=coll(c.coll).filter(function(x){return x.id===id;})[0];if(!i)return;var o=rcInfo(c,i)||{d:null,dd:0,cl:!!i.done},ic=c.ic(i),files=i.files||[];
+ var h='<div class="dth">'+bub(ic[0],ic[1])+'<div class="t"><h3 style="margin:0">'+esc(i.name)+'</h3><span>'+esc(c.sub(i)||c.noun)+'</span></div>'+(o.cl?'<span class="ml-chip grn">'+c.did+'</span>':o.d?chip(o.dd):'')+'</div>';
+ h+='<div class="dkv">'+kv(o.cl?'Was due':'Next due',o.d?esc(fmt(o.d)):'')+c.kvs(i)+kv('Notes',esc(i.notes).replace(/\n/g,'<br>'))+'</div>';
+ if(files.length)h+='<div class="ml-fsec">Files</div><div class="dfl">'+files.map(dFile).join('')+'</div>';
+ var lg=(i[c.log]||[]).slice().sort(function(a,b){return a.date<b.date?1:-1;});
+ if(lg.length)h+='<div class="ml-fsec">'+c.histT+'</div><div class="dfl">'+lg.map(function(x){var d=parse(x.date);return '<div class="dver"><b>'+(d?fmt(d)+' '+d.getFullYear():'')+'</b><span>'+esc([x.ref,x.note].filter(Boolean).join(' · ')||c.did)+'</span><button type="button" class="dhx" data-a="rcundo" data-k="'+k+'" data-i="'+id+'" data-c="'+x.id+'">Undo</button></div>';}).join('')+'</div>';
+ h+='<div class="dact c3">'+(o.cl?'<button type="button" disabled style="opacity:.45"><i class="fa-solid fa-circle-check"></i>'+c.did+'</button>':'<button type="button" data-a="rcdone" data-k="'+k+'" data-i="'+id+'"><i class="fa-solid fa-circle-check"></i>'+c.doneL+'</button>')+'<button type="button" data-a="rcedit" data-k="'+k+'" data-i="'+id+'"><i class="fa-solid fa-pen"></i>Edit</button><button type="button" class="rd" data-a="rcdel" data-k="'+k+'" data-i="'+id+'"><i class="fa-solid fa-trash"></i>Delete</button></div><div class="ml-fr"><button type="button" class="ml-cancel" data-a="back">Close</button></div>';
+ var sp=$('#mlSP'),st=$('#mlSheet').classList.contains('in')?sp.scrollTop:0;shw(h);sp.scrollTop=st;
+}
+function rcDoneSheet(k,id){
+ var c=RC[k];shw('<h3>'+c.doneL+'</h3><p class="ml-note">Saved to the history of this item. Repeating items move to their next due date.</p><div class="ml-f"><label>Date</label><input id="rcDate" type="date" value="'+key(today())+'"></div><div class="ml-f"><label>'+c.refL+'</label><input id="rcRef"></div><div class="ml-f"><label>Note (optional)</label><input id="rcNote"></div><div class="ml-fr"><button type="button" class="ml-cancel" data-a="rcopen" data-k="'+k+'" data-i="'+id+'">Cancel</button><button type="button" class="ml-save" data-a="rcdonesave" data-k="'+k+'" data-i="'+id+'">Save</button></div>');
+}
+function rcDoneSave(k,id){
+ var c=RC[k],i=coll(c.coll).filter(function(x){return x.id===id;})[0];if(!i)return;var g=function(s){return (($(s)||{}).value||'').trim();};
+ var e={id:uid(),date:g('#rcDate')||key(today()),ref:g('#rcRef'),note:g('#rcNote'),prev:i.due||''};(i[c.log]=i[c.log]||[]).push(e);
+ var st=STEP[i.freq];if(st&&i.due){i.due=key(addM(parse(i.due),st));i.done=false;}else i.done=true;
+ if(k==='hmnt'&&i.aid){var a=assetById(i.aid);if(a){e.sid=uid();(a.svc=a.svc||[]).push({id:e.sid,date:e.date,note:i.name+(e.note?' · '+e.note:''),by:e.ref});}}
+ save();if(S.mod)renderMod();rcOpen(k,id);toast(c.did);
+}
+function rcUndo(k,id,lid){
+ var c=RC[k],i=coll(c.coll).filter(function(x){return x.id===id;})[0];if(!i)return;var e=(i[c.log]||[]).filter(function(x){return x.id===lid;})[0];if(!e)return;
+ i[c.log]=i[c.log].filter(function(x){return x.id!==lid;});if(e.sid&&i.aid){var a2=assetById(i.aid);if(a2)a2.svc=(a2.svc||[]).filter(function(x){return x.id!==e.sid;});}if(e.prev)i.due=e.prev;i.done=false;save();if(S.mod)renderMod();rcOpen(k,id);
+}
+function rcDelete(k,id){
+ var c=RC[k],i=coll(c.coll).filter(function(x){return x.id===id;})[0];if(!i)return;if(!confirm('Delete “'+i.name+'” with its history?'))return;
+ itemFileIds(i).forEach(function(x){idbDel(x).catch(function(){});});DATA[c.coll]=coll(c.coll).filter(function(x){return x.id!==id;});save();back();setTimeout(function(){render();if(S.mod)renderMod();toast('Deleted');},300);
+}
+/* ---- assets ---- */
+function wstat(d,l){var dd=diff(d);return '<span class="ml-st '+(dd<0?'r':dd<=60?'a':'g')+'">'+(dd<0?l+' ended ':l+' ends ')+fmt(d)+'</span>';}
+function hsFull(m,t){
+ var as=coll('hast'),uw=0,ex=0,sv=0,cats=[];
+ as.forEach(function(i){var w=i.war?parse(i.war):null,s=i.nsvc?parse(i.nsvc):null;if(w){var d=diff(w);if(d>=0){uw++;if(d<=60)ex++;}}if(s&&diff(s)<=30)sv++;var c=i.cat||'Other';if(cats.indexOf(c)<0)cats.push(c);});
+ var h='<div class="dhero hh"><div><b>'+as.length+'</b><span>assets</span></div><div><b>'+uw+'</b><span>in warranty</span></div><div class="'+(ex?'a':'')+'"><b>'+ex+'</b><span>ending soon</span></div><div class="'+(sv?'a':'')+'"><b>'+sv+'</b><span>service due</span></div></div>';
+ if(!as.length)return h+'<div class="ml-empty"><i class="fa-solid fa-house"></i>No assets yet. Add appliances and electronics with their invoice, warranty and service dates.</div><button class="ml-add" data-a="add">+ Add asset</button>';
+ if(cats.length>1)h+='<div class="ml-tabs" style="margin-top:8px"><button class="'+(!S.cat?'on':'')+'" data-a="cat" data-v="">All</button>'+cats.map(function(c){return '<button class="'+(S.cat===c?'on':'')+'" data-a="cat" data-v="'+esc(c)+'">'+esc(c)+'</button>';}).join('')+'</div>';
+ var l=as.filter(function(i){return !S.cat||(i.cat||'Other')===S.cat;}).sort(function(a,b){return String(a.name).toLowerCase()<String(b.name).toLowerCase()?-1:1;});
+ return h+l.map(function(i){var c=HS_IC[i.cat]||HS_IC.Other,w=i.war?parse(i.war):null,im=firstImg(i),n=attN(i),sv2=(i.svc||[]).length,s=[[i.brand,i.model].filter(Boolean).join(' '),i.room].filter(Boolean).join(' · ');return '<button type="button" class="ml-item" data-a="hsopen" data-i="'+i.id+'">'+(im?'<div class="ml-th sm" data-fid="'+im.id+'"></div>':bub(c[0],c[1]))+'<div class="t"><b>'+esc(i.name)+'</b>'+(s?'<span>'+esc(s)+'</span>':'')+(w?wstat(w,'Warranty'):'<span class="ml-st">No warranty info</span>')+'</div><div class="rc">'+(n?'<span class="ml-chip"><i class="fa-solid fa-paperclip"></i> '+n+'</span>':'')+(sv2?'<span class="ml-chip"><i class="fa-solid fa-wrench"></i> '+sv2+'</span>':'')+'</div></button>';}).join('');
+}
+function hsOpen(id){
+ var i=assetById(id);if(!i)return;var c=HS_IC[i.cat]||HS_IC.Other,files=i.files||[],im=files.filter(isImg)[0],w=i.war?parse(i.war):null,am=i.amc?parse(i.amc):null,ns=i.nsvc?parse(i.nsvc):null,b=i.bought?parse(i.bought):null;
+ var h='<div class="dth">'+bub(c[0],c[1])+'<div class="t"><h3 style="margin:0">'+esc(i.name)+'</h3><span>'+esc([i.cat,i.room].filter(Boolean).join(' · '))+'</span></div></div>';
+ if(im)h+='<div class="dprev" data-fid="'+im.id+'" data-a="dview" data-id="'+im.id+'" data-n="'+esc(im.name)+'" data-ty="'+esc(im.type)+'"><span><i class="fa-solid fa-expand"></i> Tap to view</span></div>';
+ h+='<div class="dkv">'+kv('Brand / model',esc([i.brand,i.model].filter(Boolean).join(' ')))+kv('Serial no.',esc(i.serial))+kv('Purchased',b?esc(fmt(b)+(b.getFullYear()!==today().getFullYear()?'':' '+b.getFullYear())+(i.store?' · '+i.store:'')):esc(i.store))+kv('Price',i.price?esc(inr(i.price)):'')+kv('Warranty',w?wstat(w,'Warranty'):'')+kv('AMC / extended',am?wstat(am,'Cover'):'')+kv('Service every',esc(i.sint))+kv('Next service',ns?stat(ns).replace('Exp: ','').replace('Expired ','Overdue since '):'')+kv('Notes',esc(i.notes).replace(/\n/g,'<br>'))+'</div>';
+ if(files.length)h+='<div class="ml-fsec">Invoice &amp; files</div><div class="dfl">'+files.map(dFile).join('')+'</div>';
+ var dl=coll('docs').filter(function(x){return x.aid===id;});
+ h+='<div class="ml-fsec">Linked documents</div>'+(dl.length?'<div class="dfl">'+dl.map(function(x){var d=x.exp?parse(x.exp):null;return '<div class="dver"><b>'+esc(x.title||'Document')+'</b><span>'+esc(dcn(x))+(d?' · expires '+fmt(d):'')+'</span></div>';}).join('')+'</div>':'<p class="ml-note">No documents linked yet. Warranty cards, manuals and AMC papers can be linked from MyDocuments.</p>');
+ var sv=(i.svc||[]).slice().sort(function(a,b){return a.date<b.date?1:-1;});
+ if(sv.length)h+='<div class="ml-fsec">Service history</div><div class="dfl">'+sv.map(function(x){var d=parse(x.date);return '<div class="dver"><b>'+(d?fmt(d)+' '+d.getFullYear():'')+'</b><span>'+esc([x.note,x.by].filter(Boolean).join(' · ')||'Serviced')+'</span><button type="button" class="dhx" data-a="hssvd" data-i="'+id+'" data-c="'+x.id+'">Remove</button></div>';}).join('')+'</div>';
+ h+='<div class="dact" style="grid-template-columns:repeat(4,1fr)"><button type="button" data-a="hssv" data-i="'+id+'"><i class="fa-solid fa-wrench"></i>Log service</button><button type="button" data-a="hsdoc" data-i="'+id+'"><i class="fa-solid fa-file-circle-plus"></i>Add doc</button><button type="button" data-a="hsedit" data-i="'+id+'"><i class="fa-solid fa-pen"></i>Edit</button><button type="button" class="rd" data-a="hsdel" data-i="'+id+'"><i class="fa-solid fa-trash"></i>Delete</button></div><div class="ml-fr"><button type="button" class="ml-cancel" data-a="back">Close</button></div>';
+ var sp=$('#mlSP'),st=$('#mlSheet').classList.contains('in')?sp.scrollTop:0;shw(h);hydrate();sp.scrollTop=st;
+}
+function hsSvSheet(id){shw('<h3>Log a service</h3><div class="ml-f"><label>Date</label><input id="hsD" type="date" value="'+key(today())+'"></div><div class="ml-f"><label>What was done</label><input id="hsN" placeholder="e.g. Gas refill, filter change"></div><div class="ml-f"><label>Serviced by (optional)</label><input id="hsB"></div><div class="ml-fr"><button type="button" class="ml-cancel" data-a="hsopen" data-i="'+id+'">Cancel</button><button type="button" class="ml-save" data-a="hssvsave" data-i="'+id+'">Save</button></div>');}
+function hsSvSave(id){
+ var a=assetById(id);if(!a)return;var g=function(s){return (($(s)||{}).value||'').trim();},d=g('#hsD')||key(today());
+ (a.svc=a.svc||[]).push({id:uid(),date:d,note:g('#hsN'),by:g('#hsB')});var n=parseInt(a.sint,10);if(n)a.nsvc=key(addM(parse(d),n));
+ save();if(S.mod)renderMod();hsOpen(id);toast('Service logged');
+}
+function hsDelete(id){var a=assetById(id);if(!a)return;if(!confirm('Delete “'+a.name+'” with its service history? Linked documents are kept.'))return;itemFileIds(a).forEach(function(x){idbDel(x).catch(function(){});});DATA.hast=coll('hast').filter(function(x){return x.id!==id;});coll('docs').forEach(function(d){if(d.aid===id)d.aid='';});save();back();setTimeout(function(){render();if(S.mod)renderMod();toast('Deleted');},300);}
+function hcFull(){
+ var l=coll('hctc').slice().sort(function(a,b){return String(a.name).toLowerCase()<String(b.name).toLowerCase()?-1:1;});
+ if(!l.length)return '<div class="ml-empty"><i class="fa-solid fa-address-book"></i>No contacts yet. Keep your plumber, electrician, maid, gas agency and society office a tap away.</div><button class="ml-add" data-a="add">+ Add contact</button>';
+ return l.map(function(i){var ph=String(i.phone||'').replace(/[^\d+]/g,'');return '<div class="ml-item" data-a="edit" data-i="'+i.id+'">'+bub(HC_IC[i.role]||HC_IC.Other,'linear-gradient(135deg,#2dd4bf,#0d9488)')+'<div class="t"><b>'+esc(i.name)+'</b><span>'+esc([i.role,i.phone].filter(Boolean).join(' · '))+'</span></div>'+(ph?'<a class="ml-chip bf" data-a="noop" href="tel:'+esc(ph)+'"><i class="fa-solid fa-phone"></i> Call</a>':'')+'</div>';}).join('');
+}
+function deepOpen(mid,tid,id){
+ if(mid==='docs'){docOpen(id);return true;}if(mid==='dates'){dtOpen(id);return true;}
+ if(mid==='bills'){rcOpen('bbill',id);return true;}
+ if(mid==='home'){if(tid==='mnt'){rcOpen('hmnt',id);return true;}if(tid==='ast'){hsOpen(id);return true;}}
+ return false;
+}
+function homeAct(a,el){
+ var id=el.dataset.i,k=el.dataset.k;
+ if(a==='noop')return true;
+ if(a==='rcopen'){rcOpen(k,id);return true;}
+ if(a==='rcdone'){rcDoneSheet(k,id);return true;}
+ if(a==='rcdonesave'){rcDoneSave(k,id);return true;}
+ if(a==='rcundo'){rcUndo(k,id,el.dataset.c);return true;}
+ if(a==='rcedit'||a==='hsedit'){back();setTimeout(function(){openForm(id);},340);return true;}
+ if(a==='rcdel'){rcDelete(k,id);return true;}
+ if(a==='hsopen'){hsOpen(id);return true;}
+ if(a==='hssv'){hsSvSheet(id);return true;}
+ if(a==='hssvsave'){hsSvSave(id);return true;}
+ if(a==='hssvd'){var s=assetById(id);if(s){s.svc=(s.svc||[]).filter(function(x){return x.id!==el.dataset.c;});save();hsOpen(id);}return true;}
+ if(a==='hsdel'){hsDelete(id);return true;}
+ if(a==='hsdoc'){var mid=id;back();setTimeout(function(){openMod('docs','docs',null,{aid:mid});},340);return true;}
+ return false;
+}
+
 var TOP={'home.ast':homeTop,'bucket.bk':bucketTop,'travel.trip':travelTop};
 TOP['vehicle.fuel']=function(){var s=fuelScope(S.vf),multi=!S.vf&&coll('veh').length>1;return '<div style="margin-top:12px">'+fuelCard(s,multi?'Pick a vehicle above to see its mileage history.':'')+'</div>';};
 TOP['vehicle.part']=function(){var v=S.vf?coll('veh').filter(function(x){return x.id===S.vf;})[0]:null;return v?'<div class="ml-pts" style="margin-top:12px">'+partTile(v,'Tyre','fa-circle-dot')+partTile(v,'Battery','fa-car-battery')+'</div>':'';};
@@ -2045,6 +2185,10 @@ function listHTML(m,t0,t){
  if(t._k==='vehicle.veh')return vehGarage(m);
  if(t._k==='docs.docs')return docsFull(m,t);
  if(t._k==='dates.up')return datesFull(m,t0);
+ if(t._k==='home.ast')return hsFull(m,t);
+ if(t._k==='home.mnt')return rcList(RC.hmnt,t0);
+ if(t._k==='home.ctc')return hcFull();
+ if(t._k==='bills.due')return rcList(RC.bbill,t0);
  if(t._k==='basket.lists')return S.bl?bDetail():bLists(m);
  if(t._k==='basket.tpl')return bTpl();
  if(t._k==='basket.freq')return bFreq();
@@ -2167,7 +2311,7 @@ function fldDelete(k){var t=tabDef(curTab()),sc=sch(t),f=eff(t).filter(function(
 function fldReset(){var t=tabDef(curTab());if(!confirm('Reset this form to its default fields? Your custom fields will be removed from the form.'))return;if(DATA.__schema)delete DATA.__schema[t._k];save();mgrShow();renderMod();}
 function quickSheet(){
  var h='<h3>Quick add</h3><div class="ml-grid">';
- var Q=[['vehicle','veh','Vehicle'],['docs','docs','Document'],['dates','up','Occasion'],['tasks','td','Task'],['bucket','bk','Bucket item'],['basket','wish','Wish'],['home','bill','Bill'],['travel','trip','Trip']];
+ var Q=[['vehicle','veh','Vehicle'],['docs','docs','Document'],['dates','up','Occasion'],['tasks','td','Task'],['bucket','bk','Bucket item'],['basket','wish','Wish'],['bills','due','Bill'],['travel','trip','Trip']];
  Q.forEach(function(q){var m=mod(q[0]);h+='<button class="ml-tile" style="--c1:'+m.c1+';--c2:'+m.c2+';min-height:88px" data-a="qadd" data-m="'+q[0]+'" data-t="'+q[1]+'"><div class="ti3" style="width:40px;height:40px">'+ico3d(q[0],40)+'</div><h3 style="font-size:14.5px;margin-top:8px">'+q[2]+'</h3></button>';});
  sheetOpen(h+'</div><div class="ml-fr"><button type="button" class="ml-cancel" data-a="back">Close</button></div>');
 }
@@ -2197,7 +2341,7 @@ function onClick(e){
  else if(a==='vren')renewSheet(el.dataset.v,el.dataset.k);
  else if(a==='vrensave')renewSave(el.dataset.v,el.dataset.k);
  else if(a==='fout')fileOut(el.dataset.id,el.dataset.n,el.dataset.ty,!!el.dataset.open);
- else if(docAct(a,el)||dtAct(a,el)||bAct(a,el)){}
+ else if(docAct(a,el)||dtAct(a,el)||bAct(a,el)||homeAct(a,el)){}
  else if(a==='refresh'){try{sessionStorage.setItem('ml_soft','1');}catch(x){}location.reload();}
  else if(a==='quick')quickSheet();
  else if(a==='fields'){sheetOpen(mgrHTML());}
@@ -12484,4 +12628,12 @@ body>*:not(#mlApp):not(#ftWelcome) :is(button,a,[role=button],[onclick]):active 
 .kvr{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.06);font-size:14px}.kvr:last-child{border:0}.kvr em{font-style:normal;color:#8e9ab8;font-size:12.5px;flex:none}
 .ml-wrap.q,.ml-wrap.q *{animation:none!important}
 </style>
+<style id="ml-home-css">
+.dhero.hh{background:linear-gradient(135deg,rgba(45,212,191,.28),rgba(13,148,136,.10));border-color:rgba(45,212,191,.38)}.dhero.hh span{color:#99f6e4}
+.dnx.bb{background:linear-gradient(135deg,#38bdf8,#0284c7 60%,#075985);box-shadow:0 14px 34px rgba(2,132,199,.35)}
+.dsum .odue{background:rgba(255,93,115,.16);color:#ff9aa9}.dsum .odue b{color:#ff9aa9}
+.rclink{color:#7dd3fc;font-weight:800}
+a.bf{text-decoration:none;display:inline-flex;align-items:center;gap:5px}
+</style>
+<style id="ml-home-css2">.dnx.mn{background:linear-gradient(135deg,#2dd4bf,#0d9488 60%,#115e59);box-shadow:0 14px 34px rgba(13,148,136,.35)}</style>
 </body></html>
