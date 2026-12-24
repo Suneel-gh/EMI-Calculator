@@ -1,6 +1,21 @@
 <!DOCTYPE html>
 <html lang="en" class="ftw-lock">
 <head>
+<script id="ml-diag">
+(function(){
+ function log(m){try{var l=JSON.parse(localStorage.getItem('ml_diag')||'[]'),d=new Date(),p=function(n){return String(n).padStart(2,'0');};l.push(p(d.getDate())+'/'+p(d.getMonth()+1)+' '+p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds())+' '+m);if(l.length>120)l=l.slice(-120);localStorage.setItem('ml_diag',JSON.stringify(l));}catch(e){}}
+ var nt='';try{nt=(performance.getEntriesByType('navigation')[0]||{}).type||'';}catch(e){}
+ var sa=false;try{sa=matchMedia('(display-mode: standalone)').matches;}catch(e){}
+ log('BOOT nav='+nt+' hist='+history.length+' standalone='+sa+' ua='+(navigator.userAgent.match(/Chrome\/[\d.]+|wv/g)||[]).join(','));
+ window.addEventListener('popstate',function(e){log('popstate state='+JSON.stringify(e.state)+' hist='+history.length+' levels='+((window.__mlLevels||[]).length));},true);
+ document.addEventListener('visibilitychange',function(){log('visibility='+document.visibilityState);});
+ window.addEventListener('pagehide',function(e){log('pagehide persisted='+e.persisted);});
+ window.addEventListener('pageshow',function(e){log('pageshow persisted='+e.persisted);});
+ document.addEventListener('freeze',function(){log('freeze');});
+ window.addEventListener('beforeunload',function(){log('beforeunload');});
+})();
+</script>
+
   <!-- FinTrack v65: restore compatible snapshot POST flow; keep five-day transaction details. -->
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
@@ -12,6 +27,7 @@
   <title>MyLife</title>
   
   <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" href="icon-192.png">
   <link rel="icon" type="image/png" href="https://cdn-icons-png.flaticon.com/512/5501/5501375.png">
 
   <!-- Tailwind CSS CDN -->
@@ -1443,7 +1459,7 @@ function alertsHTML(){var al=allAlerts(),h='<div class="ml-wrap"><div class="ml-
 function settingsHTML(){
  var u=null;try{u=typeof firebaseUser!=='undefined'?firebaseUser:null;}catch(e){}
  var who=u?(u.email||u.displayName||'Signed in'):'Local mode (not signed in)';
- var h='<div class="ml-wrap"><div class="ml-hi"><h1>Settings</h1><p>MyLife &amp; data</p></div><div class="ml-sec" style="font-size:14px;color:#8e9ab8">Account</div><div class="ml-card ml-set"><div class="row"><div class="ml-bub" style="background:#059669"><i class="fa-solid fa-user"></i></div><div class="t"><b>'+esc(who)+'</b><span>FinTrack sign-in and cloud sync are managed inside FinTrack.</span></div></div><button class="row" data-a="refresh"><div class="ml-bub" style="background:#0891b2"><i class="fa-solid fa-rotate"></i></div><div class="t"><b>Refresh app</b><span>Reload MyLife. Pulling down never refreshes it</span></div></button><button class="row" data-a="finprofile"><div class="ml-bub" style="background:#4f46e5"><i class="fa-solid fa-id-card"></i></div><div class="t"><b>Open FinTrack profile &amp; sync</b><span>Sign in, sync, email reports, theme</span></div><i class="fa-solid fa-chevron-right"></i></button></div>';
+ var h='<div class="ml-wrap"><div class="ml-hi"><h1>Settings</h1><p>MyLife &amp; data</p></div><div class="ml-sec" style="font-size:14px;color:#8e9ab8">Account</div><div class="ml-card ml-set"><div class="row"><div class="ml-bub" style="background:#059669"><i class="fa-solid fa-user"></i></div><div class="t"><b>'+esc(who)+'</b><span>FinTrack sign-in and cloud sync are managed inside FinTrack.</span></div></div><button class="row" data-a="refresh"><div class="ml-bub" style="background:#0891b2"><i class="fa-solid fa-rotate"></i></div><div class="t"><b>Refresh app</b><span>Reload MyLife. Pulling down never refreshes it</span></div></button><button class="row" data-a="diag"><div class="ml-bub" style="background:#64748b"><i class="fa-solid fa-stethoscope"></i></div><div class="t"><b>Back-gesture diagnostics</b><span>Log of back swipes and app close events</span></div><i class="fa-solid fa-chevron-right"></i></button><button class="row" data-a="finprofile"><div class="ml-bub" style="background:#4f46e5"><i class="fa-solid fa-id-card"></i></div><div class="t"><b>Open FinTrack profile &amp; sync</b><span>Sign in, sync, email reports, theme</span></div><i class="fa-solid fa-chevron-right"></i></button></div>';
  h+='<div class="ml-sec" style="font-size:14px;color:#8e9ab8">MyLife data</div><div class="ml-card ml-set"><div class="row"><div class="t"><b>Stored on this device</b><span>Vehicles, documents, dates and the other modules are saved in this browser for now. Cloud sync for them is a planned next step. FinTrack data is separate and unchanged.</span></div></div><button class="row" data-a="export"><div class="ml-bub" style="background:#0ea5e9"><i class="fa-solid fa-download"></i></div><div class="t"><b>Export MyLife data</b><span>JSON backup of entries and your custom fields (attachments are not included)</span></div></button><button class="row" data-a="import"><div class="ml-bub" style="background:#8b5cf6"><i class="fa-solid fa-upload"></i></div><div class="t"><b>Import MyLife data</b><span>Restore from a backup file</span></div></button><button class="row" data-a="wipe"><div class="ml-bub" style="background:#e11d48"><i class="fa-solid fa-trash"></i></div><div class="t"><b>Clear MyLife data</b><span>Does not touch FinTrack</span></div></button></div><input type="file" id="mlFile" accept="application/json" style="display:none"></div>';
  return h;}
 function renderSearch(q){
@@ -2257,6 +2273,15 @@ function tkAct(a,el){
  return false;
 }
 
+/* ---- back/close diagnostics (stored on this device only) ---- */
+function dgGet(){try{return JSON.parse(localStorage.getItem('ml_diag')||'[]');}catch(e){return [];}}
+function diagAct(a,el){
+ if(a==='diag'){var l=dgGet();shw('<h3>Back-gesture diagnostics</h3><p class="ml-note">Swipe back a few times until the app closes, reopen it, then come back here. Lines show what the page received. “popstate” means the page got the back press; if the app closed with no popstate just before it, the Android wrapper closed it.</p><pre class="dgl">'+esc(l.slice(-45).join('\n')||'No events yet.')+'</pre><div class="ml-fr"><button type="button" class="ml-cancel" data-a="dgclr">Clear</button><button type="button" class="ml-save" data-a="dgcopy">Copy</button></div>');return true;}
+ if(a==='dgclr'){try{localStorage.removeItem('ml_diag');}catch(e){}diagAct('diag');return true;}
+ if(a==='dgcopy'){var t=dgGet().slice(-45).join('\n');if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(function(){toast('Copied');},function(){toast('Could not copy');});else toast('Copy is not available');return true;}
+ return false;
+}
+
 var TOP={'home.ast':homeTop,'bucket.bk':bucketTop,'travel.trip':travelTop};
 TOP['vehicle.fuel']=function(){var s=fuelScope(S.vf),multi=!S.vf&&coll('veh').length>1;return '<div style="margin-top:12px">'+fuelCard(s,multi?'Pick a vehicle above to see its mileage history.':'')+'</div>';};
 TOP['vehicle.part']=function(){var v=S.vf?coll('veh').filter(function(x){return x.id===S.vf;})[0]:null;return v?'<div class="ml-pts" style="margin-top:12px">'+partTile(v,'Tyre','fa-circle-dot')+partTile(v,'Battery','fa-car-battery')+'</div>':'';};
@@ -2422,7 +2447,7 @@ function onClick(e){
  else if(a==='vren')renewSheet(el.dataset.v,el.dataset.k);
  else if(a==='vrensave')renewSave(el.dataset.v,el.dataset.k);
  else if(a==='fout')fileOut(el.dataset.id,el.dataset.n,el.dataset.ty,!!el.dataset.open);
- else if(docAct(a,el)||dtAct(a,el)||bAct(a,el)||homeAct(a,el)||tkAct(a,el)){}
+ else if(docAct(a,el)||dtAct(a,el)||bAct(a,el)||homeAct(a,el)||tkAct(a,el)||diagAct(a,el)){}
  else if(a==='refresh'){try{sessionStorage.setItem('ml_soft','1');}catch(x){}location.reload();}
  else if(a==='quick')quickSheet();
  else if(a==='fields'){sheetOpen(mgrHTML());}
@@ -12744,4 +12769,5 @@ a.bf{text-decoration:none;display:inline-flex;align-items:center;gap:5px}
  window.__appBack=function(){try{history.back();}catch(e){}return true;};
 })();
 </script>
+<style>.dgl{white-space:pre-wrap;font-size:11px;line-height:1.5;max-height:46vh;overflow:auto;background:rgba(255,255,255,.05);border-radius:12px;padding:10px;margin:8px 0;color:#c7d2fe}</style>
 </body></html>
