@@ -12744,27 +12744,21 @@ a.bf{text-decoration:none;display:inline-flex;align-items:center;gap:5px}
 <style id="ml-home-css2">.dnx.mn{background:linear-gradient(135deg,#2dd4bf,#0d9488 60%,#115e59);box-shadow:0 14px 34px rgba(13,148,136,.35)}</style>
 <style id="ml-tasks-css">.dhero.tk{background:linear-gradient(135deg,rgba(52,211,153,.28),rgba(5,150,105,.10));border-color:rgba(52,211,153,.38)}.dhero.tk span{color:#6ee7b7}.tksn{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px}.tksn>span{font-size:11px;font-weight:900;letter-spacing:.06em;color:#8e9ab8;text-transform:uppercase;width:100%}.tksn button{padding:8px 12px;border-radius:99px;background:rgba(255,255,255,.08);font-weight:800;font-size:12.5px;color:#dbe4fb}.tksn input{flex:1;min-width:120px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);color:#fff}</style>
 <script id="ml-backguard">
-/* Back-swipe buffer: keeps several history entries behind the current screen, so a system back gesture is always absorbed by the page
-   (browsers may skip entries created before the first tap, and a quick second swipe could land below a single guard entry). */
+/* Back-swipe buffer. Chromium/WebView skip history entries that a page pushed WITHOUT a user gesture (history-manipulation intervention),
+   so entries pushed from timers are invisible to the Android back gesture and the wrapper then closes the app.
+   Therefore entries are pushed ONLY inside real touch/click handlers, on every tap, topping the buffer up to MAXN. */
 (function(){
- var MAXN=3,tmr=0,tries=0;
+ var MAXN=8;
  function lv(){return window.__mlLevels||[];}
  function cur(){var s=history.state;return s&&s.ft?(+s.n||1):0;}
  function fill(){
   try{
-   if(lv().length){if(tries++<12){clearTimeout(tmr);tmr=setTimeout(fill,400);}return;}
-   tries=0;var n=cur();
+   if(lv().length)return;
+   var n=cur();
    while(n<MAXN){n++;history.pushState({ft:1,n:n},'');}
   }catch(e){}
  }
- function soon(d){clearTimeout(tmr);tmr=setTimeout(fill,d||80);}
- window.addEventListener('popstate',function(){soon(90);},false);
- window.addEventListener('pageshow',function(){soon(200);});
- document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')soon(200);});
- ['pointerdown','touchstart','click'].forEach(function(e){document.addEventListener(e,function(){soon(30);},{once:true,capture:true,passive:true});});
- setTimeout(fill,1800);
- /* other handlers stop popstate propagation, so poll instead of relying on the event */
- setInterval(function(){if(document.visibilityState!=='hidden'&&!lv().length&&cur()<MAXN)fill();},250);
+ ['touchstart','pointerdown','click','touchend'].forEach(function(e){document.addEventListener(e,fill,{capture:true,passive:true});});
  /* hook for the Android wrapper: always consumes the back press, never closes the app */
  window.__appBack=function(){try{history.back();}catch(e){}return true;};
 })();
