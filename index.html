@@ -1282,9 +1282,10 @@ var MODS=[
 {id:'bucket',n:'MyBucket',ic:'fa-star',c1:'#fbbf24',c2:'#d97706',tag:'Dreams & life goals',tabs:[
  {id:'bk',l:'Bucket list',coll:'bucket',noun:'dream',done:1,title:'title',sub:['cat','status'],money:'cost',fields:[F('title','Dream / goal','text',0,{r:1,ph:'e.g. See the northern lights'}),F('cat','Category','select',['Travel','Experience','Learning','Health','Career','Family','Other']),F('status','Status','select',['Dream','Planning','In progress']),F('target','Target date','date',0,{al:'Target'}),F('cost','Estimated cost (₹)','number'),F('notes','Notes','area')]}]},
 {id:'tasks',n:'MyTasks',ic:'fa-circle-check',c1:'#34d399',c2:'#059669',tag:'To-dos & reminders',tabs:[
- {id:'td',l:'Today',coll:'tasks',noun:'task',done:1,title:'title',sub:['pri','rep'],roll:'rep',tf:'today',fields:[F('title','Task','text',0,{r:1}),F('due','Due date','date',0,{al:'Due'}),F('pri','Priority','select',PRI),F('rep','Repeats','select',['None','Daily','Weekly','Monthly']),F('notes','Notes','area')]},
+ {id:'td',l:'Today',coll:'tasks',noun:'task',done:1,title:'title',remKey:'rem',remDef:1,sub:['pri','rep'],roll:'rep',tf:'today',fields:[F('title','Task','text',0,{r:1,ph:'e.g. Renew passport photos'}),F('due','Due date','date',0,{al:'Due'}),F('list','List','select',['Personal','Work','Home','Errands','Other']),F('pri','Priority','select',['Medium','High','Low']),F('rep','Repeats','select',['None','Daily','Weekly','Monthly']),F('rem','Remind me','select',['On the day','1 day before','2 days before','1 week before']),F('notes','Notes','area')]},
  {id:'wk',l:'This week',coll:'tasks',noun:'task',done:1,tf:'week',same:'td'},
- {id:'all',l:'All',coll:'tasks',noun:'task',done:1,tf:'all',same:'td'}]},
+ {id:'all',l:'All',coll:'tasks',noun:'task',done:1,tf:'all',same:'td'},
+ {id:'thist',l:'History',coll:'tasks',noun:'task',done:1,tf:'done',same:'td'}]},
 {id:'basket',n:'MyBasket',ic:'fa-cart-shopping',c1:'#fb7185',c2:'#e11d48',tag:'Wishlist & shopping list',tabs:[
  {id:'lists',l:'Lists',coll:'blist',noun:'list',title:'name',sub:['cat'],ondel:function(id){DATA.bitem=coll('bitem').filter(function(x){return x.lid!==id;});if(S.bl===id)S.bl=null;},after:function(o){if(o.cat!=='Custom')o.catx='';},fields:[F('name','List name','text',0,{r:1,ph:'e.g. Weekly groceries'}),F('cat','Category','select',B_CATS),F('catx','Custom category name','text',0,{ph:'e.g. Party supplies',w:['cat','Custom']})]},
   {id:'bit',l:'Items',coll:'bitem',noun:'item',title:'item',hide:1,noal:1,after:function(o){if(!o.lid)o.lid=S.bl;if(!o.pri)o.pri='Medium';},fields:[F('item','Item','text',0,{r:1,ph:'e.g. Milk'}),F('qty','Quantity','number'),F('unit','Unit','select',B_UNITS,{nodef:1}),F('price','Estimated price (₹, optional)','number'),F('pri','Priority','select',['Medium','High','Low']),F('notes','Notes','area')]},
@@ -1386,7 +1387,7 @@ function build(){
  root.addEventListener('click',onClick);
  root.addEventListener('change',function(e){var x=e.target;if(x.dataset&&x.dataset.scan!==undefined){scanFiles(x.dataset.fk,x.files);x.value='';}else if(x.dataset&&x.dataset.fk){addFiles(x.dataset.fk,x.files);x.value='';}else if(x.dataset&&x.dataset.bw!==undefined)S.bw=x.checked;else if(x.id==='mlFT')edToggle();else if(x.closest&&x.closest('#mlForm'))applyW();});
  root.addEventListener('input',function(e){if(e.target.id==='mlQ')renderSearch(e.target.value);else if(e.target.id==='mlDQ'){S.dq=e.target.value;var dl=$('#mlDL');if(dl){dl.innerHTML=docList();hydrate();}}});
- root.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.id==='dtNew'){e.preventDefault();var b=$('[data-a=dtca]');if(b)b.click();}if(e.key==='Enter'&&e.target.id==='bNew'){e.preventDefault();var b2=$('[data-a=bqa]');if(b2)b2.click();}});
+ root.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.id==='dtNew'){e.preventDefault();var b=$('[data-a=dtca]');if(b)b.click();}if(e.key==='Enter'&&e.target.id==='tkNew'){e.preventDefault();var b3=$('[data-a=tkqa]');if(b3)b3.click();}if(e.key==='Enter'&&e.target.id==='tkSub'){e.preventDefault();var b4=$('[data-a=tkca]');if(b4)b4.click();}if(e.key==='Enter'&&e.target.id==='bNew'){e.preventDefault();var b2=$('[data-a=bqa]');if(b2)b2.click();}});
  var hdr=document.querySelector('header .flex.items-center.justify-between');
  if(hdr&&!$('#mlBackChip')){var b=document.createElement('button');b.id='mlBackChip';b.type='button';b.title='MyLife home';b.setAttribute('aria-label','Back to MyLife');b.innerHTML='<i class="fa-solid fa-grip"></i>';b.addEventListener('click',function(e){e.stopPropagation();showHub();});var right=hdr.lastElementChild;if(right&&right!==hdr.firstElementChild)right.insertBefore(b,right.firstChild);else hdr.appendChild(b);}
 }
@@ -2156,6 +2157,7 @@ function hcFull(){
 function deepOpen(mid,tid,id){
  if(mid==='docs'){docOpen(id);return true;}if(mid==='dates'){dtOpen(id);return true;}
  if(mid==='bills'){rcOpen('bbill',id);return true;}
+ if(mid==='tasks'){tkOpen(id);return true;}
  if(mid==='home'){if(tid==='mnt'){rcOpen('hmnt',id);return true;}if(tid==='ast'){hsOpen(id);return true;}}
  return false;
 }
@@ -2177,6 +2179,84 @@ function homeAct(a,el){
  return false;
 }
 
+/* ---- Phase 6: MyTasks ---- */
+var TK_LISTS=['Personal','Work','Home','Errands','Other'],TK_PC={High:'#fb7185',Medium:'#fbbf24',Low:'#60a5fa'};
+function tkById(id){return coll('tasks').filter(function(x){return x.id===id;})[0];}
+function tkLog(it){var l=coll('tlog');l.push({id:uid(),tid:it.id,title:it.title||'Task',list:it.list||'',at:Date.now()});if(l.length>1500)l.splice(0,l.length-1500);}
+function tkUnlog(it){var l=coll('tlog'),p=-1;l.forEach(function(x,n){if(x.tid===it.id)p=n;});if(p>-1)l.splice(p,1);}
+function tkStats(){var days={};coll('tlog').forEach(function(l){var k=key(new Date(l.at));days[k]=(days[k]||0)+1;});var d=today(),n=0;if(!days[key(d)])d=addDays(d,-1);while(days[key(d)]){n++;d=addDays(d,-1);}return {today:days[key(today())]||0,streak:n};}
+function tkInfo(i){var d=i.due?parse(i.due):null;return {i:i,d:d,dd:d?diff(d):null};}
+function tkRow(o){
+ var i=o.i,ck=ckN(i),s=[i.list,i.rep&&i.rep!=='None'?i.rep:'',ck.n?ck.d+'/'+ck.n+' steps':'',o.d?fmt(o.d):''].filter(Boolean).join(' · ');
+ return '<div class="ml-item'+(i.done?' dn':'')+'"><button type="button" class="ml-ck" data-a="done" data-i="'+i.id+'" aria-label="Complete"><i class="fa-solid fa-check"></i></button><div class="t" data-a="tkopen" data-i="'+i.id+'"><b>'+(TK_PC[i.pri]&&i.pri==='High'&&!i.done?'<i class="fa-solid fa-circle bhi"></i> ':'')+esc(i.title)+'</b><span>'+esc(s||'Tap for details')+'</span></div>'+((o.d&&!i.done)?chip(o.dd):'')+'</div>';
+}
+function tkParse(txt){
+ var t=String(txt||'').trim(),due='',m;if(!t)return null;
+ if((m=t.match(/\b(today|tomorrow|tmr|next week)\b/i))){var w=m[1].toLowerCase();due=key(addDays(today(),w==='today'?0:w==='next week'?7:1));t=t.replace(m[0],'').replace(/\s{2,}/g,' ').trim();}
+ var pri='';if(/(^|\s)!high\b|!!$/i.test(t)){pri='High';t=t.replace(/!high\b|!!$/ig,'').trim();}
+ return {title:cap(t||txt),due:due,pri:pri};
+}
+function tkGroup(list){
+ var h='';[['Overdue',function(o){return o.d&&o.dd<0;}],['Today',function(o){return o.d&&o.dd===0;}],['Tomorrow',function(o){return o.d&&o.dd===1;}],['Next 7 days',function(o){return o.d&&o.dd>=2&&o.dd<=7;}],['Later',function(o){return o.d&&o.dd>7;}],['Anytime',function(o){return !o.d;}]].forEach(function(g){var l=list.filter(g[1]);if(!l.length)return;h+='<div class="ml-sec" style="font-size:14px;color:'+(g[0]==='Overdue'?'#ff8a9b':'#8e9ab8')+'">'+g[0]+'</div>'+l.map(tkRow).join('');});
+ return h;
+}
+function tasksFull(m,t0){
+ var all=coll('tasks').map(tkInfo),open=all.filter(function(o){return !o.i.done;}),st=tkStats();
+ if(t0.tf==='done'){
+  var lg=coll('tlog').slice().sort(function(a,b){return b.at-a.at;}).slice(0,300);
+  if(!lg.length)return '<div class="ml-empty"><i class="fa-solid fa-clock-rotate-left"></i>Completed tasks will be listed here, day by day.</div>';
+  var g={},ord=[];lg.forEach(function(x){var k=key(new Date(x.at));if(!g[k]){g[k]=[];ord.push(k);}g[k].push(x);});
+  var td=key(today()),yd=key(addDays(today(),-1)),h='<p class="ml-note" style="margin-top:12px"><i class="fa-solid fa-fire" style="color:#fb923c"></i> '+st.streak+'-day streak · '+lg.length+' completed</p>';
+  ord.forEach(function(k){h+='<div class="ml-sec" style="font-size:14px;color:#8e9ab8">'+(k===td?'Today':k===yd?'Yesterday':fmt(parse(k)))+' · '+g[k].length+'</div><div class="ml-card" style="padding:6px 14px">'+g[k].map(function(x){var d=new Date(x.at);return '<div class="kvr"><span>'+esc(x.title)+'</span><em>'+pad(d.getHours())+':'+pad(d.getMinutes())+(x.list?' · '+esc(x.list):'')+'</em></div>';}).join('')+'</div>';});
+  return h+'<button class="ml-add" data-a="tkclr" style="background:rgba(255,93,115,.14);color:#ff9aa9">Clear history</button>';
+ }
+ var h='';
+ if(t0.tf==='today'){
+  var left=open.filter(function(o){return !o.d||o.dd<=0;}).length,od=open.filter(function(o){return o.d&&o.dd<0;}).length,tot=st.today+left;
+  h+='<div class="dhero tk"><div><b>'+st.today+'</b><span>done today</span></div><div><b>'+left+'</b><span>left today</span></div><div class="'+(od?'r':'')+'"><b>'+od+'</b><span>overdue</span></div><div><b>'+st.streak+'</b><span>day streak</span></div></div>'+(tot?'<div class="dpb" style="margin:10px 4px 0"><i style="width:'+Math.round(st.today/tot*100)+'%;background:linear-gradient(90deg,#34d399,#06b6d4)"></i></div>':'');
+ }
+ h+='<div class="badd"><input id="tkNew" placeholder="Add a task, e.g. Call plumber tomorrow" autocomplete="off" enterkeyhint="done"><button type="button" data-a="tkqa" style="background:linear-gradient(135deg,#34d399,#059669)">Add</button></div>';
+ if(t0.tf==='today'){
+  var l=open.filter(function(o){return !o.d||o.dd<=0;});
+  return h+(l.length?tkGroup(l):'<div class="ml-empty" style="padding:20px"><i class="fa-solid fa-circle-check"></i>You are all clear for today. Enjoy it, or plan ahead in This week.</div>');
+ }
+ if(t0.tf==='week'){
+  var w=open.filter(function(o){return o.d&&o.dd<=7;});
+  return h+(w.length?tkGroup(w):'<div class="ml-empty" style="padding:20px">Nothing due in the next 7 days.</div>');
+ }
+ var ls=[];all.forEach(function(o){var v=o.i.list||'Other';if(ls.indexOf(v)<0)ls.push(v);});
+ if(ls.length>1)h+='<div class="ml-tabs" style="margin-top:8px"><button class="'+(!S.cat?'on':'')+'" data-a="cat" data-v="">All</button>'+ls.map(function(v){return '<button class="'+(S.cat===v?'on':'')+'" data-a="cat" data-v="'+esc(v)+'">'+esc(v)+'</button>';}).join('')+'</div>';
+ var f=function(o){return !S.cat||(o.i.list||'Other')===S.cat;},op=open.filter(f),dn=all.filter(function(o){return o.i.done&&f(o);}).slice(0,20);
+ if(!op.length&&!dn.length)return h+'<div class="ml-empty" style="padding:20px">No tasks yet. Add one above.</div>';
+ h+=tkGroup(op);
+ if(dn.length)h+='<div class="ml-sec" style="font-size:14px;color:#8e9ab8">Completed</div>'+dn.map(tkRow).join('');
+ return h;
+}
+function tkOpen(id){
+ var i=tkById(id);if(!i)return;var o=tkInfo(i),ck=ckN(i);
+ var h='<div class="dth"><button type="button" class="ml-ck'+(i.done?' dn2':'')+'" data-a="tkdone" data-i="'+id+'" aria-label="Complete" style="'+(i.done?'background:#34d399;border-color:#34d399;color:#062a24':'')+'"><i class="fa-solid fa-check"></i></button><div class="t"><h3 style="margin:0">'+esc(i.title)+'</h3><span>'+esc([i.list,i.pri?i.pri+' priority':''].filter(Boolean).join(' · '))+'</span></div>'+((o.d&&!i.done)?chip(o.dd):i.done?'<span class="ml-chip grn">Done</span>':'')+'</div>';
+ h+='<div class="dkv">'+kv('Due',o.d?esc(fmt(o.d)):'No date')+kv('Repeats',i.rep&&i.rep!=='None'?esc(i.rep):'')+kv('Reminder',o.d?esc(i.rem||'On the day'):'')+'</div>';
+ if(!i.done)h+='<div class="tksn"><span>Reschedule</span><button type="button" data-a="tksn" data-i="'+id+'" data-n="0">Today</button><button type="button" data-a="tksn" data-i="'+id+'" data-n="1">Tomorrow</button><button type="button" data-a="tksn" data-i="'+id+'" data-n="7">Next week</button><input id="tkDt" type="date" value="'+(i.due||'')+'"><button type="button" data-a="tkset" data-i="'+id+'">Set</button></div>';
+ h+='<div class="ml-fsec">Steps'+(ck.n?' · '+ck.d+'/'+ck.n:'')+'</div>'+(ck.n?'<div class="dpb"><i style="width:'+Math.round(ck.d/ck.n*100)+'%"></i></div>':'')+'<div class="dck">'+(i.chk||[]).map(function(x){return '<div class="r'+(x.d?' d':'')+'"><button type="button" class="b" data-a="tkck" data-i="'+id+'" data-c="'+x.id+'" aria-label="Toggle"><i class="fa-solid fa-check"></i></button><span>'+esc(x.t)+'</span><button type="button" data-a="tkcd" data-i="'+id+'" data-c="'+x.id+'" aria-label="Remove"><i class="fa-solid fa-xmark"></i></button></div>';}).join('')+'<div class="add"><input id="tkSub" placeholder="Add a step" maxlength="80"><button type="button" data-a="tkca" data-i="'+id+'">Add</button></div></div>';
+ if(i.notes)h+='<div class="ml-fsec">Notes</div><p class="dtx">'+esc(i.notes).replace(/\n/g,'<br>')+'</p>';
+ h+='<div class="dact c3"><button type="button" data-a="tkdone" data-i="'+id+'"><i class="fa-solid fa-circle-check"></i>'+(i.done?'Reopen':'Complete')+'</button><button type="button" data-a="tkedit" data-i="'+id+'"><i class="fa-solid fa-pen"></i>Edit</button><button type="button" class="rd" data-a="tkdel" data-i="'+id+'"><i class="fa-solid fa-trash"></i>Delete</button></div><div class="ml-fr"><button type="button" class="ml-cancel" data-a="back">Close</button></div>';
+ var sp=$('#mlSP'),st=$('#mlSheet').classList.contains('in')?sp.scrollTop:0;shw(h);sp.scrollTop=st;
+}
+function tkAct(a,el){
+ var id=el.dataset.i,i=id?tkById(id):null;
+ if(a==='tkopen'){tkOpen(id);return true;}
+ if(a==='tkqa'){var inp=$('#tkNew'),p=tkParse(inp?inp.value:'');if(!p){if(inp)inp.focus();return true;}var t0=curTab();coll('tasks').push({id:uid(),created:Date.now(),title:p.title,due:p.due||((t0.tf==='today'||t0.tf==='week')?key(today()):''),pri:p.pri||'Medium',list:S.cat||'Personal',rep:'None',done:false});save();rr();var n=$('#tkNew');if(n)n.focus();return true;}
+ if(a==='tkdone'){if(i){toggleDone(id);i=tkById(id);back();}return true;}
+ if(a==='tksn'){if(i){i.due=key(addDays(today(),+el.dataset.n));save();if(S.mod)renderMod();tkOpen(id);}return true;}
+ if(a==='tkset'){var v=($('#tkDt')||{}).value;if(i&&v){i.due=v;save();if(S.mod)renderMod();tkOpen(id);}return true;}
+ if(a==='tkck'||a==='tkcd'){if(!i)return true;var l=i.chk||[];if(a==='tkck')l.forEach(function(x){if(x.id===el.dataset.c)x.d=!x.d;});else i.chk=l.filter(function(x){return x.id!==el.dataset.c;});save();if(S.mod)renderMod();tkOpen(id);return true;}
+ if(a==='tkca'){var si=$('#tkSub'),t=si?si.value.trim():'';if(!i||!t){if(si)si.focus();return true;}(i.chk=i.chk||[]).push({id:uid(),t:t,d:false});save();if(S.mod)renderMod();tkOpen(id);var n2=$('#tkSub');if(n2)n2.focus();return true;}
+ if(a==='tkedit'){back();setTimeout(function(){openForm(id);},340);return true;}
+ if(a==='tkdel'){if(i&&confirm('Delete “'+i.title+'”?')){DATA.tasks=coll('tasks').filter(function(x){return x.id!==id;});save();back();setTimeout(function(){render();if(S.mod)renderMod();toast('Deleted');},300);}return true;}
+ if(a==='tkclr'){if(confirm('Clear the completed-tasks history and streak?')){DATA.tlog=[];save();rr();}return true;}
+ return false;
+}
+
 var TOP={'home.ast':homeTop,'bucket.bk':bucketTop,'travel.trip':travelTop};
 TOP['vehicle.fuel']=function(){var s=fuelScope(S.vf),multi=!S.vf&&coll('veh').length>1;return '<div style="margin-top:12px">'+fuelCard(s,multi?'Pick a vehicle above to see its mileage history.':'')+'</div>';};
 TOP['vehicle.part']=function(){var v=S.vf?coll('veh').filter(function(x){return x.id===S.vf;})[0]:null;return v?'<div class="ml-pts" style="margin-top:12px">'+partTile(v,'Tyre','fa-circle-dot')+partTile(v,'Battery','fa-car-battery')+'</div>':'';};
@@ -2185,6 +2265,7 @@ function listHTML(m,t0,t){
  if(t._k==='vehicle.veh')return vehGarage(m);
  if(t._k==='docs.docs')return docsFull(m,t);
  if(t._k==='dates.up')return datesFull(m,t0);
+ if(t._k==='tasks.td')return tasksFull(m,t0);
  if(t._k==='home.ast')return hsFull(m,t);
  if(t._k==='home.mnt')return rcList(RC.hmnt,t0);
  if(t._k==='home.ctc')return hcFull();
@@ -2341,7 +2422,7 @@ function onClick(e){
  else if(a==='vren')renewSheet(el.dataset.v,el.dataset.k);
  else if(a==='vrensave')renewSave(el.dataset.v,el.dataset.k);
  else if(a==='fout')fileOut(el.dataset.id,el.dataset.n,el.dataset.ty,!!el.dataset.open);
- else if(docAct(a,el)||dtAct(a,el)||bAct(a,el)||homeAct(a,el)){}
+ else if(docAct(a,el)||dtAct(a,el)||bAct(a,el)||homeAct(a,el)||tkAct(a,el)){}
  else if(a==='refresh'){try{sessionStorage.setItem('ml_soft','1');}catch(x){}location.reload();}
  else if(a==='quick')quickSheet();
  else if(a==='fields'){sheetOpen(mgrHTML());}
@@ -2362,7 +2443,7 @@ function onClick(e){
  else if(a==='import'){var f=$('#mlFile');f.onchange=doImport;f.click();}
  else if(a==='wipe'){if(confirm('Clear all MyLife data on this device? FinTrack data is not affected.')){DATA={};save();idbClear().catch(function(){});render();toast('MyLife data cleared');}}
 }
-function toggleDone(id){var t=tabDef(curTab()),it=coll(t.coll).filter(function(x){return x.id===id;})[0];if(!it)return;
+function toggleDone(id){var t=tabDef(curTab()),it=coll(t.coll).filter(function(x){return x.id===id;})[0];if(!it)return;if(t.coll==='tasks'){if(!it.done)tkLog(it);else tkUnlog(it);}
  if(!it.done&&t.roll==='rep'&&it.due&&it.rep&&it.rep!=='None'){var d=parse(it.due);if(it.rep==='Daily')d=addDays(d,1);else if(it.rep==='Weekly')d=addDays(d,7);else d=addM(d,1);it.due=key(d);toast('Done. Next: '+fmt(d));}else it.done=!it.done;
  save();renderMod();render();}
 function doExport(){try{var b=new Blob([JSON.stringify({app:'MyLife',v:1,exported:new Date().toISOString(),data:DATA},null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='mylife-backup-'+key(today())+'.json';document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},500);toast('Backup downloaded');}catch(e){toast('Export failed');}}
@@ -12636,4 +12717,5 @@ body>*:not(#mlApp):not(#ftWelcome) :is(button,a,[role=button],[onclick]):active 
 a.bf{text-decoration:none;display:inline-flex;align-items:center;gap:5px}
 </style>
 <style id="ml-home-css2">.dnx.mn{background:linear-gradient(135deg,#2dd4bf,#0d9488 60%,#115e59);box-shadow:0 14px 34px rgba(13,148,136,.35)}</style>
+<style id="ml-tasks-css">.dhero.tk{background:linear-gradient(135deg,rgba(52,211,153,.28),rgba(5,150,105,.10));border-color:rgba(52,211,153,.38)}.dhero.tk span{color:#6ee7b7}.tksn{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px}.tksn>span{font-size:11px;font-weight:900;letter-spacing:.06em;color:#8e9ab8;text-transform:uppercase;width:100%}.tksn button{padding:8px 12px;border-radius:99px;background:rgba(255,255,255,.08);font-weight:800;font-size:12.5px;color:#dbe4fb}.tksn input{flex:1;min-width:120px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);color:#fff}</style>
 </body></html>
